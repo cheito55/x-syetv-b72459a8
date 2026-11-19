@@ -8502,3 +8502,19 @@ html.xe-mobile-landscape-rot .player-subtitles.size-big .player-subtitles-text,
 html.xe-mobile-landscape-rot #subtitle-layer.size-big .player-subtitles-text {
   font-size: 14.5px !important;
 }
+
+/* ===== Mobile scaling fixes ===== */
+html.xe-mobile .settings-menu { flex-wrap: wrap !important; overflow-x: visible !important; }
+html.xe-mobile .settings-item { flex: 1 1 calc(50% - 8px) !important; white-space: normal !important; text-align: center; justify-content: center; font-size: 12px !important; }
+html.xe-mobile .history-grid-empty { font-size: 15px !important; padding-top: 32px !important; width: 100% !important; text-align: center; grid-column: 1 / -1; }
+html.xe-mobile .detail-mobile-bar { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; }
+html.xe-mobile .detail-top-actions { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
+html.xe-mobile .detail-top-actions .detail-top-btn { position: static !important; width: 100% !important; height: auto !important; min-height: 52px; margin: 0 !important; padding: 6px 2px !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.06); color: #fff; }
+html.xe-mobile .detail-top-actions .detail-top-btn img { width: 22px !important; height: 22px !important; margin: 0 !important; object-fit: contain; }
+html.xe-mobile .detail-top-actions .detail-top-btn span { font-size: 11px !important; line-height: 1.1 !important; width: auto !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+html.xe-mobile .detail-top-actions .detail-top-btn { font: inherit; cursor: pointer; }
+html.xe-mobile #detail-player [class*="error"] img, html.xe-mobile #detail-player [class*="error"] svg { max-width: 40px !important; max-height: 40px !important; }
+html.xe-mobile .player-status.is-error, html.xe-mobile .player-status.is-error * { font-size: 13px !important; line-height: 1.3 !important; }
+html.xe-mobile .player-status.is-error::before, html.xe-mobile .player-status.is-error::after { font-size: 26px !important; }
+html.xe-mobile .player-status.is-error button, html.xe-mobile .player-status.is-error [class*="btn"] { padding: 8px 14px !important; }
+html.xe-mobile .detail-mobile-bar { margin-bottom: 12px !important; }
