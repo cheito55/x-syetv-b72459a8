@@ -28,3 +28,4 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+- The uploaded vanilla-JS app lives unchanged in public/app/ and / embeds it full-screen; it uses relative paths so it must stay self-contained there.

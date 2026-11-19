@@ -1,23 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Xuper Eclectic" },
+      { name: "description", content: "TV en vivo, películas y series con reproductor integrado." },
+      { property: "og:title", content: "Xuper Eclectic" },
+      { property: "og:description", content: "TV en vivo, películas y series con reproductor integrado." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <iframe
+      src="/app/index.html"
+      title="Xuper Eclectic"
+      allow="autoplay; fullscreen; encrypted-media"
+      allowFullScreen
+      className="fixed inset-0 h-screen w-screen border-0"
+    />
   );
 }
