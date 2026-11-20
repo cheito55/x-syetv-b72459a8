@@ -29,3 +29,4 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 - The uploaded vanilla-JS app lives unchanged in public/app/ and / embeds it full-screen; it uses relative paths so it must stay self-contained there.
+- Keep mobile presentation overrides in public/app/styles/xe-theme.css; the embedded app has its own document and cannot inherit the wrapper's styles.
