@@ -5952,6 +5952,8 @@ body.cactus-av-active #player-stage,
 .ptb-btn.ptb-vod-only { display: none; align-items: center; justify-content: center; }
 #screen-player .player-stage.is-vod ~ .player-touch-bar .ptb-btn.ptb-live-only { display: none; }
 #screen-player .player-stage.is-vod ~ .player-touch-bar .ptb-btn.ptb-vod-only { display: inline-flex; }
+#screen-player.is-vod .player-touch-bar .ptb-btn.ptb-live-only { display: none; }
+#screen-player.is-vod .player-touch-bar .ptb-btn.ptb-vod-only { display: inline-flex; }
 
 .pc-header-actions {
   margin-left: auto;
