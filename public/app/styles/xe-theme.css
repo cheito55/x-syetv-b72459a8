@@ -6365,7 +6365,7 @@ html.xe-mobile #mobile-bottom-nav {
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(54px + env(safe-area-inset-bottom, 0px));
+  height: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: #141722;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -6401,7 +6401,7 @@ html.xe-mobile:not(.xe-is-live-tab) .home-pages {
   left: 0;
   right: 0;
   top: 90px;
-  bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
   width: 100% !important;
   height: auto !important;
   overflow: hidden;
@@ -6582,7 +6582,7 @@ html.xe-mobile.xe-is-live-tab .home-pages {
   left: 0;
   right: 0;
   top: 48px;
-  bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
   width: 100% !important;
   height: auto !important;
 }
@@ -7440,7 +7440,7 @@ html.xe-mobile .search-preloader {
 /* Mobile Filter Screen */
 html.xe-mobile #screen-filter {
   padding-top: 48px;
-  padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
 }
 html.xe-mobile .filter-layout {
   padding: 10px 12px !important;
@@ -7516,7 +7516,7 @@ html.xe-mobile .filter-cell .poster .p-title {
 /* Mobile History & Favorites Manager */
 html.xe-mobile #screen-history-manager {
   padding-top: 48px;
-  padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
 }
 html.xe-mobile .hm-layout {
   flex-direction: column !important;
@@ -7618,7 +7618,7 @@ html.xe-mobile .hm-empty {
 /* Mobile Settings / Cuenta */
 html.xe-mobile #screen-settings {
   padding-top: 48px;
-  padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
 }
 html.xe-mobile #screen-settings.is-active {
   display: flex !important;
@@ -8634,3 +8634,19 @@ html.xe-mobile .detail-buttons.is-empty-mobile { display: none !important; }
   html.xe-mobile #screen-player.is-mini { width: 44vw !important; height: calc(44vw * 9 / 16) !important; }
   html.xe-mobile #screen-detail { top: 48px !important; left: 44vw !important; width: 56vw !important; }
 }
+
+/* ===== Mobile: bottom nav above phone system buttons + single-purpose dialogs ===== */
+html.xe-mobile, html.xe-mobile body { height: 100%; }
+html.xe-mobile .splash-screen { height: 100dvh; }
+html.xe-mobile #mobile-bottom-nav {
+  height: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px)) !important;
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 6px) !important;
+}
+html.xe-mobile:not(.xe-is-live-tab) .home-pages {
+  bottom: calc(58px + max(env(safe-area-inset-bottom, 0px), 6px));
+}
+#dialog-playsettings[data-mode="quality"] .dps-row:not(#dps-row-quality) { display: none !important; }
+#dialog-playsettings[data-mode="language"] #dps-row-quality { display: none !important; }
+#screen-player.is-vod:not(.is-series) #ptb-btn-episodes { display: none !important; }
+#screen-player.is-vod .player-touch-bar .ptb-btn.ptb-live-only { display: none !important; }
+#screen-player.is-vod #player-infobar { display: none !important; }

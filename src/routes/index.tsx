@@ -16,12 +16,22 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <iframe
-      src="/app/index.html"
-      title="Xuper Eclectic"
-      allow="autoplay; fullscreen; encrypted-media"
-      allowFullScreen
-      className="fixed inset-0 h-screen w-screen border-0"
-    />
+    <div
+      className="fixed inset-x-0 top-0 h-dvh w-full bg-foreground"
+      style={{
+        paddingTop: "env(safe-area-inset-top, 0px)",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      }}
+    >
+      <iframe
+        src="/app/index.html"
+        title="Xuper Eclectic"
+        allow="autoplay; fullscreen; encrypted-media"
+        allowFullScreen
+        className="block h-full w-full border-0"
+      />
+    </div>
   );
 }
