@@ -1,6 +1,7 @@
-# Pending mobile review
-- [x] Check search with real input and results.
-- [x] Correct language/resolution windows and verify all options remain accessible.
-- [x] Check fullscreen controls and playback error layout on phone and landscape sizes.
-- [x] Run existing tests and save changes.- [x] Raise mobile bottom nav above phone system buttons.
-- [x] Movie player shows only movie controls; detail buttons open only the chosen option.
+# Tasks
+- [ ] Save pending second "Idioma" button fix and add bottom spacing on detail/channel list.
+- [ ] Desktop: home menu too small; app must fill the PC screen like the original.
+- [ ] Desktop: mobile-only buttons (Maximizar, Idioma...) appear behind "Volver" on detail.
+- [ ] Parental control settings don't work.
+- [ ] Resolution change options don't work.
+- [ ] Detect phone vs PC vs TV correctly (TV browser gets mobile layout).

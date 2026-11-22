@@ -41,6 +41,29 @@
     return it;
   }
 
+  // Tipo de dispositivo: 'tv' (navegadores de Smart TV), 'mobile' (celulares/tablets o ventanas angostas) o 'pc'.
+  // Se puede forzar con ?layout=tv|pc|mobile (queda guardado) o ?layout=auto para volver a automático.
+  function detectDeviceKind(sw, sh) {
+    var forced = '';
+    try {
+      var m = /[?&]layout=(tv|pc|mobile|auto)\b/i.exec(w.location.search || '');
+      if (m) {
+        var v = m[1].toLowerCase();
+        if (v === 'auto') w.localStorage.removeItem('xuper.layout_mode'); else w.localStorage.setItem('xuper.layout_mode', v);
+      }
+      forced = w.localStorage.getItem('xuper.layout_mode') || '';
+    } catch (_) {}
+    if (forced === 'tv' || forced === 'pc' || forced === 'mobile') return forced;
+    var nav = w.navigator || {};
+    var ua = String(nav.userAgent || '');
+    if (/SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android ?TV|CrKey|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|\bTV\b/i.test(ua)) return 'tv';
+    if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobi/i.test(ua)) return 'mobile';
+    var isTablet = /iPad|Tablet|Android/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+    if (isTablet && Math.min(sw, sh) <= 820) return 'mobile';
+    if (sw <= 960) return 'mobile';
+    return 'pc';
+  }
+
   // 1. Auto-escalador de resolución universal (móvil nativo <= 900px, TV/desktop 1366x768 hasta 4K)
   function fitResolution() {
     try {
@@ -49,8 +72,12 @@
       var app = d.getElementById('app');
       if (!app) return;
 
-      var isTouch = ('ontouchstart' in w) || (w.navigator && w.navigator.maxTouchPoints > 0) || (w.matchMedia && w.matchMedia('(pointer: coarse)').matches);
-      var isMobile = sw <= 960 || (isTouch && Math.min(sw, sh) <= 820);
+      var device = detectDeviceKind(sw, sh);
+      var isMobile = device === 'mobile';
+      if (d.documentElement) {
+        d.documentElement.classList.toggle('xe-device-tv', device === 'tv');
+        d.documentElement.classList.toggle('xe-device-pc', device === 'pc');
+      }
       var prevMobile = d.documentElement ? d.documentElement.classList.contains('xe-mobile') : false;
 
       if (d.documentElement) {
@@ -60,6 +87,10 @@
         }
       }
 
+      if (isMobile || (sw === 1920 && sh === 1080)) {
+        app.style.width = '';
+        app.style.height = '';
+      }
       if (isMobile) {
         app.style.transform = '';
         app.style.transformOrigin = '';
@@ -67,14 +98,16 @@
         app.style.left = '';
         app.style.top = '';
       } else if (sw !== 1920 || sh !== 1080) {
-        var scaleX = sw / 1920;
-        var scaleY = sh / 1080;
-        var scale = Math.min(scaleX, scaleY);
+        // Fill the whole PC/TV screen: scale to the tighter side and stretch the
+        // other side of the 1920x1080 canvas so no black bars are left.
+        var scale = Math.min(sw / 1920, sh / 1080);
         app.style.transform = 'scale(' + scale + ')';
         app.style.transformOrigin = '0 0';
         app.style.position = 'absolute';
-        app.style.left = Math.max(0, (sw - 1920 * scale) / 2) + 'px';
-        app.style.top = Math.max(0, (sh - 1080 * scale) / 2) + 'px';
+        app.style.width = Math.round(sw / scale) + 'px';
+        app.style.height = Math.round(sh / scale) + 'px';
+        app.style.left = '0px';
+        app.style.top = '0px';
       } else {
         app.style.transform = '';
         app.style.transformOrigin = '';

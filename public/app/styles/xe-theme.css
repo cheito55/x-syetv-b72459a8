@@ -8650,3 +8650,29 @@ html.xe-mobile:not(.xe-is-live-tab) .home-pages {
 #screen-player.is-vod:not(.is-series) #ptb-btn-episodes { display: none !important; }
 #screen-player.is-vod .player-touch-bar .ptb-btn.ptb-live-only { display: none !important; }
 #screen-player.is-vod #player-infobar { display: none !important; }
+
+/* ===== PC/TV: hide phone-only detail buttons ===== */
+html:not(.xe-mobile) .detail-top-actions { display: none !important; }
+
+/* ===== Parental control keypad ===== */
+.pl-pad { position: absolute; left: 640px; top: 236px; display: grid; grid-template-columns: repeat(3, 96px); gap: 14px; }
+.pl-key {
+  height: 72px; border-radius: 14px; font-size: 30px; font-weight: 600; line-height: 70px; text-align: center;
+  color: #e2e8f0; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); cursor: pointer; user-select: none;
+}
+.pl-key.is-ok { color: #ffffff; background: rgba(37, 99, 235, 0.55); }
+.pl-key.is-focused, .pl-key:hover { color: #ffffff; background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); border-color: #ffffff; }
+.xe-cr-unlock { position: absolute; left: 0; right: 0; top: 400px; height: 560px; }
+.xe-cr-unlock .pl-label { top: 0; }
+.xe-cr-unlock .pl-boxes { top: 64px; }
+.xe-cr-unlock .pl-note { top: 160px; }
+.xe-cr-unlock .pl-pad { top: 0; }
+html.xe-mobile .pl-pad { position: static !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 300px; margin: 12px 0 18px; }
+html.xe-mobile .pl-key { height: 48px; line-height: 46px; font-size: 20px; border-radius: 10px; }
+html.xe-mobile .xe-cr-unlock { position: static !important; height: auto !important; margin-top: 14px; }
+
+/* ===== Mobile: keep last items clear of the bottom edge ===== */
+html.xe-mobile #screen-detail { padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px) !important; }
+html.xe-mobile .player-channels .pc-list { padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px) !important; }
+/* PC/TV: screens stretch with the canvas so the app fills the whole display */
+html:not(.xe-mobile) .screen { width: 100%; height: 100%; }
