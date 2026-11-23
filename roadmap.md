@@ -1,7 +1,7 @@
 # Tasks
-- [ ] Save pending second "Idioma" button fix and add bottom spacing on detail/channel list.
-- [ ] Desktop: home menu too small; app must fill the PC screen like the original.
-- [ ] Desktop: mobile-only buttons (Maximizar, Idioma...) appear behind "Volver" on detail.
-- [ ] Parental control settings don't work.
-- [ ] Resolution change options don't work.
-- [ ] Detect phone vs PC vs TV correctly (TV browser gets mobile layout).
+- [x] Save pending second "Idioma" button fix and add bottom spacing on detail/channel list.
+- [x] Desktop: enlarge the browsing menu and stretch the home viewport to the PC screen.
+- [x] Desktop: hide mobile-only detail buttons behind "Volver".
+- [x] Verify parental PIN creation, change, and adult-content unlock.
+- [x] Verify resolution selection and stream-level application; actual playback still depends on the content server.
+- [x] Verify phone, PC, and simulated TV distributions; physical TV verification is unavailable here.

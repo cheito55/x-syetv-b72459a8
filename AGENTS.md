@@ -30,3 +30,4 @@ use the editor.
 <!-- LOVABLE:END -->
 - The uploaded vanilla-JS app lives unchanged in public/app/ and / embeds it full-screen; it uses relative paths so it must stay self-contained there.
 - Keep mobile presentation overrides in public/app/styles/xe-theme.css; the embedded app has its own document and cannot inherit the wrapper's styles.
+- Exercise embedded device detection and playback/parental controls from their shipped scripts in focused tests, so wrapper-only tests cannot conceal app regressions.

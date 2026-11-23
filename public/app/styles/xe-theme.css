@@ -8676,3 +8676,34 @@ html.xe-mobile #screen-detail { padding-bottom: max(env(safe-area-inset-bottom, 
 html.xe-mobile .player-channels .pc-list { padding-bottom: max(env(safe-area-inset-bottom, 0px), 16px) !important; }
 /* PC/TV: screens stretch with the canvas so the app fills the whole display */
 html:not(.xe-mobile) .screen { width: 100%; height: 100%; }
+
+/* Keep the browsing menu readable after focus moves into the catalogue. */
+html:not(.xe-mobile) .home-tabs.is-collapsed,
+html:not(.xe-mobile) .home-tabs.is-collapsed .tab-item { width: 244px; }
+html:not(.xe-mobile) .home-tabs.is-collapsed .tab-title {
+  left: 62px;
+  width: 178px;
+  font-size: 26px;
+}
+html:not(.xe-mobile) .home-tabs.is-collapsed .tab-item .tab-icon {
+  left: 20px;
+  top: 19px;
+  width: 33px;
+  height: 33px;
+}
+html:not(.xe-mobile) .home-tabs.is-collapsed .tab-item .tab-icon svg { width: 33px; height: 33px; }
+html:not(.xe-mobile) .home-pages {
+  left: 60px;
+  width: calc(100% - 60px);
+  height: calc(100% - 139.5px);
+}
+html:not(.xe-mobile) .home-page { width: 100%; height: 100%; }
+html:not(.xe-mobile) .home-sidebar-bg { height: 100%; }
+html.xe-mobile .pl-boxes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 300px;
+}
+html.xe-mobile .pl-box { width: 100%; min-width: 0; margin: 0; }
+html.xe-mobile .pl-sep { display: none; }

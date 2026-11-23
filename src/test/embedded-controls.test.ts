@@ -1,0 +1,97 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+
+const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
+const bridge = readFileSync("public/app/core/shell/xe-bridge.js", "utf8");
+
+function pinPanels() {
+  localStorage.clear();
+  const state = { crOn: false };
+  const create = (tag: string, classes?: string, text?: string) => {
+    const el = document.createElement(tag);
+    if (classes) el.className = classes;
+    if (text) el.textContent = text;
+    return el;
+  };
+  const source = controller.slice(controller.indexOf("function xePinGet()"), controller.indexOf('window.addEventListener("keydown",function(ev)'));
+  return new Function("n", "ke", "localStorage", "showPlayerToast", "Fe", `${source}; return { parent: xeBuildParentPanel(), adult: xeBuildAdultPanel(), get: xePinGet };`)(create, state, localStorage, vi.fn(), vi.fn()) as {
+    parent: HTMLElement;
+    adult: HTMLElement;
+    get: () => string;
+  };
+}
+
+function press(panel: HTMLElement, label: string) {
+  const key = panel.querySelector<HTMLElement & { _activate: () => void }>(`[aria-label="${label}"]`);
+  if (!key) throw new Error(`Missing keypad key ${label}`);
+  key._activate();
+}
+
+function enter(panel: HTMLElement, pin: string) {
+  for (const digit of pin) press(panel, digit);
+  press(panel, "Aceptar");
+}
+
+describe("Embedded parental controls", () => {
+  it("requires a complete four-digit PIN before saving", () => {
+    const panels = pinPanels();
+    enter(panels.parent, "135");
+    expect(panels.get()).toBe("");
+    enter(panels.parent, "1357");
+    expect(panels.get()).toBe("1357");
+  });
+
+  it("requires the current PIN before replacing it", () => {
+    const panels = pinPanels();
+    enter(panels.parent, "1357");
+    enter(panels.parent, "0000");
+    expect(panels.get()).toBe("1357");
+    enter(panels.parent, "1357");
+    enter(panels.parent, "2468");
+    expect(panels.get()).toBe("2468");
+  });
+
+  it("rejects incorrect PINs when enabling adult content", () => {
+    const panels = pinPanels();
+    enter(panels.parent, "1357");
+    enter(panels.adult, "0000");
+    expect(localStorage.getItem("xuper_adult_on")).not.toBe("1");
+    enter(panels.adult, "1357");
+    expect(localStorage.getItem("xuper_adult_on")).toBe("1");
+  });
+});
+
+describe("Embedded device detection", () => {
+  function detect(ua: string, width: number, height: number) {
+    const source = bridge.slice(bridge.indexOf("function detectDeviceKind"), bridge.indexOf("function fitResolution"));
+    return new Function("w", `${source}; return detectDeviceKind(${width}, ${height});`)({
+      navigator: { userAgent: ua }, location: { search: "" }, localStorage: { getItem: () => null },
+    });
+  }
+  it("keeps the TV distribution even on a narrow Smart TV viewport", () => {
+    expect(detect("SMART-TV; Tizen 6.0 Mobile Safari", 656, 603)).toBe("tv");
+  });
+  it("keeps the phone distribution in landscape", () => {
+    expect(detect("Android Mobile Safari", 1080, 720)).toBe("mobile");
+  });
+  it("uses the PC distribution on a desktop screen", () => {
+    expect(detect("Windows Chrome", 1366, 768)).toBe("pc");
+  });
+});
+
+describe("Embedded resolution selection", () => {
+  it("persists 720p and applies the best stream level at or below 720p", () => {
+    localStorage.clear();
+    const hls = { levels: [{ height: 1080 }, { height: 480 }, { height: 720 }], currentLevel: -1, autoLevelCapping: -1 };
+    const state = { playback: { resolution: 0 } };
+    const source = controller.slice(controller.indexOf("function saveGlobalPlaybackPrefs"), controller.indexOf("var xuperLocalKey"));
+    const set = new Function("ke", "window", "localStorage", "r", "K", "Oe", "pe", "VOD_RES_KEYS", "showPlayerToast", `${source}; return setVodResolution;`)(state, {}, localStorage, () => null, null, null, { _hls: hls }, ["auto", "1080", "720", "480"], vi.fn()) as (value: string, live: boolean) => void;
+    set("720", true);
+    expect(localStorage.getItem("xuper_vod_resolution")).toBe("720");
+    expect(hls.currentLevel).toBe(2);
+    expect(hls.autoLevelCapping).toBe(2);
+    set("auto", true);
+    expect(hls.currentLevel).toBe(-1);
+    expect(hls.autoLevelCapping).toBe(-1);
+  });
+});
