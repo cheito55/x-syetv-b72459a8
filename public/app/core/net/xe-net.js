@@ -46,6 +46,27 @@
     return null == t ? null : "err" in t ? String(t.err) : "returnCode" in t ? String(t.returnCode) : "code" in t ? String(t.code) : null;
   }
 
+  function isSessionError(error) {
+    return !!(error && error.portalError && /^(portal200001|aaa10002[78]|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|10002[78]|10008[0-9]|401|403)$/i.test(String(error.code || "")));
+  }
+
+  o.prototype.ensureSession = function (options) {
+    var self = this;
+    options = options || {};
+    if (self._sessionPoolInflight) return self._sessionPoolInflight;
+    var exclude = String(options.exclude || (self.device && self.device.store.get("xuper.invalidUserId")) || "");
+    self._sessionPoolInflight = Promise.resolve().then(function () {
+      return relay && relay.fetchFallbackSession ? relay.fetchFallbackSession(self._fetch, self.device, { exclude: exclude }) : null;
+    }).then(function (session) {
+      if (!session || !session.userId || !session.userToken || String(session.userToken).length < 16 || !session.sn || String(session.sn).length < 8 || session.sn === "imported" || String(session.userId) === exclude) {
+        throw new Error("No se recibió una nueva sesión válida del servicio de respaldo.");
+      }
+      if (!self.device || !self.device.adoptSession) throw new Error("No se encontró el dispositivo para aplicar la sesión.");
+      return self.device.adoptSession(session);
+    }).then(function (session) { self._sessionPoolInflight = null; return session; }, function (err) { self._sessionPoolInflight = null; throw err; });
+    return self._sessionPoolInflight;
+  };
+
   o.prototype._wait = function () {
     var self = this;
     var p = self._turn.then(function () {
@@ -158,6 +179,7 @@
               relay.donateSession(self._fetch, {
                 sn: self.device.sn,
                 snToken: self.device.snToken || "",
+                drmId: self.device.drmId || "",
                 userId: donateUid,
                 userToken: donateTok
               });
@@ -205,66 +227,14 @@
       var portalAlreadyBlocked = !!(hasRelay && ((relay.isPortalBlocked && relay.isPortalBlocked()) || sameOriginRelay));
       var isBrowserHttp = typeof window !== "undefined" && window.location && /^https?:$/i.test(window.location.protocol);
 
-      function isValidPooledSession(s) {
-        return !!(s && s.userId && s.userToken && String(s.userToken).length >= 16 && s.sn && String(s.sn).length >= 8 && s.sn !== "imported");
-      }
-
       function trySessionPool(baseErr) {
-        if ("v8/active" === endpoint && (hasRelay || (isBrowserHttp && window.location && window.location.origin))) {
-          self.debug && console.warn("[xe-net] Consultando pool de sesiones...");
-          var workerProm = (hasRelay && relay && relay.fetchFallbackSession)
-            ? relay.fetchFallbackSession(self._fetch, self.device)
-            : Promise.resolve(null);
-          return workerProm.then(function (pooled) {
-            if (isValidPooledSession(pooled)) return pooled;
-            if (isBrowserHttp && !sameOriginRelay && window.location && window.location.origin) {
-              return self._fetch(window.location.origin + "/relay/session/fallback", { method: "GET", cache: "no-store" })
-                .then(function (r) { return r && r.ok ? r.json() : null; })
-                .then(function (j) { return (j && j.ok && isValidPooledSession(j.session)) ? j.session : null; })
-                .catch(function () { return null; });
-            }
-            return null;
-          }).then(function (pooled) {
-            if (pooled) {
-              if (self.device) {
-                if (pooled.sn) {
-                  self.device.sn = pooled.sn;
-                  if (self.device.store) {
-                    self.device.store.set("xuper.sn", pooled.sn);
-                    self.device.store.set("xuper.registeredSn", "1");
-                  }
-                }
-                if (pooled.snToken && typeof self.device.setSnToken === "function") {
-                  self.device.setSnToken(pooled.snToken);
-                }
-                if (self.device.store && typeof self.device.store.set === "function") {
-                  try {
-                    self.device.store.set("xuper.fromPool", "1");
-                    self.device.store.set("xuper.sessionOrigin", "pool");
-                  } catch (_) {}
-                }
-              }
-              self.debug && console.log("[api]", endpoint, "code=0 (kv-pool)");
-              return {
-                code: "0",
-                data: { userId: pooled.userId, userToken: pooled.userToken, fromPool: true },
-                envelope: { returnCode: "0" }
-              };
-            }
-            if (baseErr && String(baseErr.code || "") === "portal100024") {
-              var geoErr = new Error("Bloqueo regional en activación (portal100024). Conecta desde un país sin geobloqueo/VPN o ingresa credenciales válidas en Ajustes → Conexión y Puente.");
-              geoErr.code = "portal100024";
-              geoErr.portalError = true;
-              throw geoErr;
-            }
-            throw baseErr;
-          });
-        }
         if (baseErr && String(baseErr.code || "") === "portal100024") {
-          var geoErr2 = new Error("Bloqueo regional en activación (portal100024). Conecta desde un país sin geobloqueo/VPN o ingresa credenciales válidas en Ajustes → Conexión y Puente.");
-          geoErr2.code = "portal100024";
-          geoErr2.portalError = true;
-          throw geoErr2;
+          if (self.device && self.device.store) self.device.store.set("xuper.blockedRegion", "1");
+        }
+        if (isActivation && hasRelay) {
+          return self.ensureSession().then(function (session) {
+            return { code: "0", data: session, envelope: { returnCode: "0" } };
+          });
         }
         throw baseErr;
       }
@@ -273,11 +243,15 @@
       if (opts.directOnly) {
         chain = runMode(false, 2, opts.timeout || 5500);
       } else if (isActivation) {
+        if (hasRelay && self.device && self.device.store.get("xuper.blockedRegion") === "1") {
+          chain = trySessionPool(new Error("Activación directa bloqueada en esta región."));
+        } else {
         // ACTIVACIÓN: siempre intentar primero desde la IP del usuario (directo),
         // igual que hace la APK. El Worker de CF suele devolver portal100024.
         self.debug && console.log("[xe-net] Activación en modo DIRECTO (IP del usuario)...");
         chain = runMode(false, 0, 8000).catch(function (directErr) {
           self.debug && console.warn("[xe-net] Activación directa falló (" + (directErr && directErr.message) + "). Intentando Worker/puente...");
+          if (directErr && String(directErr.code || "") === "portal100024") return trySessionPool(directErr);
           // NO marcamos portalBlocked aquí: el fallo de activación no debe
           // forzar todo el tráfico por el Worker.
           if (hasRelay) {
@@ -288,6 +262,7 @@
           }
           return trySessionPool(directErr);
         });
+        }
       } else if (!hasRelay) {
         chain = runMode(false);
       } else if (portalAlreadyBlocked) {
@@ -302,51 +277,20 @@
       }
       return chain.catch(function (tErr) {
         if (tErr && tErr.portalError) {
-          var cStr = String(tErr.code || tErr.message || "");
-          var isExp = /^(aaa10002[78]|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|10002[78]|10008[0-9]|401|403)$/i.test(String(tErr.code || "")) ||
-            /aaa10002[78]|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|token|session|auth/i.test(cStr);
+          var isExp = isSessionError(tErr);
+          var badUid = isExp && self.device && self.device.invalidateSession ? self.device.invalidateSession() : "";
           if (isExp && self.onSessionExpired && !opts._isSessionRetry && "v3/snToken" !== endpoint && "v8/active" !== endpoint) {
             console.warn("[xe-net] Renovando sesión automáticamente (" + tErr.code + ") en " + endpoint);
-            opts._isSessionRetry = true;
-            return self.onSessionExpired().then(function () {
-              if (payload && self.device) {
-                if ("userId" in payload) payload.userId = self.device.userId;
-                if ("userToken" in payload) payload.userToken = self.device.userToken;
+            return self.onSessionExpired(badUid).then(function () {
+              var nextPayload = Object.assign({}, payload, self.device ? self.device.fields() : {});
+              if (self.device) {
+                nextPayload.userId = self.device.userId;
+                nextPayload.userToken = self.device.userToken;
               }
-              return self.call(endpoint, payload, opts);
+              return self.call(endpoint, nextPayload, Object.assign({}, opts, { _isSessionRetry: true }));
             });
           }
           if (isExp && "v3/snToken" !== endpoint && "v8/active" !== endpoint) {
-            var badUid = self.device && self.device.userId ? String(self.device.userId) : "";
-            if (self.device) {
-              self.device.userId = "";
-              self.device.userToken = "";
-              self.device.sessionTs = 0;
-              if (self.device.store && typeof self.device.store.set === "function") {
-                try {
-                  self.device.store.set("xuper.userId", "");
-                  self.device.store.set("xuper.userToken", "");
-                  self.device.store.set("xuper.sessionTs", "0");
-                  self.device.store.set("xuper.fromPool", "");
-                } catch (_) {}
-              }
-            }
-            try {
-              if (typeof localStorage !== "undefined") {
-                ["cactus.samsung.v101.device.xuper.userId", "cactus.samsung.v101.device.xuper.userToken", "cactus.samsung.v101.device.xuper.sessionTs", "cactus.samsung.v101.device.xuper.fromPool", "xuper.userId", "xuper.userToken", "xuper.sessionTs"].forEach(function (k) {
-                  localStorage.removeItem(k);
-                });
-              }
-            } catch (_) {}
-            if (badUid && isBrowserHttp && window.location && window.location.origin) {
-              try {
-                self._fetch(window.location.origin + "/relay/session/evict", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ userId: badUid })
-                }).catch(function () {});
-              } catch (_) {}
-            }
             var codeTag = tErr.code || "aaa100028";
             var expErr = new Error("Sesión inválida o expirada (" + codeTag + ") en " + endpoint + ". Abre desde un país sin bloqueo/VPN o ingresa credenciales válidas en Ajustes → Conexión y Puente.");
             expErr.code = tErr.code;
@@ -362,7 +306,7 @@
     });
   };
 
-  var s = { Api: o, extractPayload: i, envelopeCode: a };
+  var s = { Api: o, extractPayload: i, envelopeCode: a, isSessionError: isSessionError };
   t.XuperApi = s;
   "undefined" != typeof module && module.exports && (module.exports = s);
 }("undefined" != typeof globalThis ? globalThis : this);

@@ -225,6 +225,7 @@
     var payloadStr = JSON.stringify({
       sn: device.sn,
       snToken: device.snToken || "",
+      drmId: device.drmId || "",
       userId: device.userId,
       userToken: device.userToken
     });
@@ -268,11 +269,15 @@
     }).catch(function () { return false; });
   }
 
-  function fetchFallbackSession(fetchFn, device) {
+  function fetchFallbackSession(fetchFn, device, options) {
+    options = options || {};
     var base = relayBase();
     if (!base || typeof fetchFn !== "function") return Promise.resolve(null);
     var sigH = buildSigHeaders("session.eclex", device);
-    return fetchFn(base + "/session/fallback", {
+    var query = options.exclude ? "?exclude=" + encodeURIComponent(options.exclude) + "&invalidate=1" : "";
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+    var fetchOptions = {
       method: "GET",
       cache: "no-store",
       headers: {
@@ -280,16 +285,68 @@
         "X-Eclex-Duid": sigH["X-Eclex-Duid"],
         "X-Eclex-Sig": sigH["X-Eclex-Sig"]
       }
-    }).then(function (res) {
+    };
+    if (ctrl) fetchOptions.signal = ctrl.signal;
+    return fetchFn(base + "/session/ensure" + query, fetchOptions).then(function (res) {
       syncClockFromHeaders(res && res.headers);
       if (!res || !res.ok) return null;
       return res.text().then(function (txt) {
         try {
           var j = JSON.parse(txt);
-          return (j && j.ok && j.session && j.session.userId && j.session.userToken) ? j.session : null;
+          var session = j && j.session;
+          return (j && j.ok && session && session.userId && session.userToken && String(session.userId) !== String(options.exclude || "")) ? session : null;
         } catch (_) { return null; }
       });
-    }).catch(function () { return null; });
+    }).catch(function () { return null; }).then(function (session) {
+      if (timer) clearTimeout(timer);
+      return session;
+    });
+  }
+
+  // Native HLS and the standard hls.js loader cannot attach relay headers.
+  // Sign the manifest URL instead; the Worker rewrites its child resources.
+  function streamUrl(req, device) {
+    if (!req || !req.url) return "";
+    var base = relayBase(), p = parseHostAndPath(req.url);
+    if (!base || !p || isLocalOrRelay(req.url)) return req.url;
+    var sig = buildSigHeaders(p.host, device);
+    return base + "/stream?url=" + encodeURIComponent(req.url) +
+      "&t=" + encodeURIComponent(sig["X-Eclex-Time"]) +
+      "&d=" + encodeURIComponent(sig["X-Eclex-Duid"]) +
+      "&s=" + encodeURIComponent(sig["X-Eclex-Sig"]);
+  }
+
+  function mediaError(status) {
+    var err = new Error("El servidor multimedia rechazó la solicitud (HTTP " + status + ").");
+    err.status = status;
+    return err;
+  }
+
+  function isExpiredMedia(error) {
+    var status = Number(error && (error.status || error.code || (error.response && error.response.code) || (error.networkDetails && error.networkDetails.status)));
+    return status === 401 || status === 403 || status === 410;
+  }
+
+  function recoverHls(state, hls, error, renew, fail) {
+    if (!error || !error.fatal) return;
+    var recovery = state._hlsRecovery || (state._hlsRecovery = { auth: 0, network: 0, media: 0, pending: false });
+    if (recovery.pending) return;
+    if (error.type === "networkError") {
+      if (isExpiredMedia(error)) {
+        if (recovery.auth >= 1) return fail(mediaError(Number(error.response && error.response.code || error.status || error.code || 403)));
+        recovery.auth++;
+        recovery.pending = true;
+        hls.stopLoad();
+        return Promise.resolve().then(renew).then(function () {
+          recovery.pending = false;
+          if (!state.stopped) hls.startLoad();
+        }, function (err) { recovery.pending = false; fail(err); });
+      }
+      if (recovery.network++ < 2) { hls.startLoad(); return; }
+    } else if (error.type === "mediaError" && recovery.media++ < 1) {
+      hls.recoverMediaError(); return;
+    }
+    fail(new Error("No se pudo continuar la reproducción: " + (error.details || error.type || "error HLS")));
   }
 
   function fetchMedia(fetchFn, req, kind, fetchOpts, device) {
@@ -401,6 +458,10 @@
     markStreamHostBlocked: markStreamHostBlocked,
     wrapPortalRequest: wrapPortalRequest,
     wrapMediaRequest: wrapMediaRequest,
+    streamUrl: streamUrl,
+    mediaError: mediaError,
+    isExpiredMedia: isExpiredMedia,
+    recoverHls: recoverHls,
     fetchMedia: fetchMedia,
     wrapSubtitleUrl: wrapSubtitleUrl,
     imageUrl: imageUrl,

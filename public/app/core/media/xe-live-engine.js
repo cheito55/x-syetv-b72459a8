@@ -78,11 +78,12 @@
             var delay=Math.min(1000,Math.round(200*Math.pow(1.5,attempt)));
             return new Promise(function(resolve){setTimeout(resolve,delay);}).then(exec);
           }
-          throw Error('El servidor multimedia rechazó la solicitud (HTTP '+r.status+').');
+          throw w.XuperRelay.mediaError(r.status);
         }
         return type==='arraybuffer'?r.arrayBuffer():r.text();
       }).catch(function(e){
         if(e&&e.name==='AbortError')throw e;
+        if(w.XuperRelay.isExpiredMedia(e))throw e;
         if(attempt<retries){
           attempt++;
           var delay=Math.min(1000,Math.round(200*Math.pow(1.5,attempt)));
@@ -159,8 +160,12 @@
     }
   }
   function mediaManifest(s,txt,base){
-    if(/#EXT-X-KEY\s*:/i.test(txt)||/#EXT-X-SESSION-KEY\s*:/i.test(txt))throw Error('Esta transmisión declara cifrado: se requiere el reproductor o licencia compatible del proveedor.');
-    if(/#EXT-X-MAP\s*:/i.test(txt))throw Error('Este canal utiliza un formato fMP4 que requiere otro perfil de HLS.');
+    // Keep fMP4 maps, keys and byte ranges intact for hls.js. Its parser owns
+    // the offsets and resolves every child URL from the original manifest URL.
+    if(/#EXT-X-(MAP|KEY|SESSION-KEY|BYTERANGE|STREAM-INF)\s*:/i.test(txt)){
+      s.passthrough=true;s.sourceUrl=base;s.sourceManifest=txt;
+      return {passthrough:true,playlist:txt};
+    }
     var lines=txt.replace(/\r/g,'').split('\n'), master=null, rawChunks=[], duration=4, headDur=4, live=true, disc=false;
     for(var j=0;j<lines.length;j++){
       var line=lines[j].trim();if(!line)continue;
@@ -251,7 +256,7 @@
     }
     var reqObj=s.session.segmentRequest(url);
     var prom=(s.transcodeToH264?transcodeSegRequest(reqObj,s.abort.signal):request(reqObj,'arraybuffer',s.abort.signal,4)).catch(function(err){
-      if(/401|403|token/i.test(err && err.message || '')){
+      if(w.XuperRelay.isExpiredMedia(err)){
         return refreshWithSelfHeal(s).then(function(){
           var nextReq=s.session.segmentRequest(s.map[n]||url);
           return s.transcodeToH264?transcodeSegRequest(nextReq,s.abort.signal):request(nextReq,'arraybuffer',s.abort.signal,3);
@@ -274,13 +279,45 @@
   LiveLoader.prototype.load=function(context,cfg,cb){
     var self=this,s=playing,url=String(context.url||''),seq=/\/seg\/(\d+)\.ts/.exec(url);
     self.stats.loading.start=now();
+    if(s&&s.passthrough){
+      if(url===MEDIA+'/playlist.m3u8'){
+        self.stats.loading.first=self.stats.loading.end=now();
+        self.stats.loaded=self.stats.total=s.sourceManifest.length;
+        cb.onSuccess({url:s.sourceUrl,data:s.sourceManifest,code:200},self.stats,context,null);return;
+      }
+      self.controller=new AbortController();
+      function loadReal(renewed){
+        if(self.aborted||playing!==s)return;
+        var req=s.session.segmentRequest(url);
+        req.headers=Object.assign({},req.headers||{});
+        if(typeof context.rangeStart==='number'&&typeof context.rangeEnd==='number'&&context.rangeEnd>context.rangeStart){
+          req.headers.Range='bytes='+context.rangeStart+'-'+(context.rangeEnd-1);
+        }
+        w.XuperRelay.fetchMedia(w.fetch.bind(w),req,'stream',{signal:self.controller.signal}).then(function(res){
+          if(!res.ok)throw w.XuperRelay.mediaError(res.status);
+          if(req.headers.Range&&res.status!==206){try{if(res.body)res.body.cancel();}catch(_){}throw Error('El servidor no conserva Range HTTP 206.');}
+          return context.responseType==='arraybuffer'?res.arrayBuffer():res.text();
+        }).then(function(data){
+          if(self.aborted||playing!==s)return;
+          self.stats.loading.first=self.stats.loading.end=now();self.stats.loaded=self.stats.total=typeof data==='string'?data.length:data.byteLength;
+          cb.onSuccess({url:url,data:data,code:200},self.stats,context,null);
+        }).catch(function(err){
+          if(self.aborted||playing!==s)return;
+          if(w.XuperRelay.isExpiredMedia(err)&&!renewed){
+            return renewLiveSession(s).then(function(){loadReal(true);},function(e){cb.onError({code:e.status||0,text:errorMessage(e)},context,null,self.stats);});
+          }
+          cb.onError({code:err.status||0,text:errorMessage(err)},context,null,self.stats);
+        });
+      }
+      loadReal(false);return;
+    }
     if(!s||url.indexOf(MEDIA)!==0){cb.onError({code:0,text:'URL HLS no controlada por Cactus Live'},context,null,self.stats);return;}
     var task=seq?getSegment(s,Number(seq[1])):refresh(s).then(function(x){return x.playlist;});
     task.then(function(data){if(self.aborted||playing!==s)return;
       self.stats.loading.first=self.stats.loading.end=now();self.stats.loaded=self.stats.total=typeof data==='string'?data.length:data.byteLength;
       self.stats.chunkCount=1;cb.onSuccess({url:url,data:data,code:200},self.stats,context,null);
     }).catch(function(e){if(self.aborted||playing!==s)return;
-      s.phase=errorMessage(e);cb.onError({code:0,text:s.phase},context,null,self.stats);
+      s.phase=errorMessage(e);cb.onError({code:e.status||0,text:s.phase},context,null,self.stats);
     });
   };
   function queueSB(sb,op){
@@ -710,7 +747,7 @@
         h.on(w.Hls.Events.ERROR,function(e,data){
           var d = data ? (data.details || data.type || 'err') : 'err';
           if(s.tr)s.tr('hlsErr:'+d);
-          if(!s.transcodeToH264&&!triedTranscodeFallback&&typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)&&(/bufferAddCodecError|fragParsingError|bufferAppendError/i.test(d)||(data&&data.fatal&&data.type===w.Hls.ErrorTypes.MEDIA_ERROR))){
+          if(!s.passthrough&&!s.transcodeToH264&&!triedTranscodeFallback&&typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)&&(/bufferAddCodecError|fragParsingError|bufferAppendError/i.test(d)||(data&&data.fatal&&data.type===w.Hls.ErrorTypes.MEDIA_ERROR))){
             triedTranscodeFallback=true;
             console.warn('[LiveTV] MSE rechazó flujo en vivo ('+d+'), activando adaptador H.264...');
             s.transcodeToH264=true;
@@ -720,23 +757,11 @@
             setTimeout(bootHls,50);
             return;
           }
-          if(data&&data.fatal){
-            switch(data.type){
-              case w.Hls.ErrorTypes.NETWORK_ERROR:
-                console.warn('[LiveTV] Error de red fatal Hls.js, reanudando carga...', d);
-                try{h.startLoad();}catch(_){}
-                break;
-              case w.Hls.ErrorTypes.MEDIA_ERROR:
-                console.warn('[LiveTV] Error multimedia fatal Hls.js, recuperando...', d);
-                try{h.recoverMediaError();}catch(_){}
-                break;
-              default:
-                console.error('[LiveTV] Error Hls.js no recuperable:', d);
-                if(s.rejectStart)s.rejectStart(Error('Error de señal en directo: '+d));
-                else recoverLive(s);
-                break;
-            }
-          }
+          w.XuperRelay.recoverHls(s,h,data,function(){return renewLiveSession(s).then(function(){if(!s.stopped)h.loadSource(MEDIA+'/playlist.m3u8');});},function(err){
+            if(s.stopped||playing!==s)return;
+            stop();if(s.rejectStart)s.rejectStart(err);
+            if(w.__onStreamError)w.__onStreamError(errorMessage(err));
+          });
         });
         h.on(w.Hls.Events.MEDIA_ATTACHED,function(){
           if(s.tr)s.tr('hls:attached');
@@ -789,6 +814,18 @@
       }).catch(function(){throw firstErr;});
     });
   }
+  function renewLiveSession(s){
+    if(s._renewing)return s._renewing;
+    s._renewing=direct.connect().then(function(c){
+      return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
+        if(s.stopped||playing!==s)throw Error('Sintonización cancelada.');
+        s.session=c.stream.createCflSession('live',s.rawItem,slb);
+        s.segCache=Object.create(null);s.segOrder=[];
+        return refresh(s);
+      });
+    }).then(function(info){s._renewing=null;return info;},function(err){s._renewing=null;throw err;});
+    return s._renewing;
+  }
   function start(s,opt){
     stop();keepScreenOn();playing=s;s.abort=new AbortController();s.map={};s.stopped=false;
     s.segCache=Object.create(null);s.segOrder=[];s.uriToSeq=Object.create(null);s.nextSeq=1000;
@@ -797,6 +834,7 @@
     render(s,s.title);
     note(s,'Conectando con el canal real…');
     return refreshWithSelfHeal(s).then(function(info){
+      if(info.passthrough)return h264Start(s);
       var chunks=info.chunks,startIdx=chunks.length>6?chunks.length-6:(chunks.length>3?chunks.length-3:0),first=chunks[startIdx];
       if(!first)throw Error('El canal no entregó segmentos disponibles.');
       return getSegment(s,first.seq).then(function(bytes){

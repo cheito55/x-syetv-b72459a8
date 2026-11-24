@@ -20,7 +20,7 @@
     return p
       .then(function (r) {
         if (w.XuperRelay && w.XuperRelay.syncClockFromHeaders) w.XuperRelay.syncClockFromHeaders(r.headers);
-        if (!r.ok && r.status !== 206) {try{if(r.body)r.body.cancel();}catch(_){ }throw Error('El servidor multimedia rechazó la solicitud (HTTP '+r.status+').');}
+        if (!r.ok && r.status !== 206) {try{if(r.body)r.body.cancel();}catch(_){ }throw w.XuperRelay.mediaError(r.status);}
         if (rangeCheck && r.status === 200) {
           try {if(r.body)r.body.cancel();}catch(_){}
           throw Error('El servidor no acepta solicitudes HTTP Range; no se descargará una película completa.');
@@ -353,7 +353,7 @@
       if(self.aborted||!s||current!==s)return;
       var msg=errText(e);s.error=msg;s.phase='Error de lectura multimedia';
       if(s.status)s.status.textContent='Error de video: '+msg;
-      callbacks.onError({code:0,text:msg},context,null,self.stats);
+      callbacks.onError({code:e.status||0,text:msg},context,null,self.stats);
     }
     if(context.url.indexOf(H+'/playlist.m3u8')===0)return okay(s&&s.playlist||'',s?s.playlist.length:0);
     var found=/\/segment\/(\d+)\.ts/.exec(context.url),number=found?Number(found[1]):-1;
@@ -387,10 +387,10 @@
         signal:self.controller.signal,
         cache:'no-store'
       }).then(function(r){
-        if(r.status===401||r.status===403)return r;
+        if(w.XuperRelay.isExpiredMedia({status:r.status}))return r;
         if(r.ok)return r;
         return fetchRawViaRelay(req).then(function(raw){
-          if(raw.status===401||raw.status===403)return raw;
+          if(w.XuperRelay.isExpiredMedia({status:raw.status}))return raw;
           if(raw.status!==206&&!raw.ok)throw Error('CDN HTTP '+raw.status);
           return raw.arrayBuffer().then(function(buf){
             return w.fetch(tcPath,{
@@ -405,35 +405,31 @@
       });
     }
     function fetchChunk(attempt){
+      if(self.aborted||current!==s)return;
       var req=s.session.mediaRequest('bytes='+part.start+'-'+part.end);
       var p=s.transcodeH264 ? fetchTranscoded(req) : fetchRawViaRelay(req);
       p
         .then(function(r){
           if(w.XuperRelay&&w.XuperRelay.syncClockFromHeaders)w.XuperRelay.syncClockFromHeaders(r.headers);
-          if(r.status===401||r.status===403){
-            if(typeof s.renewSession==='function'&&attempt<3){
+          if(w.XuperRelay.isExpiredMedia({status:r.status})){
+            try{if(r.body)r.body.cancel();}catch(_){}
+            if(typeof s.renewSession==='function'&&!self.authRenewed){
+              self.authRenewed=true;
               console.warn('[xe-vod-engine] CDN HTTP '+r.status+' (token expirado). Renovando sesión de inmediato...');
               return s.renewSession().then(function(){
                 if(self.aborted)return;
-                fetchChunk(attempt+1);
-              });
+                return fetchChunk(attempt+1);
+              }).catch(bad);
             }
+            return bad(w.XuperRelay.mediaError(r.status));
           }
-          if(s.transcodeH264 ? !r.ok : r.status!==206)throw Error('CDN HTTP '+r.status+(s.transcodeH264?'':'; se requiere Range HTTP 206.'));
+          if(s.transcodeH264 ? !r.ok : r.status!==206)throw w.XuperRelay.mediaError(r.status);
           return r.arrayBuffer().then(function(data){okay(data,data.byteLength);});
         })
         .catch(function(e){
           if(self.aborted)return;
           if(attempt<3){
-            var isAuth = /401|403|token|auth/i.test(e && e.message || '');
-            if(isAuth && typeof s.renewSession==='function'){
-              s.renewSession().then(function(){
-                setTimeout(function(){if(!self.aborted)fetchChunk(attempt+1);},250);
-              }).catch(function(){
-                setTimeout(function(){if(!self.aborted)fetchChunk(attempt+1);},900);
-              });
-              return;
-            }
+            if(w.XuperRelay.isExpiredMedia(e))return bad(e);
             setTimeout(function(){if(!self.aborted)fetchChunk(attempt+1);},600);
             return;
           }
@@ -470,7 +466,7 @@
     d.documentElement.classList.remove('modal-open');
     if(w.CactusHEVC && w.CactusHEVC.stop) w.CactusHEVC.stop();
     if(!current)return;
-    var s=current;if(w.CactusProgress)w.CactusProgress.suspend();current=null;
+    var s=current;s.stopped=true;if(w.CactusProgress)w.CactusProgress.suspend();current=null;
     try{if(s.hls)s.hls.destroy();if(s.video._hls===s.hls)s.video._hls=null;if(s.video._captions){s.video._captions.destroy();s.video._captions=null;}}catch(_){}
     d.removeEventListener('keydown',s.onKey,false);
     try{s.video.pause();s.video.removeAttribute('src');s.video.load();}catch(_){}
@@ -525,7 +521,13 @@
     state.renewSession=function(){
       if(state._renewing)return state._renewing;
       console.log('[xe-vod-engine] Renovando sesión CDN/SLB para evitar corte a los 17 min...');
-      state._renewing=w.CactusDirect.connect().then(function(c){
+      state._renewing=(player.item ? prepare(player.item).then(function(fresh){
+        if(current!==state)throw Error('Reproducción cancelada.');
+        if(fresh.container!=='ts')throw Error('El proveedor cambió el formato del vídeo.');
+        state.session=fresh.session;state.sessionOpts=fresh.sessionOpts;
+        state.segments=fresh.segments;state.playlist=playlist(fresh.segments);
+        return fresh.session;
+      }) : w.CactusDirect.connect().then(function(c){
         return c.stream.getSlbInfo({forceRefresh:true}).then(function(newSlb){
           var newSession=c.stream.createCflSession('vod',state.sessionOpts,newSlb);
           state.session=newSession;
@@ -533,7 +535,7 @@
           console.log('[xe-vod-engine] Sesión CDN/SLB renovada con éxito. Expira:', newSession.expired);
           return newSession;
         });
-      }).catch(function(err){
+      })).then(function(session){state._renewing=null;return session;}).catch(function(err){
         state._renewing=null;
         console.warn('[xe-vod-engine] Falló renovación de sesión CDN/SLB:', err);
         throw err;
@@ -553,6 +555,11 @@
     return new Promise(function(resolve,reject){
       var finished=false,timeout=setTimeout(function(){fail(Error('El video no inició en '+(state.transcodeH264?45:25)+' segundos. Última etapa: '+state.phase+'. '+(state.error||'')));},state.transcodeH264?45000:25000);
       function fail(e){if(finished)return;finished=true;clearTimeout(timeout);stop();reject(reported(e));}
+      function playbackFailed(e){
+        if(current!==state)return;
+        if(!finished)return fail(e);
+        stop();if(w.__onStreamError)w.__onStreamError(errText(e));
+      }
       function success(){if(finished)return;if(w.CactusProgress)w.CactusProgress.ready();if(w.__onStreamPlaying)try{w.__onStreamPlaying();}catch(_){}finished=true;clearTimeout(timeout);hint.textContent='OK: pausa · ←/→: ±10 s · Atrás: salir';setTimeout(function(){if(hint&&hint.parentNode)hint.parentNode.removeChild(hint);},4000);resolve(true);}
       function safePlay(){
         try{video.muted=false;video.volume=1;}catch(_){}
@@ -588,19 +595,7 @@
           try{hls.stopLoad();hls.loadSource(H+'/playlist.m3u8');}catch(_){}
           return;
         }
-        if(e&&e.fatal){
-          switch(e.type){
-            case w.Hls.ErrorTypes.NETWORK_ERROR:
-              try{hls.startLoad();}catch(_){}
-              break;
-            case w.Hls.ErrorTypes.MEDIA_ERROR:
-              try{hls.recoverMediaError();}catch(_){}
-              break;
-            default:
-              fail(Error(state.error||state.phase));
-              break;
-          }
-        }
+        w.XuperRelay.recoverHls(state,hls,e,state.renewSession,playbackFailed);
       });
       hls.on(w.Hls.Events.MANIFEST_LOADING,function(){state.phase='cargando manifiesto';});
       hls.on(w.Hls.Events.MANIFEST_PARSED,function(){state.phase='manifiesto procesado; iniciando video';});
@@ -640,7 +635,7 @@
       if(data.container==='mp4'){
         return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-mp4',kind:'vod',container:'mp4',url:data.url,directUrl:data.directUrl||data.url,transcodeUrl:data.transcodeUrl||'',rawUrl:data.rawUrl||'',session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',res:data.res||'auto',subtitles:data.subtitles}});}};
       }
-      return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-ts',kind:'vod',url:'',segments:data.segments,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',transcodeH264:!!data.transcodeH264,res:data.res||'auto',subtitles:data.subtitles}});}};
+      return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-ts',kind:'vod',url:'',item:item,segments:data.segments,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',transcodeH264:!!data.transcodeH264,res:data.res||'auto',subtitles:data.subtitles}});}};
     },function(e){return {ok:false,json:function(){return Promise.resolve({error:errText(e).slice(0,240)});}};});
   };
 })(window,document);

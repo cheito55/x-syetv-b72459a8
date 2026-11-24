@@ -57,9 +57,9 @@
     api.device = device;
     var session = new w.XuperSession.Session(api, device);
     var refreshPromise = null;
-    api.onSessionExpired = function() {
+    api.onSessionExpired = function(excludedUserId) {
       if (!refreshPromise) {
-        refreshPromise = session.refresh().then(function(newAuth) {
+        refreshPromise = session.rotate(excludedUserId).then(function(newAuth) {
           if (client && client.catalog && client.catalog.clearCache) client.catalog.clearCache();
           if (client && client.stream) client.stream._slbCache = null;
           refreshPromise = null;
@@ -85,18 +85,7 @@
       return Promise.reject(err);
     }
     if (connecting) return connecting;
-    if (c && c.device && c.device.userId && c.device.userToken) {
-      if (c.device.isSessionStale && c.device.isSessionStale(28800000)) {
-        connecting = c.session.refresh().then(function() {
-          connecting = null;
-          return c;
-        }).catch(function() {
-          connecting = null;
-          return c;
-        });
-        return connecting;
-      }
-      c.session.ensure();
+    if (c && c.device && c.device.userId && c.device.userToken && !c.device.isSessionStale(21600000)) {
       try {
         var orig = c.device.store && c.device.store.get("xuper.sessionOrigin");
         var fp = c.device.store && c.device.store.get("xuper.fromPool");
@@ -406,19 +395,9 @@
     args=Array.isArray(args)?args:[];
     var local=localAction(name,args);
     if (local!==undefined) return Promise.resolve(local);
-    return connect().then(function(c){var initialSession=c.device.userToken;
-      return Promise.resolve().then(function(){return route(name,args,c);}).catch(function(error){
-        var expired=/^(aaa10002[78]|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|10002[78]|10008[0-9]|401|403)$/i.test(String(error&&error.code||''))||/\b(aaa10002[78]|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|token|session|expired|auth)\b/i.test(String(error&&error.message||''));
-        if(!expired)throw error;
-        if(c.device.userToken!==initialSession)return route(name,args,c);
-        if(!refreshing)refreshing=c.session.refresh().then(function(){
-          if(c.catalog&&c.catalog.clearCache)c.catalog.clearCache();
-          if(c.stream)c.stream._slbCache=null;
-          refreshing=null;
-        },function(e){refreshing=null;throw e;});
-        return refreshing.then(function(){return route(name,args,c);});
-      });
-    });
+    // XuperApi owns the single authorized retry. Retrying here as well would
+    // rotate again after the retried request has already failed.
+    return connect().then(function(c){return route(name,args,c);});
   }
   function http(name,args){
     return Promise.resolve().then(function(){return handle(name,args);}).then(function(data){

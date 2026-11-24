@@ -5,3 +5,6 @@
 - [x] Verify parental PIN creation, change, and adult-content unlock.
 - [x] Verify resolution selection and stream-level application; actual playback still depends on the content server.
 - [x] Verify phone, PC, and simulated TV distributions; physical TV verification is unavailable here.
+- [ ] Repair activation fallback, expired-session rotation and DRM synchronization from the uploaded review.
+- [ ] Repair and test HLS Range preservation, native fallback and bounded expired-link recovery.
+- [ ] Verify the app playback flow and save the repairs; identify any external playback blocker.
