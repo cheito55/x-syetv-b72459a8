@@ -8,6 +8,9 @@
 <meta property="og:title" content="Xuper Eclectic">
 <meta property="og:description" content="Aplicación web de TV en vivo, películas y series con reproductor integrado y catálogo bajo demanda.">
 <meta property="og:type" content="website">
+<meta name="theme-color" content="#070b14">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
 <link rel="stylesheet" href="styles/xe-theme.css">
 <script>
   window.__xuperErrors = [];
@@ -579,5 +582,6 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 <!-- Shell Bridge & Controller -->
 <script src="core/shell/xe-bridge.js"></script>
 <script src="core/shell/xe-controller.js"></script>
+<script src="core/shell/xe-tv-pwa.js"></script>
 </body>
 </html>
