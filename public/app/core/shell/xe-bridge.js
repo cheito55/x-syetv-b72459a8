@@ -65,8 +65,9 @@
     if (forced === 'tv' || forced === 'pc' || forced === 'mobile') return forced;
     var nav = w.navigator || {};
     var ua = String(nav.userAgent || '');
-    if (/SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android ?TV|CrKey|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|\bTV\b/i.test(ua)) return 'tv';
+    if (/SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android ?TV|CrKey|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|Mi\s?TV|TV ?Box|TVBox|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|\bTV\b/i.test(ua)) return 'tv';
     if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobi/i.test(ua)) return 'mobile';
+    if (/Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua) && sw >= 960 && sw > sh) return 'tv';
     if (/Android/i.test(ua) && nav.maxTouchPoints === 0 && sw > sh) return 'tv';
     var isTablet = /iPad|Tablet|Android/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
     if (isTablet && Math.min(sw, sh) <= 820) return 'mobile';

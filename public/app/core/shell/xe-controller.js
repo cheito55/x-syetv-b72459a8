@@ -404,6 +404,19 @@ function syncMobileChrome(){
   }
 }
 function Ne(e){if(!e||!e.getBoundingClientRect)return!1;if(typeof isLiveSearchOpen!=="undefined"&&isLiveSearchOpen)return!!s(e,"#live-channel-search-overlay")&&null!==e.offsetParent;if(ke.episodeBrowserOpen)return!!s(e,"#player-episodes")&&null!==e.offsetParent;if(ji)return!!s(e,"#dialog-playsettings")&&null!==e.offsetParent;if(Vi)return!!s(e,"#player-playsetting-view")&&null!==e.offsetParent;var i=s(e,".home-page");if(i&&!i.classList.contains("is-current"))return!1;var a=s(e,".settings-panel");if(a&&!a.classList.contains("is-active"))return!1;var n=s(e,".search-hot");if(n&&n.classList.contains("is-hidden"))return!1;var r=s(e,".search-results");if(r&&!r.classList.contains("is-active"))return!1;var o=s(e,".player-channels");if(o&&!o.classList.contains("is-active"))return!1;var l=s(e,".player-infobar");if(l&&!l.classList.contains("is-active"))return!1;if(null===e.offsetParent)return!1;var t=e.getBoundingClientRect();return!(t.width<1||t.height<1)}function Re(){var scr,sel=".focusable";if(typeof isLiveSearchOpen!=="undefined"&&isLiveSearchOpen)scr=r("live-channel-search-overlay")||document;else if(ji)scr=r("dialog-playsettings");else if(Vi)scr=r("player-playsetting-view");else if("home"===ke.screen){scr=r("screen-home")||document;sel="#home-tabs .focusable, #home-notify .focusable, .home-page.is-current .focusable";}else scr=r("screen-"+ke.screen)||document;if(!scr)scr=document;for(var e=scr.querySelectorAll(sel),t=[],i=0;i<e.length;i++)Ne(e[i])&&t.push(e[i]);return t}function Ue(e){if(e&&e._isBento&&e._pageEl){if(e._pageEl.scrollTop!==0)e._pageEl.scrollTop=0;return;}if(e&&void 0!==e._colIdx&&e._trackEl&&e._pageEl){var cLeft=10+256*e._colIdx,cRight=cLeft+230,tScr=e._trackEl.scrollLeft;if(cLeft<tScr+20)e._trackEl.scrollLeft=Math.max(0,cLeft-30);else if(cRight>tScr+1660)e._trackEl.scrollLeft=cRight-1650;var rTop=e._rowTop||860,pScr=e._pageEl.scrollTop;if(rTop<pScr+40)e._pageEl.scrollTop=Math.max(0,rTop-40);else if(rTop+415>pScr+940)e._pageEl.scrollTop=rTop+415-940;return;}var app=document.getElementById("app"),scale=1;if(app&&app.style.transform){var sm=/scale\(([\d\.]+)\)/.exec(app.style.transform);if(sm)scale=parseFloat(sm[1])||1;}for(var t=s(e,".scrollable");t;){var cell=(e.parentNode&&e.parentNode.classList&&e.parentNode.classList.contains("search-cell"))?e.parentNode:null;var target=cell||e;var i=target.getBoundingClientRect(),a=t.getBoundingClientRect();if(i.top<a.top){t.scrollTop=Math.max(0,t.scrollTop-(a.top-i.top+40)/scale);}else if(i.bottom>a.bottom){t.scrollTop+=(i.bottom-a.bottom+40)/scale;}if(t.scrollWidth>t.clientWidth+1&&!t.classList.contains("home-page")){if(i.left<a.left){t.scrollLeft-=(a.left-i.left+40)/scale;}else if(i.right>a.right){t.scrollLeft+=(i.right-a.right+40)/scale;}}t=s(t.parentNode,".scrollable");}}function Fe(e,t){__lastNavInputTs=Date.now();if(e)if(ke.focus!==e){ke.focus&&ke.focus.classList.remove("is-focused"),ke.focus=e,e.classList.add("is-focused"),e._onFocus&&e._onFocus(),La();var i=r("home-tabs");if(i&&"home"===ke.screen){var a=s(e,".home-tabs");i.classList.toggle("is-expanded",!!a),i.classList.toggle("is-collapsed",!a);var n=document.querySelector(".home-sidebar-bg");n&&n.classList.toggle("is-on",!!a)}t||Ue(e)}else t||Ue(e)}function Be(e){for(var t=e.querySelectorAll(".focusable"),i=0;i<t.length;i++)if(Ne(t[i]))return t[i];return null}function He(e){if(ke.focus){if(!ke.focus._onMove||!ke.focus._onMove(e)){for(var t="home"===ke.screen&&s(ke.focus,".home-page"),i="home"===ke.screen&&s(ke.focus,".home-tabs"),sp="settings"===ke.screen&&s(ke.focus,".settings-panel"),sm="settings"===ke.screen&&s(ke.focus,".settings-menu"),a=Re(),n=ke.focus.getBoundingClientRect(),r=n.left+n.width/2,o=n.top+n.height/2,l=null,d=1e9,c=0;c<a.length;c++){var p=a[c];if(p!==ke.focus&&((!t||!s(p,".home-tabs"))&&(!i||s(p,".home-tabs"))&&(!sp||!s(p,".settings-menu"))&&(!sm||s(p,".settings-menu")))){var u,f,v,h=p.getBoundingClientRect(),m=h.left+h.width/2-r,g=h.top+h.height/2-o;if("left"===e){if(m>-4)continue;u=Math.max(0,n.left-h.right),f=Math.abs(g),v=h.bottom>n.top+2&&h.top<n.bottom-2;if(t&&!v&&Math.abs(g)>120)continue;}else if("right"===e){if(m<4)continue;u=Math.max(0,h.left-n.right),f=Math.abs(g),v=h.bottom>n.top+2&&h.top<n.bottom-2;if(t&&!v&&Math.abs(g)>120)continue;}else if("up"===e){if(g>-4)continue;u=Math.max(0,n.top-h.bottom),f=Math.abs(m),v=h.right>n.left+2&&h.left<n.right-2}else{if(g<4)continue;u=Math.max(0,h.top-n.bottom),f=Math.abs(m),v=h.right>n.left+2&&h.left<n.right-2}var y=u+2*f+(v?0:320);y<d&&(d=y,l=p)}}l?Fe(l):"left"===e&&t&&Ee[ke.tab]?Fe(Ee[ke.tab]):"left"===e&&sp&&oe&&(Fe(oe.querySelector(".settings-item.is-selected")||Ae[0]))}}else{var b=Re();b.length&&Fe(b[0])}}function ze(e){if("detail"!==e&&typeof Ft==="function")Ft();if(("home"!==e||0!==ke.tab)&&typeof ht==="function")ht();if("player"!==e&&typeof exitPlayerMaximize==="function")exitPlayerMaximize();for(var t=document.querySelectorAll(".screen"),i=0;i<t.length;i++)t[i].classList.remove("is-active");var a=r("screen-"+e);if(a&&a.classList.add("is-active"),ke.screen=e,r("screen-home")&&(r("screen-home").style.display="player"===e?"none":""),r("screen-detail")&&(r("screen-detail").style.display="player"===e?"none":""),"player"!==e&&ke.episodeBrowserOpen&&qa(!0),"player"!==e&&"detail"!==e){ji&&Ha(),Vi&&xa();var n=r("screen-player");n&&(n.classList.remove("is-mini"),n.classList.remove("is-active")),dn(),Ki++,ta=[],zi&&(zi.innerHTML="")}syncMobileChrome();}var Ve=0,exitArm=0;function exitApp(){try{if(window.tizen&&window.tizen.application&&window.tizen.application.getCurrentApplication){window.tizen.application.getCurrentApplication().exit();return;}}catch(e){}try{if(window.webOSTV&&window.webOSTV.platformBack){window.webOSTV.platformBack();return;}if(window.PalmSystem&&window.PalmSystem.platformBack){window.PalmSystem.platformBack();}}catch(e){}}function je(force){var e=Date.now();if(!force&&e-Ve<250)return;if(Ve=e,ji)Ha();else{if("player"===ke.screen){if(ke.episodeBrowserOpen)return void qa();if(Vi)return void xa();if(ke.channelsOpen)return void Sn();var ret=ke.playerReturn;if(ret&&"detail"===ret.screen){ui(),vi();if(typeof exitPlayerMaximize==="function")exitPlayerMaximize();var t=r("screen-player"),i=r("screen-detail");t&&(t.classList.add("is-mini"),t.classList.add("is-active")),i&&(i.style.display="",i.classList.add("is-active")),ke.screen="detail";syncMobileChrome();fi();var a=!1;if(ke.detailNeedsRebuild&&ke.detail){ke.detailNeedsRebuild=!1,Pt(ke.detail),a=!0;var n=Y?Y.querySelector(".detail-season"):null;n&&Fe(n)}else ke.detail&&Na(ke.detail);if(!a)if(ret.focus&&Ne(ret.focus))Fe(ret.focus);else{var o=K?K.querySelector(".focusable"):null;o&&Fe(o)}return;}if(ke.infobar)return void ui();if(ke.vodInfobarVisible)return void vi();if(typeof exitPlayerMaximize==="function")exitPlayerMaximize();var wasLiveMode=("live"===ke.playerMode);dn();var l=r("screen-player");l&&(l.classList.remove("is-mini"),l.classList.remove("is-active")),ret&&("search"===ret.screen||"filter"===ret.screen||"history-manager"===ret.screen||"settings"===ret.screen)?(ze(ret.screen),ret.focus&&Ne(ret.focus)&&Fe(ret.focus)):(ze("home"),Ze(ke.tab,!1),wasLiveMode&&0===ke.tab&&z[ke.channel]&&mt(z[ke.channel],!0),ret&&ret.focus&&Ne(ret.focus)?Fe(ret.focus):Ee[ke.tab]&&Fe(Ee[ke.tab]));return;}if("detail"!==ke.screen){if("filter"===ke.screen)return void closeFilterScreen();if("history-manager"===ke.screen){if(hmEditMode){hmEditMode=false;renderHistoryManager();return;}ze("home");Ze(ke.tab,false);var recBtn=document.querySelector(".notify-item.rec");if(recBtn&&Ne(recBtn))Fe(recBtn);else if(Ee[ke.tab])Fe(Ee[ke.tab]);return;}if("search"===ke.screen)return Wt(),ze("home"),Ze(ke.tab,!1),void(Ee[ke.tab]&&Fe(Ee[ke.tab]));if("settings"===ke.screen)return ze("home"),Ze(ke.tab,!1),void(Ee[ke.tab]&&Fe(Ee[ke.tab]));if("home"===ke.screen){if(0!==ke.tab||(Ee[0]&&ke.focus!==Ee[0])){if(0!==ke.tab)Ze(0,!0);if(Ee[0])Fe(Ee[0]);return;}var _now=Date.now();if(exitArm&&_now-exitArm<3e3){exitArm=0;exitApp();return;}exitArm=_now;showPlayerToast("Pulsa de nuevo para salir");setTimeout(function(){if(exitArm&&Date.now()-exitArm>=3e3)exitArm=0;},3e3)}}else{if(Ut){Ft();var t=Y?Y.querySelector(".detail-season"):null;return void(t&&Fe(t))}var i=r("screen-detail");if(i&&i.classList.contains("is-synopsis-open"))return void Dt();dn();var a=r("screen-player");a&&(a.classList.remove("is-mini"),a.classList.remove("is-active"));var n=ke.detailReturn;n&&("search"===n.screen||"filter"===n.screen||"history-manager"===n.screen||"settings"===n.screen)?(ze(n.screen),n.focus&&Ne(n.focus)&&Fe(n.focus)):(ze("home"),Ze(ke.tab,!1),n&&n.focus&&Ne(n.focus)?Fe(n.focus):Ee[ke.tab]&&Fe(Ee[ke.tab]))}}}function We(){ke.focus&&ke.focus._activate&&ke.focus._activate()}function $e(e){var _tg=e&&e.target;if(_tg&&/^(INPUT|TEXTAREA|SELECT)$/i.test(_tg.tagName)){var _tk=e.keyCode||e.which;if(27===_tk||"Escape"===e.key){_tg.blur&&_tg.blur();}else{return;}}if(window.__splashScreenVisible){e&&e.preventDefault&&e.preventDefault();e&&e.stopPropagation&&e.stopPropagation();return;}if(i())return a(),void(e&&e.preventDefault&&e.preventDefault());var t=e.keyCode||e.which,n=e.key||"",r=!0;
+  /* TV Box / Android TV remote keys. If not authorized yet, the first arrow focuses the authorization control so it can be enabled with OK. */
+  if(!window.__xsyetvDpadEnabled){
+    if(19===t||20===t||21===t||22===t||/^DPAD_(UP|DOWN|LEFT|RIGHT)$/.test(n)){
+      var _authBtn=document.getElementById("xsyetv-dpad-authorize");
+      if(_authBtn){_authBtn.focus();_authBtn.classList.add("is-armed");}
+      e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();return;
+    }
+    if((23===t||66===t||"DPAD_CENTER"===n||"Select"===n)&&document.activeElement&&document.activeElement.id==="xsyetv-dpad-authorize"){
+      var _auth=document.getElementById("xsyetv-dpad-authorize");_auth&&_auth.click();
+      e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();return;
+    }
+  }
+  if(window.__xsyetvDpadEnabled){if(19===t||"DPAD_UP"===n)t=38;else if(20===t||"DPAD_DOWN"===n)t=40;else if(21===t||"DPAD_LEFT"===n)t=37;else if(22===t||"DPAD_RIGHT"===n)t=39;else if(23===t||66===t||"DPAD_CENTER"===n||"Select"===n)t=13;else if(4===t||"Back"===n||"GoBack"===n)t=461;} 
   if(typeof isLiveSearchOpen!=="undefined"&&isLiveSearchOpen){
     if(461===t||10009===t||27===t||"Back"===n||"GoBack"===n||"Escape"===n){
       closeLiveChannelSearch();
@@ -4185,11 +4198,47 @@ function playLiveSearchChannel(ch){
   }
 }
 
+function initRemoteDpadAuthorization(){
+  var btn=document.getElementById("xsyetv-dpad-authorize");
+  if(!btn){
+    btn=document.createElement("button");
+    btn.type="button";
+    btn.id="xsyetv-dpad-authorize";
+    btn.className="xsyetv-dpad-authorize";
+    btn.setAttribute("aria-pressed","false");
+    btn.tabIndex=0;
+    btn.addEventListener("click",function(ev){
+      ev.preventDefault();ev.stopPropagation();
+      window.__xsyetvDpadEnabled=!window.__xsyetvDpadEnabled;
+      try{localStorage.setItem("xuper.dpad_enabled",window.__xsyetvDpadEnabled?"1":"0");}catch(_){}
+      updateRemoteDpadButton();
+      if(window.__xsyetvDpadEnabled){var first=Re()[0];if(first)Fe(first);}
+    },false);
+    (document.body||document.documentElement).appendChild(btn);
+  }
+  var ua=String((navigator&&navigator.userAgent)||"");
+  var wide=(window.innerWidth||document.documentElement.clientWidth||0)>=960;
+  var landscape=(window.innerWidth||0)>(window.innerHeight||0);
+  var confidentTV=/SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android ?TV|CrKey|VIDAA|Roku|AppleTV|MIBOX|Mi\s?TV|SHIELD|Nexus Player|Leanback|TV ?Box|TVBox|Vewd|Hisense|Skyworth|Changhong/i.test(ua) || (/Android/i.test(ua)&&!/Android.*Mobile|Mobi/i.test(ua)&&wide&&landscape);
+  var saved=null;try{saved=localStorage.getItem("xuper.dpad_enabled");}catch(_){}
+  window.__xsyetvDpadEnabled=(saved==="1")||(saved!=="0"&&confidentTV);
+  updateRemoteDpadButton();
+}
+function updateRemoteDpadButton(){
+  var btn=document.getElementById("xsyetv-dpad-authorize");if(!btn)return;
+  var on=!!window.__xsyetvDpadEnabled;
+  btn.textContent=on?"✓ Control remoto activo":"Activar control remoto";
+  btn.classList.toggle("is-enabled",on);
+  btn.setAttribute("aria-pressed",on?"true":"false");
+  btn.setAttribute("title",on?"Desactivar navegación con mando":"Autorizar navegación con mando");
+}
+
 function xn(){
   var e,t;
+  initRemoteDpadAuthorization();
   if(i()){a();return;}
   if(window.CactusDirect&&window.CactusDirect.connect)window.CactusDirect.connect().catch(function(){});
-  document.addEventListener("keydown",$e,!1);
+  document.addEventListener("keydown",$e,!0);
   document.addEventListener("keyup",function(e){461!==(e.keyCode||e.which)&&10009!==(e.keyCode||e.which)&&"Back"!==e.key&&"GoBack"!==e.key||$e(e)},!1);
   window.addEventListener("popstate",function(){je(!0)},!1);
   document.addEventListener("click",function(e){var t=s(e.target,".focusable");t&&!t._hasDirectClick&&(Fe(t,!0),t._activate&&t._activate())});
