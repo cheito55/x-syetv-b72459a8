@@ -92,76 +92,6 @@
     },function(err) { connecting=null;throw explainConnectionError(err); });
     return connecting;
   }
-  var ownProbeInflight = null;
-  function probeOwnSession() {
-    if (ownProbeInflight) return ownProbeInflight;
-    if (!w.XuperApi || !w.XuperDevice || !w.XuperConfig) {
-      return Promise.resolve({ ok: false, error: 'Módulos no disponibles' });
-    }
-    var mem = Object.create(null);
-    var memStore = {
-      get: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
-      set: function (k, v) { mem[k] = String(v); }
-    };
-    var tmpDev = new w.XuperDevice.Device({ storage: memStore });
-    var tmpApi = new w.XuperApi.Api({ timeout: 5500, minInterval: 60, fetch: w.fetch.bind(w) });
-    tmpApi.device = tmpDev;
-    var snReq = Object.assign({ userId: '', userToken: '', portalCode: '' }, tmpDev.fields());
-    if (tmpDev.identityVersion === '2') {
-      Object.assign(snReq, tmpDev.registrationFields());
-      snReq.sn = '';
-    }
-    ownProbeInflight = tmpApi.call(w.XuperConfig.EP.snToken, snReq, { directOnly: true, timeout: 5500 }).then(function (snRes) {
-      var sd = snRes && snRes.data || {};
-      if (tmpDev.acceptRegistration) tmpDev.acceptRegistration(sd);
-      if (sd.snToken) tmpDev.setSnToken(sd.snToken);
-      var actReq = Object.assign({
-        authCode: '', authVersion: '', channel: 'default', macAddr: '02:00:00:00:00:00',
-        matadata: '', openNum: 0, signdata: '', snToken: tmpDev.snToken || '', portalCode: ''
-      }, tmpDev.fields());
-      return tmpApi.call(w.XuperConfig.EP.active, actReq, { directOnly: true, timeout: 5500 });
-    }).then(function (actRes) {
-      var ad = actRes && actRes.data || {};
-      if (!ad.userId || !ad.userToken) throw new Error('Activación sin sesión válida');
-      var nowTs = String(Date.now());
-      try {
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.userId', String(ad.userId));
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.userToken', String(ad.userToken));
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.sessionTs', nowTs);
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.sn', String(tmpDev.sn));
-        if (tmpDev.snToken) w.localStorage.setItem('cactus.samsung.v101.device.xuper.snToken', String(tmpDev.snToken));
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.registeredSn', '1');
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.fromPool', '0');
-        w.localStorage.setItem('cactus.samsung.v101.device.xuper.sessionOrigin', 'direct');
-        w.localStorage.setItem('xuper.userId', String(ad.userId));
-        w.localStorage.setItem('xuper.userToken', String(ad.userToken));
-        w.localStorage.setItem('xuper.sessionTs', nowTs);
-        w.localStorage.setItem('xuper.sn', String(tmpDev.sn));
-        if (tmpDev.snToken) w.localStorage.setItem('xuper.snToken', String(tmpDev.snToken));
-        w.localStorage.setItem('xuper.fromPool', '0');
-        w.localStorage.setItem('xuper.sessionOrigin', 'direct');
-      } catch (_) {}
-      resetClient();
-      var donateP = (w.XuperRelay && w.XuperRelay.donateSession)
-        ? w.XuperRelay.donateSession(w.fetch.bind(w), { sn: tmpDev.sn, snToken: tmpDev.snToken || '', userId: ad.userId, userToken: ad.userToken })
-        : Promise.resolve(false);
-      return Promise.resolve(donateP).catch(function () { return false; }).then(function (donated) {
-        try {
-          if (w.dispatchEvent && w.document && w.document.createEvent) {
-            var ev = w.document.createEvent('Event');
-            ev.initEvent('xe-session-updated', false, false);
-            w.dispatchEvent(ev);
-          }
-        } catch (_) {}
-        ownProbeInflight = null;
-        return { ok: true, userId: ad.userId, userToken: ad.userToken, sn: tmpDev.sn, donated: !!donated };
-      });
-    }).catch(function (err) {
-      ownProbeInflight = null;
-      return { ok: false, error: jsonError(err) };
-    });
-    return ownProbeInflight;
-  }
   function localAction(name,args){
     if(w.CactusProgress && /^(progressGet|progressSave|progressClear|continueList)$/.test(name)) return w.CactusProgress.store(name,args);
     if(/^profile(List|Create|Rename)$/.test(name)){
@@ -379,39 +309,7 @@
     connecting = null;
     refreshing = null;
   }
-  function donateCurrentSession(creds) {
-    creds = creds || {};
-    var uid = String(creds.userId || '').trim();
-    var utok = String(creds.userToken || '').trim();
-    var snVal = String(creds.sn || '').trim();
-    var snTok = String(creds.snToken || '').trim();
-    if (!uid || !utok || !snVal) {
-      try {
-        var orig = w.localStorage.getItem('cactus.samsung.v101.device.xuper.sessionOrigin') || w.localStorage.getItem('xuper.sessionOrigin') || '';
-        var fp = w.localStorage.getItem('cactus.samsung.v101.device.xuper.fromPool') || w.localStorage.getItem('xuper.fromPool') || '';
-        if (orig === 'direct' || orig === 'manual' || fp !== '1') {
-          uid = uid || w.localStorage.getItem('cactus.samsung.v101.device.xuper.userId') || w.localStorage.getItem('xuper.userId') || '';
-          utok = utok || w.localStorage.getItem('cactus.samsung.v101.device.xuper.userToken') || w.localStorage.getItem('xuper.userToken') || '';
-          snVal = snVal || w.localStorage.getItem('cactus.samsung.v101.device.xuper.sn') || w.localStorage.getItem('xuper.sn') || '';
-          snTok = snTok || w.localStorage.getItem('cactus.samsung.v101.device.xuper.snToken') || w.localStorage.getItem('xuper.snToken') || '';
-        }
-      } catch (_) {}
-    }
-    if (uid && utok.length >= 16 && snVal.length >= 8 && snVal !== 'imported') {
-      if (w.XuperRelay && w.XuperRelay.donateSession) {
-        return Promise.resolve(w.XuperRelay.donateSession(w.fetch.bind(w), {
-          sn: snVal, snToken: snTok, userId: uid, userToken: utok
-        })).then(function (ok) {
-          return { ok: true, donated: !!ok, userId: uid, userToken: utok, sn: snVal };
-        }).catch(function (err) {
-          return { ok: false, donated: false, error: jsonError(err) };
-        });
-      }
-      return Promise.resolve({ ok: false, donated: false, error: 'Servicio de donación no disponible' });
-    }
-    return probeOwnSession();
-  }
 
   setInterval(function () { if (client) client.session.ensure().catch(function () {}); }, 60000);
-  w.CactusDirect = {http:http,connect:connect,request:handle,reset:resetClient,probeOwnSession:probeOwnSession,donateCurrentSession:donateCurrentSession,version:'2.0.19'};
+  w.CactusDirect = {http:http,connect:connect,request:handle,reset:resetClient,version:'2.0.19'};
 })(window);
