@@ -6,33 +6,7 @@ function M(e,t,i){if(!e.length)return!1;for(var a={},n=0;n<u.length;n++)a[String
 function saveGlobalPlaybackPrefs(){try{localStorage.setItem("xuper_global_playback_v1",JSON.stringify(ke.playback));localStorage.setItem("xuper_vod_resolution",VOD_RES_KEYS[ke.playback.resolution]||"auto");}catch(_){}}
 function getVodResolutionKey(){return VOD_RES_KEYS[ke.playback&&ke.playback.resolution||0]||window.__xuperVodRes||"auto";}
 function syncVodResolutionUI(){var k=getVodResolutionKey(),lbl=("auto"===k)?"Resolución":("Res. "+k+"p"),shortLbl=("auto"===k)?"Resolución":(k+"p"),qRow=r("psv-quality-row");if(qRow){for(var qb=qRow.querySelectorAll(".psv-btn"),i=0;i<qb.length;i++){var m=qb[i].getAttribute("data-quality")===k;qb[i].classList.toggle("is-selected",m);var cEl=qb[i].querySelector(".psv-check");if(cEl)cEl.style.display=m?"inline-block":"none";}}var dRow=r("dps-quality-options");if(dRow){for(var db=dRow.querySelectorAll(".dps-btn"),j=0;j<db.length;j++){db[j].classList.toggle("is-selected",db[j].getAttribute("data-quality")===k);}}var topAct=r("detail-top-actions");if(topAct){var tBtn=topAct.querySelector('.detail-top-btn[data-kind="quality"] span');if(tBtn)tBtn.textContent=shortLbl;}if(K){for(var b=0;b<K.children.length;b++){if("quality"===K.children[b]._kind){var sp=K.children[b].querySelector("span");if(sp)sp.textContent=lbl;}}}if(Oe&&Oe.playback){var pbOpts=Oe.playback.querySelectorAll(".pb-opt");for(var oIdx=0;oIdx<pbOpts.length;oIdx++){if("resolution"===pbOpts[oIdx]._group){pbOpts[oIdx].classList.toggle("is-checked",pbOpts[oIdx]._index===ke.playback.resolution);}}}}
-function setVodResolution(resVal,applyLive){
-  var norm=String(resVal||"auto").toLowerCase().trim().replace(/p$/,""),idx=VOD_RES_KEYS.indexOf(norm);
-  if(idx<0){idx=0;norm="auto";}
-  ke.playback.resolution=idx;window.__xuperVodRes=norm;saveGlobalPlaybackPrefs();syncVodResolutionUI();
-  if(!applyLive){showPlayerToast("Preferencia de resolución guardada");return;}
-  var hls=(pe&&(pe._hls||pe._hlsInstance));
-  if(hls&&hls.levels){
-    if("auto"===norm){hls.autoLevelCapping=-1;hls.currentLevel=-1;showPlayerToast("Calidad HLS automática");return;}
-    if(hls.levels.length<2){showPlayerToast("Este HLS ofrece una sola calidad");return;}
-    var known=[];
-    for(var li=0;li<hls.levels.length;li++){var height=Number(hls.levels[li].height||0);if(height>0)known.push({index:li,height:height});}
-    if(!known.length){showPlayerToast("El HLS no informa las resoluciones disponibles");return;}
-    var maxH=parseInt(norm,10)||1080,pick=null;
-    known.forEach(function(level){if(level.height<=maxH&&(!pick||level.height>pick.height))pick=level;});
-    if(!pick)pick=known.reduce(function(low,level){return !low||level.height<low.height?level:low;},null);
-    hls.autoLevelCapping=pick.index;hls.currentLevel=pick.index;
-    showPlayerToast("Calidad HLS aplicada: "+pick.height+"p");return;
-  }
-  if("vod"===ke.playerMode&&("player"===ke.screen||"detail"===ke.screen)&&ke.playerItem&&pe){
-    var curSec=Math.floor(getVodCurrentTime()||0);window.__resumeStartTime=curSec;
-    cn("Solicitando "+("auto"===norm?"calidad automática":norm+"p")+" al proveedor…");
-    fn(ke.playerItem,ke.playerEpisode);
-    showPlayerToast("Resolución solicitada al proveedor; depende de sus variantes disponibles");
-    return;
-  }
-  showPlayerToast("La fuente actual no permite cambiar la calidad");
-}
+function setVodResolution(resVal,applyLive){var norm=String(resVal||"auto").toLowerCase().trim().replace(/p$/,"");var idx=VOD_RES_KEYS.indexOf(norm);if(idx<0){idx=0;norm="auto";}var prev=getVodResolutionKey();ke.playback.resolution=idx;window.__xuperVodRes=norm;saveGlobalPlaybackPrefs();syncVodResolutionUI();showPlayerToast("Resolución: "+("auto"===norm?"Automática":norm+"p"));if(!applyLive||prev===norm)return;var hls=(pe&&(pe._hls||pe._hlsInstance));if(hls&&hls.levels&&hls.levels.length>1){if("auto"===norm){hls.autoLevelCapping=-1;hls.currentLevel=-1;}else{var maxH=parseInt(norm,10)||1080,pick=-1,bestH=-1,lowestIdx=0,lowestH=1e9;for(var lv=0;lv<hls.levels.length;lv++){var lh=Number(hls.levels[lv].height||0);if(lh>0&&lh<lowestH){lowestH=lh;lowestIdx=lv;}if(lh>0&&lh<=maxH&&lh>=bestH){bestH=lh;pick=lv;}}if(pick<0)pick=lowestIdx;hls.autoLevelCapping=pick;hls.currentLevel=pick;}return;}if("vod"===ke.playerMode&&("player"===ke.screen||"detail"===ke.screen)&&ke.playerItem&&pe){var curSec=Math.floor(getVodCurrentTime()||0);window.__resumeStartTime=curSec;cn("Cambiando resolución a "+("auto"===norm?"Auto":norm+"p")+"…");fn(ke.playerItem,ke.playerEpisode);}}
 var xuperLocalKey="xuper_local_profile_v1",xuperProfile=null,lastHistorySaveTime=0,playerTickerInterval=null,historyCurrentSubTab="history";
 function loadXuperProfile(){try{var raw=localStorage.getItem(xuperLocalKey);if(raw)xuperProfile=JSON.parse(raw);}catch(e){}if(!xuperProfile||!xuperProfile.id){xuperProfile={id:"TV-"+String(Date.now()).slice(-8),createdAt:Date.now(),history:[],favs:{}};saveXuperProfile();}if(!xuperProfile.history)xuperProfile.history=[];if(xuperProfile.history.length>40)xuperProfile.history=xuperProfile.history.slice(0,40);if(!xuperProfile.favs)xuperProfile.favs={};ke.favs=xuperProfile.favs;return xuperProfile;}
 function saveXuperProfile(){try{if(xuperProfile)localStorage.setItem(xuperLocalKey,JSON.stringify(xuperProfile));}catch(e){}}
@@ -2461,6 +2435,16 @@ function buildBridgeSettingsPanel(){
     pill.textContent=c.active?"Sesión activa":"Sin sesión activa";
     pill.classList.toggle("is-ok",!!c.active);
     detail.textContent=c.active?"El puente está listo para utilizar la sesión disponible.":"No hay una sesión válida guardada en este dispositivo.";
+    if(!c.active && !p._probeStarted && window.CactusDirect && typeof window.CactusDirect.probeOwnSession==="function"){
+      p._probeStarted=true;
+      window.CactusDirect.probeOwnSession().then(function(){
+        p._probeStarted=false;
+        var latest=readOwnSessionCreds();
+        pill.textContent=latest.active?"Sesión activa":"Sin sesión activa";
+        pill.classList.toggle("is-ok",!!latest.active);
+        detail.textContent=latest.active?"El puente está listo para utilizar la sesión disponible.":"No hay una sesión válida guardada en este dispositivo.";
+      }).catch(function(){p._probeStarted=false;});
+    }
   };
   p._onSessionUpdated=function(){p._refreshStatus();};
   if(!window.__xeBridgeSessListener){
