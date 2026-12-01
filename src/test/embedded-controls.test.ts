@@ -95,3 +95,44 @@ describe("Embedded resolution selection", () => {
     expect(hls.autoLevelCapping).toBe(-1);
   });
 });
+
+describe("Adult channel visibility wiring", () => {
+  function adultVisibility(enabled: boolean) {
+    const start = bridge.indexOf("var isAdultContentEnabled");
+    const end = bridge.indexOf("function refreshMasterChannelCache", start);
+    const source = bridge.slice(start, end);
+    const storage = new Map<string, string>();
+    if (enabled) {
+      storage.set("xuper_adult_on", "1");
+      storage.set("xuper_parental_pin", "1357");
+    }
+    return new Function("localStorage", `${source}; return { enabled: isAdultContentEnabled, adult: isAdultChannel, hidden: shouldHideAdultChannel };`)({
+      getItem: (key: string) => storage.get(key) ?? null,
+    }) as {
+      enabled: () => boolean;
+      adult: (channel: { name?: string; channelCode?: string; columnId?: number }) => boolean;
+      hidden: (channel: { name?: string; channelCode?: string; columnId?: number }) => boolean;
+    };
+  }
+
+  it("hides adult channels until the PIN-protected switch is enabled", () => {
+    const locked = adultVisibility(false);
+    const unlocked = adultVisibility(true);
+    const channel = { name: "Playboy TV" };
+    expect(locked.enabled()).toBe(false);
+    expect(locked.hidden(channel)).toBe(true);
+    expect(unlocked.enabled()).toBe(true);
+    expect(unlocked.hidden(channel)).toBe(false);
+  });
+
+  it("recognizes channels returned from the dedicated adult category", () => {
+    const locked = adultVisibility(false);
+    expect(locked.adult({ name: "Canal sin etiqueta", columnId: 76208 })).toBe(true);
+    expect(locked.hidden({ name: "Canal sin etiqueta", columnId: 76208 })).toBe(true);
+  });
+
+  it("does not hardcode the adult category as an empty result", () => {
+    expect(bridge).not.toMatch(/if \(Number\(colId\) === 76208\) \{\s*return setTimeout\(function\(\) \{\s*callback\(null, \{ returnValue: true, channels: \[\] \}\);/);
+    expect(bridge).toContain("Number(colId) === 76208 && !isAdultContentEnabled()");
+  });
+});

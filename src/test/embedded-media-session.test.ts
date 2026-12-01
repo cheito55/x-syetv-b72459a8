@@ -16,7 +16,6 @@ interface Device {
 interface Relay {
   fetchFallbackSession: (fetcher: typeof fetch, device: unknown, options?: { exclude: string }) => Promise<PoolSession>;
   fetchMedia: (fetcher: typeof fetch, req: { url: string; headers?: Record<string, string> }, kind: string, options?: { headers: Record<string, string> }) => Promise<Response>;
-  donateSession: (fetcher: typeof fetch, device: Record<string, string>) => Promise<boolean>;
   streamUrl: (req: { url: string }) => string;
   isImgHostBlocked: (url: string) => boolean;
   markStreamHostBlocked: (url: string) => void;
