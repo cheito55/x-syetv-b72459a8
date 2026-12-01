@@ -8913,3 +8913,40 @@ html.xe-mobile .pl-action-btn {
   font-size: 13.5px;
   border-radius: 8px;
 }
+
+
+/* X-SyeTV current-project refinements: VOD seekbar, fullscreen icons and mobile live tabs */
+#screen-player.is-vod:not(.is-mini) .player-vod-infobar.is-active {
+  display: block !important; visibility: visible !important; opacity: 1 !important;
+  pointer-events: auto !important; z-index: 650 !important;
+}
+#screen-player.is-vod:not(.is-mini) .player-vod-infobar.is-active .vod-seekbar-row {
+  display: flex !important; visibility: visible !important; opacity: 1 !important;
+  pointer-events: auto !important;
+}
+#screen-player.is-vod:not(.is-mini) .player-vod-infobar.is-active .vod-seekbar {
+  display: block !important; visibility: visible !important; opacity: 1 !important;
+  pointer-events: auto !important;
+}
+#screen-player.is-vod:not(.is-mini) .player-vod-infobar.is-active .vod-seekbar {
+  position: relative !important; z-index: 652 !important; touch-action: none !important;
+}
+#screen-player .vod-ctrl-max, #screen-player .ptb-btn.ptb-max {
+  flex: 0 0 auto !important; min-width: 44px !important; width: auto !important;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  gap: 6px !important; white-space: nowrap !important; overflow: visible !important;
+}
+#screen-player .vod-ctrl-max svg, #screen-player .ptb-btn.ptb-max svg {
+  display: block !important; width: 22px !important; height: 22px !important;
+  min-width: 22px !important; flex: 0 0 22px !important;
+}
+#screen-player .ptb-btn.ptb-max span { font-size: 12px; }
+html.xe-mobile #screen-player .ptb-btn.ptb-max {
+  width: auto !important; min-width: 40px !important; padding: 0 8px !important;
+}
+html.xe-mobile #screen-player .ptb-btn.ptb-max svg { width: 20px !important; height: 20px !important; }
+html.xe-mobile .mlp-tabs { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr) !important; }
+html.xe-mobile .mlp-tab[data-mode="fav"] { min-width: 0; }
+
+html.xe-mobile .xe-adult-empty-message { padding: 8px 14px 14px; color: #aab2c0; font-size: 13px; }
+.xe-adult-empty-message { padding: 10px 24px 18px; color: #aab2c0; font-size: 18px; }
