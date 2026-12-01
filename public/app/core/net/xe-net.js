@@ -207,7 +207,9 @@
 
     function runMode(useRelay, limitHosts, overrideTimeout) {
       var idx = 0;
-      var list = limitHosts ? hosts.slice(0, limitHosts) : hosts;
+      // El Worker v7.x elige el host del portal por su cuenta e ignora X-Target-Host:
+      // rotar los 6 hosts por relay solo repite la misma petición. RELAY_HOST_ROTATION=true lo restaura.
+      var list = limitHosts ? hosts.slice(0, limitHosts) : (useRelay && r.RELAY_HOST_ROTATION !== true ? hosts.slice(0, 1) : hosts);
       var tout = overrideTimeout || ((!useRelay && isActivation) ? 2500 : self.timeout);
       function nextHost() {
         if (idx >= list.length) {
@@ -251,7 +253,10 @@
         // ACTIVACIÓN: siempre intentar primero desde la IP del usuario (directo),
         // igual que hace la APK. El Worker de CF suele devolver portal100024.
         self.debug && console.log("[xe-net] Activación en modo DIRECTO (IP del usuario)...");
-        chain = runMode(false, 0, 8000).catch(function (directErr) {
+        // En navegador con Worker disponible el intento directo suele fallar por CORS/región:
+        // se acota (2 hosts, 4 s) para no retrasar el arranque en frío antes del Pool.
+        var fastDirect = !!(isBrowserHttp && hasRelay);
+        chain = runMode(false, fastDirect ? 2 : 0, fastDirect ? 4000 : 8000).catch(function (directErr) {
           self.debug && console.warn("[xe-net] Activación directa falló (" + (directErr && directErr.message) + "). Intentando Worker/puente...");
           if (directErr && String(directErr.code || "") === "portal100024") return trySessionPool(directErr);
           // NO marcamos portalBlocked aquí: el fallo de activación no debe
