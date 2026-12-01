@@ -1167,10 +1167,18 @@ function toggleChannelFavorite(ch){
   return added;
 }
 
+function xeAdultEnabled(){
+  var enabled=false;
+  try{
+    enabled=localStorage.getItem("xuper_adult_on")==="1"&&!!xePinGet();
+  }catch(_){}
+  ke.crOn=enabled;
+  return enabled;
+}
 function isAdultChannel(ch){
   if(!ch)return false;
-  if(ch.columnId===76208||ch.categoryId===76208||ch.colId===76208)return true;
-  var s=((ch.name||"")+" "+(ch.title||"")+" "+(ch.categoryName||"")).toLowerCase();
+  if(Number(ch.columnId||ch.categoryId||ch.colId)===76208)return true;
+  var s=((ch.name||"")+" "+(ch.title||"")+" "+(ch.categoryName||"")+" "+(ch.category||"")).toLowerCase();
   if(s.indexOf("adult swim")!==-1)return false;
   return /\b(18\+|xxx|\+18|adulto|adultos|playboy|venus|s-extreme|sextreme|hustler|penthouse|brazzers|redlight|red light|dorcel|private|man-x|manx|hot|erotic|erotico|erotica|babes|vivid)\b/i.test(s);
 }
@@ -1211,11 +1219,14 @@ function gt(e,t){
     var cacheKey=e.id||e.code||e.name;
     if(window.__categoryChannelsCache[cacheKey]){
       var cachedChannels=window.__categoryChannelsCache[cacheKey];
+      var allowAdult=xeAdultEnabled();
       z.splice(0,z.length);
       for(var n=0;n<cachedChannels.length;n++){
         var ch=cachedChannels[n];
-        ch.fav=isChannelFavorite(ch);
-        z.push(ch);
+        if(allowAdult||!isAdultChannel(ch)){
+          ch.fav=isChannelFavorite(ch);
+          z.push(ch);
+        }
       }
       for(var o=0;o<z.length;o++)z[o].index=o+1;
       lt=!0,Ct(!1);
@@ -1240,9 +1251,10 @@ function bt(e,t){
       var cacheKey=e||76182;
       window.__categoryChannelsCache[cacheKey]=a.channels.slice();
       z.splice(0,z.length);
+      var allowAdult=xeAdultEnabled();
       for(var n=0;n<a.channels.length;n++){
         var ch=a.channels[n];
-        if(!isAdultChannel(ch)){
+        if(allowAdult||!isAdultChannel(ch)){
           ch.fav=isChannelFavorite(ch);
           z.push(ch);
         }
@@ -1253,7 +1265,7 @@ function bt(e,t){
     }else{
       if(ke.channelsOpen){z.splice(0,z.length);Ja();}
       else if(!lt){setTimeout(function(){bt(e)},2500);}
-    }ot||setTimeout(function(e){ot&&nt.length?e&&e(null,nt):D("liveCategories",{},function(t,i){var a=[];if(i&&i.categories&&i.categories.length){for(var n=0;n<i.categories.length;n++){var r=i.categories[n],o=r.name;if(r.id===76208||/18\+|adult/i.test(o))continue;"ChannelList"!==o&&76182!==r.id||(o="Todos"),a.push({id:r.id,name:o,code:r.code,isAddon:!1})}}else a=[{id:76182,name:"Todos"},{id:"favorites",name:"⭐ Favoritos",isFavorite:!0},{id:"espn",name:"ESPN",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}];var todosIdx=-1;for(var ti=0;ti<a.length;ti++){if(a[ti].id===76182||a[ti].name==="Todos"){todosIdx=ti;break;}}var favCat={id:"favorites",name:"⭐ Favoritos",isFavorite:!0,isAddon:!1};if(todosIdx>=0){a.splice(todosIdx+1,0,favCat);}else{a.unshift(favCat);}nt=a,ot=!0,rt||(rt=nt[0]),Qa(),renderMobileLiveCategories(),e&&e(null,nt)})},5000),t&&t(i,a)})}
+    }ot||setTimeout(function(e){ot&&nt.length?e&&e(null,nt):D("liveCategories",{},function(t,i){var a=[];if(i&&i.categories&&i.categories.length){for(var n=0;n<i.categories.length;n++){var r=i.categories[n],o=r.name;if((Number(r.id)===76208||/18\+|adult/i.test(String(o||"")))&&!xeAdultEnabled())continue;"ChannelList"!==o&&76182!==r.id||(o="Todos"),a.push({id:r.id,name:o,code:r.code,isAddon:!1})}}else a=[{id:76182,name:"Todos"},{id:"favorites",name:"⭐ Favoritos",isFavorite:!0},{id:"espn",name:"ESPN",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}];var todosIdx=-1;for(var ti=0;ti<a.length;ti++){if(a[ti].id===76182||a[ti].name==="Todos"){todosIdx=ti;break;}}var favCat={id:"favorites",name:"⭐ Favoritos",isFavorite:!0,isAddon:!1};if(todosIdx>=0){a.splice(todosIdx+1,0,favCat);}else{a.unshift(favCat);}nt=a,ot=!0,rt||(rt=nt[0]),Qa(),renderMobileLiveCategories(),e&&e(null,nt)})},5000),t&&t(i,a)})}
 function renderMobileLiveCategories(){
   var catRow=r("mobile-live-cats");
   if(!catRow)return;
@@ -3221,6 +3233,7 @@ function scrollChannelIntoView(el){if(!el)return;var p=el.parentNode;if(!p)retur
       for(var nc=0; nc<rawCats.length; nc++){
         var cItem = rawCats[nc];
         if(!cItem) continue;
+        if((Number(cItem.id)===76208||/18\+|adult/i.test(String(cItem.name||"")))&&!xeAdultEnabled()) continue;
         if(cItem.id === "search" || cItem.isSearch || cItem.id === "favorites" || cItem.isFavorite) continue;
         normalCats.push(cItem);
       }
@@ -4445,7 +4458,16 @@ function render(msg){if(!mode)mode=xePinGet()?"verify":"create";tip.textContent=
 e.appendChild(tip);e.appendChild(label);e.appendChild(ui.boxes);e.appendChild(note);e.appendChild(ui.pad);e._xeRender=function(){mode="";render("");};render("");return e;}
 function xeBuildAdultPanel(){var e=n("div","settings-panel xe-adult-panel"),t=n("div","cr-head");t.appendChild(n("span","t","Contenido adulto"));try{ke.crOn="1"===localStorage.getItem("xuper_adult_on")&&!!xePinGet();}catch(_){}
 var sw=n("div","sw focusable "+(ke.crOn?"on":"off")),unlock=n("div","xe-cr-unlock"),note=n("div","pl-note","");unlock.style.display="none";
-function setOn(v){ke.crOn=v;sw.className="sw focusable "+(v?"on":"off");try{localStorage.setItem("xuper_adult_on",v?"1":"0");}catch(_){}}
+function setOn(v){
+  ke.crOn=!!v;
+  sw.className="sw focusable "+(v?"on":"off");
+  try{localStorage.setItem("xuper_adult_on",v?"1":"0");}catch(_){}
+  // Evita reutilizar listas construidas con el estado anterior del control parental.
+  window.__categoryChannelsCache={};
+  window.__masterChannelPool=null;
+  ot=!1;
+  nt=[];
+}
 var ui=xeBuildPinUi(e,function(v){if(v===xePinGet()){setOn(!0);unlock.style.display="none";showPlayerToast("Contenido adulto activado");Fe(sw);}else{note.textContent="Contraseña incorrecta";}});
 sw._activate=function(){if(ke.crOn){setOn(!1);unlock.style.display="none";showPlayerToast("Contenido adulto desactivado");Fe(sw);return;}if(!xePinGet()){showPlayerToast("Primero crea una contraseña de control parental");xeGoSettings("parent");return;}ui.clear();note.textContent="";unlock.style.display="block";var f=ui.first();f&&Fe(f);};
 t.appendChild(sw);e.appendChild(t);e.appendChild(n("div","cr-tip","(LIVE-18+，Explorar-Adult)"));var a=n("div","cr-btn focusable","Cambiar contraseña de control parental");a._activate=function(){xeGoSettings("parent");};e.appendChild(a);e.appendChild(n("div","cr-warn","Establecer contraseña para activar contenidos para adultos"));unlock.appendChild(n("div","pl-label","Ingresa tu contraseña:"));unlock.appendChild(ui.boxes);unlock.appendChild(note);unlock.appendChild(ui.pad);e.appendChild(unlock);return e;}

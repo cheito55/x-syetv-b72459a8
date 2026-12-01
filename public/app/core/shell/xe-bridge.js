@@ -312,11 +312,26 @@
     }
   }
 
+  var isAdultContentEnabled = function() {
+    try {
+      return localStorage.getItem('xuper_adult_on') === '1' &&
+        !!localStorage.getItem('xuper_parental_pin');
+    } catch (_) {
+      return false;
+    }
+  };
+
   var isAdultChannel = function(c) {
     if (!c) return false;
-    var s = ((c.name || '') + ' ' + (c.channelCode || '')).toLowerCase();
+    if (Number(c.columnId || c.categoryId || c.colId) === 76208) return true;
+    var s = ((c.name || '') + ' ' + (c.channelCode || '') +
+      ' ' + (c.categoryName || '')).toLowerCase();
     if (s.indexOf('adult swim') !== -1) return false;
     return /18\+|\+18|xxx|playboy|venus|hustler|sextreme|penthouse|redlight|brazzers|dorcel|tokyo hot|heyzo|carib|1pon|nyokei|cr_sexy/i.test(s);
+  };
+
+  var shouldHideAdultChannel = function(c) {
+    return isAdultChannel(c) && !isAdultContentEnabled();
   };
 
   function refreshMasterChannelCache(client, force) {
@@ -332,7 +347,7 @@
       var chs = [];
       for (var i = 0; i < list.length; i++) {
         var c = list[i];
-        if (!c || isAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
+        if (!c || shouldHideAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
         channelCache[c.channelCode] = c;
         chs.push({
           channelCode: c.channelCode,
@@ -376,9 +391,13 @@
     if (w.__BUNDLED_CHANNELS && w.__BUNDLED_CHANNELS.length > 0) {
       if (!w.__BUNDLED_FILTERED) {
         w.__BUNDLED_FILTERED = w.__BUNDLED_CHANNELS.filter(function(c) {
-          return !isAdultChannel(c);
+          return !shouldHideAdultChannel(c);
         });
         w.__BUNDLED_FILTERED.forEach(proxyItemImages);
+      } else {
+        w.__BUNDLED_FILTERED = w.__BUNDLED_CHANNELS.filter(function(c) {
+          return !shouldHideAdultChannel(c);
+        });
       }
       return w.__BUNDLED_FILTERED;
     }
@@ -972,11 +991,6 @@
               callback(null, { returnValue: true, channels: favList });
             }, 0);
           }
-          if (Number(colId) === 76208) {
-            return setTimeout(function() {
-              callback(null, { returnValue: true, channels: [] });
-            }, 0);
-          }
           var nowMs = Date.now();
           if (liveChannelsCache[colId] && liveChannelsCache[colId].length && (nowMs - (liveChannelsCacheTs[colId] || 0)) < CHANNEL_CACHE_TTL) {
             return setTimeout(function() {
@@ -995,7 +1009,7 @@
               var chs = [];
               for (var i = 0; i < list.length; i++) {
                 var c = list[i];
-                if (!c || isAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
+                if (!c || (Number(colId) === 76208 && !isAdultContentEnabled()) || shouldHideAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
                 channelCache[c.channelCode] = c;
                 chs.push({
                   channelCode: c.channelCode,
@@ -1056,7 +1070,7 @@
                 var colId = Number(rec[i].columnId);
                 var cName = rec[i].name || rec[i].title || ('Categoría ' + (i + 1));
                 if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName)) continue;
-                if (colId === 76208 || /18\+|adult|xxx/i.test(cName)) continue;
+                if ((colId === 76208 || /18\+|adult|xxx/i.test(cName)) && !isAdultContentEnabled()) continue;
                 categories.push({
                   id: rec[i].columnId,
                   name: cName,
