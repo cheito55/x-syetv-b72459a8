@@ -65,8 +65,9 @@
     if (forced === 'tv' || forced === 'pc' || forced === 'mobile') return forced;
     var nav = w.navigator || {};
     var ua = String(nav.userAgent || '');
-    if (/SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android ?TV|CrKey|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|\bTV\b/i.test(ua)) return 'tv';
+    if (/SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android ?TV|CrKey|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|\bTV\b/i.test(ua)) return 'tv';
     if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobi/i.test(ua)) return 'mobile';
+    if (/Android/i.test(ua) && nav.maxTouchPoints === 0 && sw > sh) return 'tv';
     var isTablet = /iPad|Tablet|Android/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
     if (isTablet && Math.min(sw, sh) <= 820) return 'mobile';
     if (sw <= 960) return 'mobile';
@@ -96,7 +97,9 @@
         }
       }
 
-      if (isMobile || (sw === 1920 && sh === 1080)) {
+      var baseW = (device === 'tv') ? 1872 : 1920;
+      var baseH = (device === 'tv') ? 1053 : 1080;
+      if (isMobile || (device === 'pc' && sw === 1920 && sh === 1080)) {
         app.style.width = '';
         app.style.height = '';
       }
@@ -106,10 +109,10 @@
         app.style.position = 'relative';
         app.style.left = '';
         app.style.top = '';
-      } else if (sw !== 1920 || sh !== 1080) {
-        // Fill the whole PC/TV screen: scale to the tighter side and stretch the
-        // other side of the 1920x1080 canvas so no black bars are left.
-        var scale = Math.min(sw / 1920, sh / 1080);
+      } else if (device === 'tv' || sw !== 1920 || sh !== 1080) {
+        // Fill the whole PC/TV screen cleanly; on TV apply a subtle scale boost (1872x1053 base)
+        // so text, posters and cards look larger and well-adapted across 720p/1080p/4K TVs.
+        var scale = Math.min(sw / baseW, sh / baseH);
         app.style.transform = 'scale(' + scale + ')';
         app.style.transformOrigin = '0 0';
         app.style.position = 'absolute';
@@ -178,6 +181,9 @@
   var itemSubtitleCache = {};
   var liveChannelsCache = {};
   var liveChannelsCacheTs = {};
+  var liveChannelsCacheAdultState = {};
+  var channelCacheAdultState = null;
+  var homeCacheAdultState = null;
   var lastActiveTs = Date.now();
 
   function isLicenseValid(list) {
@@ -192,13 +198,17 @@
   function clearAllCaches(includeSessionCheck) {
     channelCache = Object.create(null);
     channelCacheTs = 0;
+    channelCacheAdultState = null;
     masterRefreshInflight = null;
     homeCache = {};
+    homeCacheAdultState = null;
     itemAudioCache = {};
     itemAudioKeys = [];
     itemSubtitleCache = {};
     liveChannelsCache = {};
     liveChannelsCacheTs = {};
+    liveChannelsCacheAdultState = {};
+    w.__BUNDLED_FILTERED = null;
     if (w.CactusDirect && w.CactusDirect.connect) {
       w.CactusDirect.connect().then(function(c) {
         if (c && c.catalog && c.catalog.clearCache) c.catalog.clearCache();
@@ -222,8 +232,22 @@
     if (!d.hidden) onAppWakecheck();
   });
   w.addEventListener('focus', onAppWakecheck);
+  function isAdultVodItem(it) {
+    if (!it) return false;
+    if (it.isAdult || Number(it.columnId || it.categoryId || 0) === 76208) return true;
+    var cat = String(it.category || '').toLowerCase();
+    if (/(^|,)adult(o)?s?(,|$)/.test(cat)) return true;
+    var gen = Array.isArray(it.genres) ? it.genres.join(' ') : String(it.genres || '');
+    var tags = Array.isArray(it.tags) ? it.tags.join(' ') : String(it.tags || '');
+    var text = ((it.title || it.name || '') + ' ' + (it.row || '') + ' ' + gen + ' ' + tags + ' ' + (it.ageRating || it.rating || '')).toLowerCase();
+    if (text.indexOf('adult swim') !== -1) return false;
+    return /(^|[^a-z0-9])(18\+|\+18|xxx|hentai|ecchi|er[oó]tic[oa]?s?|solo para adultos|adults?\s*only|adultos?|nc-17|r18|softcore|hardcore)([^a-z0-9]|$)/i.test(text);
+  }
+
   function getBundledHome(root) {
     try {
+      var adultOn = isAdultContentEnabled();
+      if ((root === 'adult' || root === 'adultos') && !adultOn) return [];
       var portal = w.XUPERTV_PORTAL || {};
       var rawItems = portal.items || [];
       if (!rawItems.length) {
@@ -231,9 +255,12 @@
       }
       if (!rawItems.length) return [];
       var items = rawItems.filter(function(it) {
-        return it && !/er[oó]tic|hentai|18\+/i.test(it.title || '');
+        return it && (adultOn || !isAdultVodItem(it));
       });
       items.forEach(proxyItemImages);
+      if (root === 'adult' || root === 'adultos') {
+        return items.filter(function(it){ return isAdultVodItem(it); });
+      }
       if (root === 'movies' || root === 'pelicula') {
         var m = items.filter(function(it){ return it.kind === 'película' || it.type === 'movie' || (it.category && it.category.indexOf('pelicula') !== -1); });
         return m.length ? m : items;
@@ -323,11 +350,13 @@
 
   var isAdultChannel = function(c) {
     if (!c) return false;
-    if (Number(c.columnId || c.categoryId || c.colId) === 76208) return true;
-    var s = ((c.name || '') + ' ' + (c.channelCode || '') +
-      ' ' + (c.categoryName || '')).toLowerCase();
+    if (c.isAdult || Number(c.columnId || c.categoryId || c.colId) === 76208) return true;
+    var cat = String(c.category || '');
+    if (/(^|[,|\s])76208($|[,|\s])/.test(cat)) return true;
+    var s = ((c.name || '') + ' ' + (c.title || '') + ' ' + (c.channelCode || '') +
+      ' ' + (c.categoryName || '') + ' ' + cat + ' ' + (c.tags || '')).toLowerCase();
     if (s.indexOf('adult swim') !== -1) return false;
-    return /18\+|\+18|xxx|playboy|venus|hustler|sextreme|penthouse|redlight|brazzers|dorcel|tokyo hot|heyzo|carib|1pon|nyokei|cr_sexy/i.test(s);
+    return /18\+|\+18|xxx|adulto?s?|solo para adultos|playboy|venus|s-?extreme|hustler|penthouse|red\s?light|brazzers|dorcel|tokyo\s?hot|heyzo|carib|1pon|nyokei|cr_?sexy|private|vivid|babes|man-?x|er[oó]tic/i.test(s);
   };
 
   var shouldHideAdultChannel = function(c) {
@@ -337,6 +366,10 @@
   function refreshMasterChannelCache(client, force) {
     if (!client || !client.live) return Promise.resolve([]);
     var now = Date.now();
+    var adultNow = isAdultContentEnabled();
+    if (channelCacheAdultState !== null && channelCacheAdultState !== adultNow) {
+      force = true;
+    }
     if (!force && channelCacheTs > 0 && (now - channelCacheTs) < CHANNEL_CACHE_TTL && liveChannelsCache[76182] && liveChannelsCache[76182].length) {
       return Promise.resolve(liveChannelsCache[76182]);
     }
@@ -351,6 +384,9 @@
         channelCache[c.channelCode] = c;
         chs.push({
           channelCode: c.channelCode,
+          columnId: c.columnId || c.categoryId || 76182,
+          categoryName: c.categoryName || '',
+          isAdult: isAdultChannel(c),
           index: c.channelNumber || (chs.length + 1),
           name: c.name,
           logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || ''),
@@ -362,6 +398,7 @@
           liveAddressList: c.liveAddressList
         });
       }
+      channelCacheAdultState = isAdultContentEnabled();
       if (chs.length > 0) {
         if (w.__ESPN_CHANNELS && w.__ESPN_CHANNELS.length) {
           for (var eIdx = 0; eIdx < w.__ESPN_CHANNELS.length; eIdx++) {
@@ -488,6 +525,16 @@
 
     if (method === 'home') {
       var rootCheck = params.root || 'movies';
+      var homeAdultNow = isAdultContentEnabled();
+      if (homeCacheAdultState !== null && homeCacheAdultState !== homeAdultNow) {
+        homeCache = {};
+      }
+      homeCacheAdultState = homeAdultNow;
+      if ((rootCheck === 'adult' || rootCheck === 'adultos') && !homeAdultNow) {
+        return setTimeout(function () {
+          callback(null, { returnValue: true, root: rootCheck, items: [] });
+        }, 0);
+      }
       if (homeCache[rootCheck] && homeCache[rootCheck].length > 0) {
         return setTimeout(function () {
           callback(null, { returnValue: true, root: rootCheck, items: homeCache[rootCheck] });
@@ -570,7 +617,14 @@
           var mapServerNode = function(a, catTag, forceKind) {
             if (!a || !(a.contentId || a.id)) return null;
             var titleStr = a.name || a.title || '';
-            if (/er[oó]tic|hentai|18\+/i.test(titleStr)) return null;
+            var nodeAdult = catTag === 'adult' || isAdultVodItem({
+              title: titleStr,
+              genres: a.genres,
+              tags: a.tags,
+              category: catTag || '',
+              columnId: a.columnId
+            });
+            if (nodeAdult && !isAdultContentEnabled()) return null;
             var isSer = forceKind === 'serie' || a.programType === 'teleplay' || a.programType === 'series' || String(a.type) === '0' || (a.volumnCount && parseInt(a.volumnCount, 10) > 1);
             var pUrl = getPosterUrl(a);
             if (!pUrl) return null;
@@ -603,6 +657,7 @@
               country: a.originalCountry || a.country || '',
               volumeCount: parseInt(a.volumnCount || a.volumeCount, 10) || 0,
               updateCount: parseInt(a.updateCount, 10) || 0,
+              isAdult: !!nodeAdult,
               portal: true,
               _portal: true
             };
@@ -678,6 +733,99 @@
               }
               return out;
             });
+          } else if (rootName === 'adult' || rootName === 'adultos') {
+            if (!isAdultContentEnabled()) {
+              homePromise = Promise.resolve([]);
+            } else {
+              var adultColRegex = /18\+|\+18|adult|er[oó]t|hentai|xxx|sensual|ecchi/i;
+              homePromise = Promise.all([
+                client.catalog.getRootColumns().catch(function(){ return null; }),
+                client.catalog.getNextColumns('masnew_explorar', 1, 50).catch(function(){ return null; }),
+                client.catalog.getNextColumns('masnew_adult', 1, 50).catch(function(){ return null; }),
+                client.catalog.getCategories('masnew_movies').catch(function(){ return []; }),
+                client.catalog.getCategories('masnew_series').catch(function(){ return []; })
+              ]).then(function(resArr) {
+                var shelfIds = {};
+                var rawAssets = [];
+                var addColIfAdult = function(col) {
+                  if (!col) return;
+                  var nm = String(col.name || col.title || col.code || '');
+                  if (/adult\s*swim/i.test(nm)) return;
+                  if (adultColRegex.test(nm) || Number(col.columnId || col.id) === 76208) {
+                    var cid = col.columnId || col.id;
+                    if (cid) shelfIds[String(cid)] = true;
+                  }
+                  if (Array.isArray(col.assetList) && col.assetList.length) {
+                    for (var ai = 0; ai < col.assetList.length; ai++) {
+                      var ast = col.assetList[ai];
+                      if (ast && (adultColRegex.test(nm) || isAdultVodItem({ title: ast.name || ast.title, genres: ast.genres, tags: ast.tags }))) {
+                        rawAssets.push(ast);
+                      }
+                    }
+                  }
+                };
+                var rootCols = (resArr[0] && resArr[0].childColumnList) || [];
+                rootCols.forEach(addColIfAdult);
+                var expCols = (resArr[1] && resArr[1].recommendList) || [];
+                expCols.forEach(addColIfAdult);
+                var adCols = (resArr[2] && resArr[2].recommendList) || [];
+                adCols.forEach(function(col) {
+                  if (!col) return;
+                  if (col.columnId || col.id) shelfIds[String(col.columnId || col.id)] = true;
+                  if (Array.isArray(col.assetList)) rawAssets = rawAssets.concat(col.assetList);
+                });
+                (resArr[3] || []).forEach(addColIfAdult);
+                (resArr[4] || []).forEach(addColIfAdult);
+                var ids = Object.keys(shelfIds);
+                var shelfFetches = ids.slice(0, 8).map(function(cid) {
+                  return fetchShelf(Number(cid) || cid, 45);
+                });
+                return Promise.all(shelfFetches).then(function(lists) {
+                  for (var li = 0; li < lists.length; li++) {
+                    if (Array.isArray(lists[li])) rawAssets = rawAssets.concat(lists[li]);
+                  }
+                  if (rawAssets.length >= 8) return rawAssets;
+                  return Promise.all([
+                    client.catalog.search('erotic', 1, 25, '4').catch(function(){ return null; }),
+                    client.catalog.search('hentai', 1, 25, '4').catch(function(){ return null; }),
+                    client.catalog.search('18+', 1, 25, '4').catch(function(){ return null; })
+                  ]).then(function(sRes) {
+                    var seenIds = {};
+                    var collectSearch = function(node) {
+                      if (!node || typeof node !== 'object') return;
+                      if (node.contentId || (node.id && (node.title || node.name))) {
+                        var nid = String(node.contentId || node.id);
+                        if (!seenIds[nid]) {
+                          seenIds[nid] = true;
+                          rawAssets.push(node);
+                        }
+                        return;
+                      }
+                      if (Array.isArray(node)) {
+                        for (var i = 0; i < node.length; i++) collectSearch(node[i]);
+                        return;
+                      }
+                      var keys = ['searchList', 'searchResult', 'programList', 'resultList', 'items', 'records', 'rows', 'list', 'data', 'result'];
+                      for (var k = 0; k < keys.length; k++) {
+                        if (node[keys[k]]) collectSearch(node[keys[k]]);
+                      }
+                    };
+                    sRes.forEach(collectSearch);
+                    return rawAssets;
+                  });
+                });
+              }).then(function(raw) {
+                var out = [];
+                for (var i = 0; i < raw.length; i++) {
+                  var ad = mapServerNode(raw[i], 'adult', null);
+                  if (ad) {
+                    ad.isAdult = true;
+                    out.push(ad);
+                  }
+                }
+                return out;
+              });
+            }
           } else {
             homePromise = Promise.resolve([]);
           }
@@ -938,15 +1086,16 @@
             var qNorm = normBridge(query), qStrip = stripBridge(query);
             var localItems = searchLocalPool(query);
             var seen = {}, merged = [];
+            var adultSearchAllowed = isAdultContentEnabled();
             for (var a = 0; a < apiItems.length; a++) {
               var apiIt = apiItems[a];
-              if (apiIt && (apiIt.title || apiIt.name) && !seen[String(apiIt.id)]) {
+              if (apiIt && (apiIt.title || apiIt.name) && (adultSearchAllowed || !isAdultVodItem(apiIt)) && !seen[String(apiIt.id)]) {
                 seen[String(apiIt.id)] = true;
                 merged.push(apiIt);
               }
             }
             for (var b = 0; b < localItems.length; b++) {
-              if (!seen[String(localItems[b].id)]) {
+              if ((adultSearchAllowed || !isAdultVodItem(localItems[b])) && !seen[String(localItems[b].id)]) {
                 seen[String(localItems[b].id)] = true;
                 merged.push(localItems[b]);
               }
@@ -991,15 +1140,21 @@
               callback(null, { returnValue: true, channels: favList });
             }, 0);
           }
+          var liveAdultNow = isAdultContentEnabled();
+          if (Number(colId) === 76208 && !liveAdultNow) {
+            return setTimeout(function() {
+              callback(null, { returnValue: true, channels: [] });
+            }, 0);
+          }
           var nowMs = Date.now();
-          if (liveChannelsCache[colId] && liveChannelsCache[colId].length && (nowMs - (liveChannelsCacheTs[colId] || 0)) < CHANNEL_CACHE_TTL) {
+          if (liveChannelsCacheAdultState[colId] === liveAdultNow && liveChannelsCache[colId] && liveChannelsCache[colId].length && (nowMs - (liveChannelsCacheTs[colId] || 0)) < CHANNEL_CACHE_TTL) {
             return setTimeout(function() {
               callback(null, { returnValue: true, channels: liveChannelsCache[colId] });
             }, 0);
           }
           if (client && client.live) {
             var timeoutPromise = new Promise(function(_, reject) {
-              setTimeout(function() { reject(new Error('liveChannels fetch timeout')); }, 3000);
+              setTimeout(function() { reject(new Error('liveChannels fetch timeout')); }, 8000);
             });
             return Promise.race([
               client.live.getLiveData({ columnId: colId, pageSize: 3000 }),
@@ -1011,8 +1166,12 @@
                 var c = list[i];
                 if (!c || (Number(colId) === 76208 && !isAdultContentEnabled()) || shouldHideAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
                 channelCache[c.channelCode] = c;
+                var chIsAdult = Number(colId) === 76208 || isAdultChannel(c);
                 chs.push({
                   channelCode: c.channelCode,
+                  columnId: Number(colId) || c.columnId || c.categoryId || null,
+                  categoryName: c.categoryName || (Number(colId) === 76208 ? '18+ Adultos' : ''),
+                  isAdult: chIsAdult,
                   index: c.channelNumber || (chs.length + 1),
                   name: c.name,
                   logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || ''),
@@ -1039,15 +1198,33 @@
                 }
                 liveChannelsCache[colId] = chs;
                 liveChannelsCacheTs[colId] = Date.now();
+                liveChannelsCacheAdultState[colId] = isAdultContentEnabled();
                 if (Number(colId) === 76182) {
                   channelCacheTs = Date.now();
+                  channelCacheAdultState = isAdultContentEnabled();
                 }
                 return callback(null, { returnValue: true, channels: chs });
+              }
+              if (Number(colId) === 76208 || params.isAdult) {
+                if (!isAdultContentEnabled()) return callback(null, { returnValue: true, channels: [] });
+                return refreshMasterChannelCache(client, true).then(function(masterList) {
+                  var adultOnly = (masterList || []).filter(function(mch) { return isAdultChannel(mch); });
+                  liveChannelsCache[colId] = adultOnly;
+                  liveChannelsCacheTs[colId] = Date.now();
+                  liveChannelsCacheAdultState[colId] = true;
+                  return callback(null, { returnValue: true, channels: adultOnly });
+                }).catch(function() {
+                  return callback(null, { returnValue: true, channels: [] });
+                });
               }
               var fallback = (liveChannelsCache[76182] && liveChannelsCache[76182].length) ? liveChannelsCache[76182] : getBundledChannels();
               return callback(null, { returnValue: true, channels: fallback });
             }).catch(function (err) {
               console.warn('[liveChannels category fetch error, using fallback]', err);
+              if (Number(colId) === 76208 || params.isAdult) {
+                var masterAdult = (liveChannelsCache[76182] || getBundledChannels()).filter(function(mch) { return isAdultChannel(mch); });
+                return callback(null, { returnValue: true, channels: isAdultContentEnabled() ? masterAdult : [] });
+              }
               var fallback = (liveChannelsCache[76182] && liveChannelsCache[76182].length) ? liveChannelsCache[76182] : getBundledChannels();
               return callback(null, { returnValue: true, channels: fallback });
             });
@@ -1059,24 +1236,43 @@
         }
 
         if (method === 'liveCategories') {
-          return client.catalog.getNextColumns('masnew_live', 1, 50).then(function (r) {
-            var rec = r && r.recommendList || [];
+          var adultOnCat = isAdultContentEnabled();
+          return Promise.all([
+            client.catalog.getNextColumns('masnew_live', 1, 50),
+            adultOnCat ? client.catalog.getColumnContents('masnew_live', 1, 100).catch(function() { return null; }) : Promise.resolve(null)
+          ]).then(function (results) {
+            var r = results[0];
+            var colContent = results[1];
+            var rec = (r && r.recommendList) || [];
+            var extraCols = (colContent && colContent.childColumnList) || [];
             var categories = [];
+            var seenCatIds = {};
+            var hasAdultCat = false;
             categories.push({ id: 76182, name: 'Todos' });
             categories.push({ id: 'favorites', name: '⭐ Favoritos', isFavorite: true });
             categories.push({ id: 'espn', name: 'ESPN', isEspn: true });
-            for (var i = 0; i < rec.length; i++) {
-              if (rec[i] && rec[i].columnId) {
-                var colId = Number(rec[i].columnId);
-                var cName = rec[i].name || rec[i].title || ('Categoría ' + (i + 1));
-                if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName)) continue;
-                if ((colId === 76208 || /18\+|adult|xxx/i.test(cName)) && !isAdultContentEnabled()) continue;
-                categories.push({
-                  id: rec[i].columnId,
-                  name: cName,
-                  code: rec[i].code || ''
-                });
-              }
+            var pushCat = function(rawCol, idx) {
+              var rawId = rawCol && (rawCol.columnId || rawCol.id);
+              if (!rawId) return;
+              var colId = Number(rawId);
+              if (seenCatIds[String(rawId)]) return;
+              var cName = rawCol.name || rawCol.title || ('Categoría ' + (idx + 1));
+              if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName)) return;
+              var isAdultC = colId === 76208 || /18\+|\+18|adult|xxx|er[oó]t/i.test(cName);
+              if (isAdultC && !adultOnCat) return;
+              if (isAdultC) hasAdultCat = true;
+              seenCatIds[String(rawId)] = true;
+              categories.push({
+                id: rawId,
+                name: cName,
+                code: rawCol.code || '',
+                isAdult: isAdultC
+              });
+            };
+            for (var i = 0; i < rec.length; i++) pushCat(rec[i], i);
+            for (var j = 0; j < extraCols.length; j++) pushCat(extraCols[j], j);
+            if (adultOnCat && !hasAdultCat) {
+              categories.push({ id: 76208, name: '🔞 18+ Adultos', code: 'adult', isAdult: true });
             }
             callback(null, { returnValue: true, categories: categories });
           }).catch(function (err) {
