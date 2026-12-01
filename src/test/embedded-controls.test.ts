@@ -59,13 +59,25 @@ describe("Embedded parental controls", () => {
     enter(panels.adult, "1357");
     expect(localStorage.getItem("xuper_adult_on")).toBe("1");
   });
+
+  it("resets the PIN with two-step confirmation and locks adult content", () => {
+    const panels = pinPanels();
+    enter(panels.parent, "1357");
+    enter(panels.adult, "1357");
+    expect(localStorage.getItem("xuper_adult_on")).toBe("1");
+    press(panels.parent, "Restablecer contraseña");
+    expect(panels.get()).toBe("1357");
+    press(panels.parent, "Restablecer contraseña");
+    expect(panels.get()).toBe("");
+    expect(localStorage.getItem("xuper_adult_on")).toBe("0");
+  });
 });
 
 describe("Embedded device detection", () => {
-  function detect(ua: string, width: number, height: number) {
+  function detect(ua: string, width: number, height: number, maxTouchPoints = 0) {
     const source = bridge.slice(bridge.indexOf("function detectDeviceKind"), bridge.indexOf("function fitResolution"));
     return new Function("w", `${source}; return detectDeviceKind(${width}, ${height});`)({
-      navigator: { userAgent: ua }, location: { search: "" }, localStorage: { getItem: () => null },
+      navigator: { userAgent: ua, maxTouchPoints }, location: { search: "" }, localStorage: { getItem: () => null },
     });
   }
   it("keeps the TV distribution even on a narrow Smart TV viewport", () => {
@@ -76,6 +88,10 @@ describe("Embedded device detection", () => {
   });
   it("uses the PC distribution on a desktop screen", () => {
     expect(detect("Windows Chrome", 1366, 768)).toBe("pc");
+  });
+
+  it("detects an Android TV box without touch as TV even at 960x540", () => {
+    expect(detect("Mozilla/5.0 (Linux; Android 11; TVBOX) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540, 0)).toBe("tv");
   });
 });
 
