@@ -121,6 +121,10 @@
       if (below.length) variants = below.sort(function(a,b) { return movieResHeight(b)-movieResHeight(a); });
       else if (known.length) variants = known.sort(function(a,b) { return movieResHeight(a)-movieResHeight(b); });
     } else {
+      // Auto: prefer a broadly compatible Full HD-or-lower stream instead of
+      // blindly selecting a 4K/high-bitrate variant that some devices cannot start.
+      var autoKnown = variants.filter(function(m) { var h=movieResHeight(m); return h>0 && h<=1080; });
+      if (autoKnown.length) variants = autoKnown;
       variants.sort(function(a,b) { return movieResHeight(b)-movieResHeight(a); });
     }
     return variants[0];
