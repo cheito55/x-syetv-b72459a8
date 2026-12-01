@@ -8707,3 +8707,49 @@ html.xe-mobile .pl-boxes {
 }
 html.xe-mobile .pl-box { width: 100%; min-width: 0; margin: 0; }
 html.xe-mobile .pl-sep { display: none; }
+
+
+/* X-SyeTV: mini VOD seekbar visibility and touch seeking */
+#screen-player.is-mini .player-vod-infobar.is-active {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  z-index: 650 !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-seekbar-row {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative !important;
+  z-index: 651 !important;
+}
+#screen-player .player-vod-infobar.is-active .vod-seekbar {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: relative !important;
+  z-index: 652 !important;
+  pointer-events: auto !important;
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: pointer;
+}
+#screen-player .player-vod-infobar.is-active .vod-seek-progress,
+#screen-player .player-vod-infobar.is-active .vod-seek-buffered,
+#screen-player .player-vod-infobar.is-active .vod-seek-thumb {
+  pointer-events: none !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-time-current,
+#screen-player.is-mini .player-vod-infobar .vod-time-total {
+  display: block !important;
+  visibility: visible !important;
+  flex-shrink: 0 !important;
+}
+html.xe-mobile #screen-player.is-mini .player-vod-infobar {
+  display: block !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  z-index: 650 !important;
+}
