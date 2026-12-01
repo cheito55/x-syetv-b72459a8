@@ -6,6 +6,7 @@
   var _clockOffsetMs = 0;
   var _portalBlocked = false;
   var _blockedImgHosts = Object.create(null);
+  _blockedImgHosts["dio3ka.lpsyujwj.xyz"] = true;
   var _blockedStreamHosts = Object.create(null);
 
   function extractHost(rawUrl) {
@@ -249,20 +250,6 @@
         }).catch(function () { return false; })
       );
     }
-    if (typeof window !== "undefined" && window.location && /^https?:$/i.test(window.location.protocol) && window.location.origin) {
-      var localDonate = window.location.origin + "/relay/session/donate";
-      if (!base || localDonate.indexOf(base) !== 0) {
-        tasks.push(
-          fetchFn(localDonate, {
-            method: "POST",
-            headers: { "Content-Type": "application/json; charset=utf-8" },
-            body: payloadStr
-          }).then(function (res) {
-            return !!(res && res.ok);
-          }).catch(function () { return false; })
-        );
-      }
-    }
     if (!tasks.length) return Promise.resolve(false);
     return Promise.all(tasks).then(function (results) {
       return results.some(Boolean);
@@ -274,7 +261,7 @@
     var base = relayBase();
     if (!base || typeof fetchFn !== "function") return Promise.resolve(null);
     var sigH = buildSigHeaders("session.eclex", device);
-    var query = options.exclude ? "?exclude=" + encodeURIComponent(options.exclude) + "&invalidate=1" : "";
+    var query = options.exclude ? "?exclude=" + encodeURIComponent(options.exclude) : "";
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
     var fetchOptions = {
@@ -294,7 +281,9 @@
         try {
           var j = JSON.parse(txt);
           var session = j && j.session;
-          return (j && j.ok && session && session.userId && session.userToken && String(session.userId) !== String(options.exclude || "")) ? session : null;
+          if (!(j && j.ok && session && session.userId && session.userToken && String(session.userId) !== String(options.exclude || ""))) return null;
+           session.ts = Number(session.ts || j.ts || 0) || Date.now();
+           return session;
         } catch (_) { return null; }
       });
     }).catch(function () { return null; }).then(function (session) {
@@ -316,6 +305,32 @@
       "&s=" + encodeURIComponent(sig["X-Eclex-Sig"]);
   }
 
+  function transcodeBase() {
+    var url = trimSlash(cfg && cfg.TRANSCODER_URL || "");
+    return /^https:\/\//i.test(url) ? url : "";
+  }
+  function requireMediaResponse(response) {
+    var type = response && response.headers && response.headers.get("content-type") || "";
+    if (/text\/html/i.test(type)) throw new Error("El servidor devolvió una página web en lugar de vídeo.");
+    return response;
+  }
+  function transcodeRequest(fetchFn, path, options) {
+    var base = transcodeBase();
+    if (!base) return Promise.reject(new Error("Este vídeo requiere HEVC compatible o un servicio de conversión configurado."));
+    return fetchFn(base + path, options).then(requireMediaResponse);
+  }
+  function attachHls(video, hls) {
+    if (!video) return;
+    destroyHls(video);
+    video._hls = video._hlsInstance = hls;
+  }
+  function destroyHls(video) {
+    if (!video) return;
+    var first = video._hls, second = video._hlsInstance;
+    video._hls = video._hlsInstance = null;
+    if (first) try { first.destroy(); } catch (_) {}
+    if (second && second !== first) try { second.destroy(); } catch (_) {}
+  }
   function mediaError(status) {
     var err = new Error("El servidor multimedia rechazó la solicitud (HTTP " + status + ").");
     err.status = status;
@@ -368,33 +383,12 @@
       if (sig) o.signal = sig;
       return o;
     }
-    function doSameOriginRelay() {
-      if (typeof window === "undefined" || !window.location || !/^https?:$/i.test(window.location.protocol) || !window.location.origin) {
-        return Promise.reject(new Error("No local relay"));
-      }
-      var route = kind === "sub" ? "/relay/sub" : "/relay/stream";
-      var localUrl = window.location.origin + route + "?url=" + encodeURIComponent(req.url);
-      var mergedHdrs = Object.assign({}, cleanClientHeaders(req.headers), cleanClientHeaders(fetchOpts.headers));
-      return fetchFn(localUrl, buildOpts(localUrl, mergedHdrs, userSignal));
-    }
     function doRelay() {
       var wReq = wrapMediaRequest(req, kind, device);
       var mergedHdrs = Object.assign({}, wReq.headers || {}, cleanClientHeaders(fetchOpts.headers));
       return fetchFn(wReq.url, buildOpts(wReq.url, mergedHdrs, userSignal)).then(function (r) {
         syncClockFromHeaders(r && r.headers);
-        if (r && (r.status === 403 || r.status === 451 || r.status >= 500) &&
-            typeof window !== "undefined" && window.location && window.location.origin &&
-            base.indexOf(window.location.origin) !== 0) {
-          try { if (r.body && r.body.cancel) r.body.cancel(); } catch (_) {}
-          return doSameOriginRelay();
-        }
-        return r;
-      }, function (err) {
-        if (userSignal && userSignal.aborted) throw err;
-        if (typeof window !== "undefined" && window.location && window.location.origin && base.indexOf(window.location.origin) !== 0) {
-          return doSameOriginRelay();
-        }
-        throw err;
+        return requireMediaResponse(r);
       });
     }
     if (!base || isLocalOrRelay(req.url)) {
@@ -450,6 +444,11 @@
 
   var api = {
     relayBase: relayBase,
+    transcodeBase: transcodeBase,
+    transcodeRequest: transcodeRequest,
+    requireMediaResponse: requireMediaResponse,
+    attachHls: attachHls,
+    destroyHls: destroyHls,
     isPortalBlocked: isPortalBlocked,
     markPortalBlocked: markPortalBlocked,
     isImgHostBlocked: isImgHostBlocked,

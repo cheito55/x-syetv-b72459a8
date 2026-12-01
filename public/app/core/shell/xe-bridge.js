@@ -27,8 +27,17 @@
       if (src.indexOf(w.XuperRelay.relayBase()) === 0) return;
       if (w.XuperRelay.markImgHostBlocked) w.XuperRelay.markImgHostBlocked(src);
       img.setAttribute('data-xe-relay', '1');
-      img.src = w.XuperRelay.imageUrl(src);
+      var next = w.XuperRelay.imageUrl(src);
+      if (next === src) return;
+      img.style.display = '';
+      img.src = next;
+      ev.stopImmediatePropagation();
     }
+  }, true);
+
+  d.addEventListener('load', function (ev) {
+    var img = ev && ev.target;
+    if (img && img.tagName === 'IMG') img.style.display = '';
   }, true);
 
   function proxyItemImages(it) {
@@ -655,7 +664,7 @@
           }
 
           var homeTimeout = new Promise(function(_, reject) {
-            setTimeout(function() { reject(new Error('home live timeout')); }, 5000);
+            setTimeout(function() { reject(new Error('home live timeout')); }, 15000);
           });
 
           return Promise.race([homePromise, homeTimeout]).then(function(liveItems) {

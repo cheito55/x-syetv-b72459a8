@@ -62,6 +62,8 @@
         throw new Error("No se recibió una nueva sesión válida del servicio de respaldo.");
       }
       if (!self.device || !self.device.adoptSession) throw new Error("No se encontró el dispositivo para aplicar la sesión.");
+      if (options.refresh && self.device.store.get("xuper.sessionOrigin") === "manual") return { cached: true };
+      if (options.refresh && self.device.userToken && String(session.userToken) === self.device.userToken && Number(session.ts) <= self.device.sessionTs) return { cached: true };
       return self.device.adoptSession(session);
     }).then(function (session) { self._sessionPoolInflight = null; return session; }, function (err) { self._sessionPoolInflight = null; throw err; });
     return self._sessionPoolInflight;

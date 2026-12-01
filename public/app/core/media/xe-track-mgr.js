@@ -119,6 +119,7 @@
        }
       };
       xhr.onerror=function(){
+       if(window.XuperRelay&&window.XuperRelay.markStreamHostBlocked)window.XuperRelay.markStreamHostBlocked(tr.url);
        if(!triedRelay&&window.XuperRelay&&window.XuperRelay.wrapSubtitleUrl){
         var relaySub=window.XuperRelay.wrapSubtitleUrl(tr.url);
         if(relaySub&&relaySub!==urlToFetch){loadSub(relaySub,true);return;}
@@ -127,7 +128,10 @@
       };
       xhr.send();
      }
-     loadSub(tr.url,false);
+     var relay=window.XuperRelay;
+     var blocked=relay&&relay.isStreamHostBlocked&&relay.isStreamHostBlocked(tr.url);
+     var firstUrl=blocked&&relay.wrapSubtitleUrl?relay.wrapSubtitleUrl(tr.url):tr.url;
+     loadSub(firstUrl,firstUrl!==tr.url);
     }
    }
    function destroy(){

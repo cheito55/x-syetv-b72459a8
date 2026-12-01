@@ -85,41 +85,9 @@
       return Promise.reject(err);
     }
     if (connecting) return connecting;
-    if (c && c.device && c.device.userId && c.device.userToken && !c.device.isSessionStale(21600000)) {
-      try {
-        var orig = c.device.store && c.device.store.get("xuper.sessionOrigin");
-        var fp = c.device.store && c.device.store.get("xuper.fromPool");
-        if (fp === "1" && orig !== "manual" && !c._bgProbeScheduled) {
-          c._bgProbeScheduled = true;
-          setTimeout(function () { probeOwnSession().catch(function () {}); }, 1800);
-        }
-      } catch (_) {}
-      return Promise.resolve(c);
-    }
     audit.length = 0;
     connecting = c.session.ensure().then(function(auth) {
       if (!auth || !c.device.userId || !c.device.userToken) throw Error('La API no autorizó la sesión.');
-      if (!auth.fromPool && !auth.cached) {
-        try {
-          var nowTs = String(Date.now());
-          w.localStorage.setItem('cactus.samsung.v101.device.xuper.userId', String(c.device.userId));
-          w.localStorage.setItem('cactus.samsung.v101.device.xuper.userToken', String(c.device.userToken));
-          w.localStorage.setItem('cactus.samsung.v101.device.xuper.sessionTs', nowTs);
-          if (c.device.sn) w.localStorage.setItem('cactus.samsung.v101.device.xuper.sn', String(c.device.sn));
-          if (c.device.snToken) w.localStorage.setItem('cactus.samsung.v101.device.xuper.snToken', String(c.device.snToken));
-          w.localStorage.setItem('cactus.samsung.v101.device.xuper.registeredSn', '1');
-          w.localStorage.setItem('cactus.samsung.v101.device.xuper.fromPool', '0');
-          w.localStorage.setItem('cactus.samsung.v101.device.xuper.sessionOrigin', 'direct');
-          w.localStorage.setItem('xuper.userId', String(c.device.userId));
-          w.localStorage.setItem('xuper.userToken', String(c.device.userToken));
-          w.localStorage.setItem('xuper.sessionTs', nowTs);
-          if (c.device.sn) w.localStorage.setItem('xuper.sn', String(c.device.sn));
-          if (c.device.snToken) w.localStorage.setItem('xuper.snToken', String(c.device.snToken));
-          w.localStorage.setItem('xuper.registeredSn', '1');
-          w.localStorage.setItem('xuper.fromPool', '0');
-          w.localStorage.setItem('xuper.sessionOrigin', 'direct');
-        } catch (_) {}
-      }
       connecting=null;return c;
     },function(err) { connecting=null;throw explainConnectionError(err); });
     return connecting;
@@ -444,5 +412,6 @@
     return probeOwnSession();
   }
 
+  setInterval(function () { if (client) client.session.ensure().catch(function () {}); }, 60000);
   w.CactusDirect = {http:http,connect:connect,request:handle,reset:resetClient,probeOwnSession:probeOwnSession,donateCurrentSession:donateCurrentSession,version:'2.0.19'};
 })(window);

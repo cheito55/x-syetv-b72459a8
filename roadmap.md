@@ -8,3 +8,7 @@
 - [ ] Repair activation fallback, expired-session rotation and DRM synchronization from the uploaded review.
 - [ ] Repair and test HLS Range preservation, native fallback and bounded expired-link recovery.
 - [ ] Verify the app playback flow and save the repairs; identify any external playback blocker.
+- [ ] Prevent first-load artwork failures and retain image queue slots during relay retries.
+- [ ] Preserve pool timestamps, renew after five hours, and use six-hour storage plus two-hour memory grace.
+- [ ] Disable nonexistent local relay endpoints, preserve HLS signatures and unify player instances.
+- [ ] Select available quality variants without requiring a transcoder and route blocked subtitles through the relay.

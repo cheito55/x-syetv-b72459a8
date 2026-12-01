@@ -104,25 +104,26 @@
     return 0;
   }
   function movieFrom(meta, targetRes) {
-    var best=null;
-    var reqH = targetRes === '480' ? 480 : (targetRes === '720' ? 720 : (targetRes === '1080' ? 1080 : 0));
-    (meta.episodeList||[]).forEach(function(ep){
-      (ep.totalMovieList||[]).forEach(function(tm){
-        (tm.movieList||[]).forEach(function(m){
-          if(!m.licenseList || !m.licenseList.length)return;
-          var score=(String(m.videoFormat||'ts').toLowerCase()==='ts'?0:10)+(String(m.encodeFormat||'').toLowerCase()==='h264'?0:2);
-          if(reqH > 0){
-            var mh = movieResHeight(m);
-            if(mh === reqH) score -= 20;
-            else if(mh > 0 && mh < reqH) score -= 8;
-            else if(mh > reqH) score += 5;
-          }
-          if(!best || score<best.score) best={movie:m,score:score};
+    var variants = [], reqH = parseInt(targetRes, 10) || 0;
+    (meta.episodeList || []).forEach(function(ep) {
+      (ep.totalMovieList || []).forEach(function(tm) {
+        (tm.movieList || []).forEach(function(m) {
+          if (m.licenseList && m.licenseList.length) variants.push(m);
         });
       });
     });
-    if(!best)throw Error('El proveedor no devolvió variantes de video disponibles para esta película.');
-    return best.movie;
+    if (!variants.length) throw Error('El proveedor no devolvió variantes de video disponibles para esta película.');
+    var compatible = variants.filter(function(m) { return !/h265|hevc/i.test(m.encodeFormat || '') || canPlayHevcMp4(); });
+    if (compatible.length) variants = compatible;
+    if (reqH) {
+      var known = variants.filter(function(m) { return movieResHeight(m) > 0; });
+      var below = known.filter(function(m) { return movieResHeight(m) <= reqH; });
+      if (below.length) variants = below.sort(function(a,b) { return movieResHeight(b)-movieResHeight(a); });
+      else if (known.length) variants = known.sort(function(a,b) { return movieResHeight(a)-movieResHeight(b); });
+    } else {
+      variants.sort(function(a,b) { return movieResHeight(b)-movieResHeight(a); });
+    }
+    return variants[0];
   }
   function columnOptions(c,item) {
     var isSeries = String(item.type) === '0';
@@ -184,74 +185,11 @@
             var session=c.stream.createCflSession('vod',{mediaCode:code,license:license,container:'mp4'},slb);
             var req=session.mediaRequest('bytes=0-');
             if(!req||!req.url) throw Error('El proveedor no devolvió URL para esta variante MP4.');
-            var isHttpHost=typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol);
-            var isHevc=/h265|hevc/i.test(encodeFmt);
-            var needTranscode=isHevc&&(!canPlayHevcMp4()||!!w.__browserNoHevcMse);
-            var useResTranscode=(targetRes==='480'||targetRes==='720'||targetRes==='1080');
-            if(isHttpHost&&typeof w.fetch==='function'){
-              return w.fetch('/relay/register-vod',{
-                method:'POST',
-                headers:{'Content-Type':'application/json'},
-                body:JSON.stringify({url:req.url,headers:req.headers||{},encodeFormat:encodeFmt}),
-                cache:'no-store'
-              }).then(function(r){
-                return r.ok?r.json():null;
-              }).then(function(reg){
-                if(reg&&reg.ok&&reg.url){
-                  var tcUrl=reg.transcodeUrl||'';
-                  if(tcUrl&&useResTranscode){
-                    tcUrl+=(tcUrl.indexOf('?')!==-1?'&':'?')+'res='+encodeURIComponent(targetRes);
-                  }
-                  return {
-                    container:'mp4',
-                    url:((needTranscode||useResTranscode)&&tcUrl)?tcUrl:reg.url,
-                    directUrl:reg.url,
-                    transcodeUrl:reg.transcodeUrl||'',
-                    rawUrl:req.url,
-                    session:session,
-                    sessionOpts:{mediaCode:code,license:license,container:'mp4'},
-                    encodeFormat:encodeFmt,
-                    res:targetRes,
-                    subtitles:subs
-                  };
-                }
-                var wrapped=(w.XuperRelay&&w.XuperRelay.wrapMediaRequest)?w.XuperRelay.wrapMediaRequest(req,'stream'):req;
-                return {
-                  container:'mp4',
-                  url:wrapped.url||req.url,
-                  directUrl:wrapped.url||req.url,
-                  transcodeUrl:'',
-                  rawUrl:req.url,
-                  session:session,
-                  sessionOpts:{mediaCode:code,license:license,container:'mp4'},
-                  encodeFormat:encodeFmt,
-                  subtitles:subs
-                };
-              }).catch(function(){
-                var wrapped=(w.XuperRelay&&w.XuperRelay.wrapMediaRequest)?w.XuperRelay.wrapMediaRequest(req,'stream'):req;
-                return {
-                  container:'mp4',
-                  url:wrapped.url||req.url,
-                  directUrl:wrapped.url||req.url,
-                  transcodeUrl:'',
-                  rawUrl:req.url,
-                  session:session,
-                  sessionOpts:{mediaCode:code,license:license,container:'mp4'},
-                  encodeFormat:encodeFmt,
-                  subtitles:subs
-                };
-              });
-            }
+            var url = w.XuperRelay ? w.XuperRelay.streamUrl(req, c.device) : req.url;
             return {
-              container:'mp4',
-              url:req.url,
-              directUrl:req.url,
-              transcodeUrl:'',
-              rawUrl:req.url,
-              session:session,
-              sessionOpts:{mediaCode:code,license:license,container:'mp4'},
-              encodeFormat:encodeFmt,
-              subtitles:subs
+              container:'mp4', url:url, directUrl:url, transcodeUrl:'', rawUrl:req.url,
+              session:session, sessionOpts:{mediaCode:code,license:license,container:'mp4'},
+              encodeFormat:encodeFmt, res:targetRes, subtitles:subs
             };
           });
         }
@@ -270,16 +208,13 @@
                   }
                 }
               } catch(_) {}
-              var isHttpHostTs=typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol);
-              var mh = movieResHeight(m);
-              var needTsCap = (targetRes==='480'||targetRes==='720'||targetRes==='1080') && isHttpHostTs && (mh === 0 || String(mh) !== targetRes);
               return {
                 container:'ts',
                 segments:inspectIdxg(index,total),
                 session:session,
                 sessionOpts:{mediaCode:code,license:license,container:container},
                 encodeFormat:encodeFmt,
-                transcodeH264:needTsCap,
+                transcodeH264:false,
                 res:targetRes,
                 subtitles:subs
               };
@@ -379,8 +314,8 @@
     }
     function fetchTranscoded(req){
       var resArg = (s && s.res) ? s.res : getSelectedVodResolution();
-      var tcPath = '/relay/transcode' + (resArg && resArg !== 'auto' ? ('?res=' + encodeURIComponent(resArg)) : '');
-      return w.fetch('/relay/transcode-url',{
+      var tcPath = '/transcode' + (resArg && resArg !== 'auto' ? ('?res=' + encodeURIComponent(resArg)) : '');
+      return w.XuperRelay.transcodeRequest(w.fetch, '/transcode-url',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({url:req.url,headers:req.headers||{},res:resArg||'auto'}),
@@ -393,7 +328,7 @@
           if(w.XuperRelay.isExpiredMedia({status:raw.status}))return raw;
           if(raw.status!==206&&!raw.ok)throw Error('CDN HTTP '+raw.status);
           return raw.arrayBuffer().then(function(buf){
-            return w.fetch(tcPath,{
+            return w.XuperRelay.transcodeRequest(w.fetch,tcPath,{
               method:'POST',
               headers:{'Content-Type':'application/octet-stream'},
               body:buf,
@@ -467,7 +402,7 @@
     if(w.CactusHEVC && w.CactusHEVC.stop) w.CactusHEVC.stop();
     if(!current)return;
     var s=current;s.stopped=true;if(w.CactusProgress)w.CactusProgress.suspend();current=null;
-    try{if(s.hls)s.hls.destroy();if(s.video._hls===s.hls)s.video._hls=null;if(s.video._captions){s.video._captions.destroy();s.video._captions=null;}}catch(_){}
+    try{w.XuperRelay.destroyHls(s.video);s.hls=null;if(s.video._captions){s.video._captions.destroy();s.video._captions=null;}}catch(_){}
     d.removeEventListener('keydown',s.onKey,false);
     try{s.video.pause();s.video.removeAttribute('src');s.video.load();}catch(_){}
     if(s.panel){s.panel.classList.remove('cactus-browser-vod');}
@@ -475,6 +410,7 @@
   }
   function start(player,info) {
     stop();
+    if (player.transcodeH264 && !w.XuperRelay.transcodeBase()) return Promise.reject(Error('Este navegador no admite HEVC y no hay un servicio de conversión configurado.'));
     keepScreenOn();
     if(!w.Hls||!w.Hls.isSupported())return Promise.reject(Error('MSE/Hls.js no está disponible en este televisor.'));
     var video=d.getElementById('player-video')||d.getElementById('video'),panel=d.getElementById('screen-player')||d.getElementById('player'),title=d.getElementById('vod-infobar-title')||d.getElementById('player-title');
@@ -577,7 +513,7 @@
         }
       }
       var hls=new w.Hls({loader:Loader,startPosition:info&&Number(info.resume)>0?Number(info.resume):-1,backBufferLength:60,maxBufferLength:30,maxMaxBufferLength:60,fragLoadingTimeOut:state.transcodeH264?40000:20000,enableWorker:false,lowLatencyMode:false});
-      state.hls=hls;video._hls=hls;
+      state.hls=hls;w.XuperRelay.attachHls(video,hls);
       var triedTranscodeFallback=false;
       if(w.Hls.Events.AUDIO_TRACKS_UPDATED)hls.on(w.Hls.Events.AUDIO_TRACKS_UPDATED,function(){
         var choice=w.CactusTracks?w.CactusTracks.preferredIndex(hls.audioTracks||[],info&&info.audioLanguage):-1;if(choice>=0)hls.audioTrack=choice;
@@ -586,7 +522,7 @@
         var det=e&&e.details||'';
         state.phase='error Hls.js: '+(det||e&&e.type||'no especificado');
         if(e&&e.error&&e.error.message)state.error=String(e.error.message).slice(0,130);
-        if(!state.transcodeH264&&!triedTranscodeFallback&&typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)&&(/bufferAddCodecError|fragParsingError|bufferAppendError/i.test(det)||(e&&e.fatal&&e.type===w.Hls.ErrorTypes.MEDIA_ERROR))){
+        if(w.XuperRelay.transcodeBase()&&!state.transcodeH264&&!triedTranscodeFallback&&typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)&&(/bufferAddCodecError|fragParsingError|bufferAppendError/i.test(det)||(e&&e.fatal&&e.type===w.Hls.ErrorTypes.MEDIA_ERROR))){
           triedTranscodeFallback=true;
           w.__browserNoHevcMse=true;
           player.transcodeH264=true;
@@ -603,15 +539,15 @@
       hls.on(w.Hls.Events.FRAG_LOADED,function(){state.phase='fragmento recibido por Hls.js';});
       hls.on(w.Hls.Events.FRAG_PARSED,function(){state.phase='fragmento MPEG-TS interpretado';});
       hls.on(w.Hls.Events.FRAG_BUFFERED,function(){state.phase='primer fragmento incorporado a MSE';if(video.paused&&!finished)safePlay();});
-      video.addEventListener('playing',success,{once:true});
-      video.addEventListener('error',function(){if(!finished)fail(Error('El decodificador rechazó el video (HTMLMediaElement error).'));},{once:true});
+      video.addEventListener('playing',function(){if(current===state)success();},{once:true});
+      video.addEventListener('error',function(){if(current===state&&!finished)fail(Error('El decodificador rechazó el video (HTMLMediaElement error).'));},{once:true});
       video.addEventListener('ended',function(){
-        if(w.CactusPlaybackActions&&typeof w.CactusPlaybackActions.completed==='function'){
+        if(current===state&&w.CactusPlaybackActions&&typeof w.CactusPlaybackActions.completed==='function'){
           try{w.CactusPlaybackActions.completed();}catch(_){}
         }
       });
       video.addEventListener('timeupdate',function(){
-        if(w.__xuperUpdateProgress){
+        if(current===state&&w.__xuperUpdateProgress){
           try{w.__xuperUpdateProgress(video.currentTime,video.duration);}catch(e){}
         }
       });

@@ -42,9 +42,26 @@
       return data;
     });
   };
+  Session.prototype.renewPool = function () {
+    var self = this;
+    if (self._poolRenewal) return self._poolRenewal;
+    if (self._lastPoolRenewal && Date.now() - self._lastPoolRenewal < 60000) return Promise.resolve(null);
+    self._lastPoolRenewal = Date.now();
+    self._poolRenewal = self.api.ensureSession({ refresh: true }).then(function (data) {
+      self._poolRenewal = null; return data;
+    }, function () { self._poolRenewal = null; return null; });
+    return self._poolRenewal;
+  };
   Session.prototype.ensure = function () {
-    if (!this.dev.isSessionStale(MAX_SESSION_AGE)) {
-      return Promise.resolve({ userId: this.dev.userId, userToken: this.dev.userToken, cached: true, fromPool: this.dev.store.get("xuper.fromPool") === "1" });
+    var dev = this.dev;
+    if (!dev.isSessionStale(MAX_SESSION_AGE)) {
+      var pooled = dev.store.get("xuper.fromPool") === "1" || !!dev._memGrace;
+      if (pooled && dev.poolAge() >= 18000000) this.renewPool();
+      return Promise.resolve({ userId: dev.userId, userToken: dev.userToken, cached: true, fromPool: pooled });
+    }
+    if (cfg.RELAY_ENABLED && dev.store.get("xuper.sessionOrigin") !== "manual") {
+      var self = this;
+      return self.api.ensureSession().catch(function () { return self.refresh(); });
     }
     return this.refresh();
   };

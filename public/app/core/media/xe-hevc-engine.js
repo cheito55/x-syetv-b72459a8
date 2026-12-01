@@ -62,6 +62,10 @@
         })();
     return p.then(function(r){
       if(w.XuperRelay&&w.XuperRelay.syncClockFromHeaders)w.XuperRelay.syncClockFromHeaders(r.headers);
+      if(w.XuperRelay.isExpiredMedia({status:r.status})){
+        try{if(r.body)r.body.cancel();}catch(_){}
+        throw w.XuperRelay.mediaError(r.status);
+      }
       if(r.status!==206)throw Error('El CDN respondió HTTP '+r.status+'; se requiere HTTP 206');
       return r.arrayBuffer();
     }).then(function(data){
@@ -75,6 +79,15 @@
     }).catch(function(e){
       clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;
       if(s.ended)throw e;
+      if(w.XuperRelay.isExpiredMedia(e)){
+        if(s._authRetried||!s.source||!s.source.sessionOpts)throw e;
+        s._authRetried=true;
+        return w.CactusDirect.connect().then(function(c){return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
+          if(s.ended)throw Error('Reproducción cancelada');
+          s.session=c.stream.createCflSession('vod',s.source.sessionOpts,slb);
+          return request(s,num,attempt+1);
+        });});
+      }
       if(attempt<3){
         return new Promise(function(r){setTimeout(r,500*(attempt+1));}).then(function(){
           return request(s,num,attempt+1);

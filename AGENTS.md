@@ -31,3 +31,5 @@ use the editor.
 - The uploaded vanilla-JS app lives unchanged in public/app/ and / embeds it full-screen; it uses relative paths so it must stay self-contained there.
 - Keep mobile presentation overrides in public/app/styles/xe-theme.css; the embedded app has its own document and cannot inherit the wrapper's styles.
 - Exercise embedded device detection and playback/parental controls from their shipped scripts in focused tests, so wrapper-only tests cannot conceal app regressions.
+- Keep media signing, HLS instance ownership and explicit external transcoder configuration in XuperRelay; the static embedded app has no same-origin relay server.
+- Preserve Worker session timestamps and synchronize both credential namespaces through Device methods so expiry and renewal use a single identity.

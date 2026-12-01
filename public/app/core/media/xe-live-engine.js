@@ -1,58 +1,5 @@
 /* Xuper Eclectic Live Transport Engine v2.0.25 */
 (function(w,d){'use strict';
-  if(w.HTMLMediaElement && !w.__hookedMedia){
-    w.__hookedMedia = true;
-    var origLoad = HTMLMediaElement.prototype.load;
-    HTMLMediaElement.prototype.load = function(){
-      var stack = (new Error().stack || '').replace(/\n/g, ' -> ').slice(0, 120);
-      if(w.__trace) w.__trace.push('MLOAD:' + stack);
-      return origLoad.apply(this, arguments);
-    };
-    try {
-      var srcDesc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src');
-      if (srcDesc && srcDesc.set) {
-        var origSetSrc = srcDesc.set;
-        Object.defineProperty(HTMLMediaElement.prototype, 'src', {
-          set: function(val) {
-            var stack = (new Error().stack || '').replace(/\n/g, ' -> ').slice(0, 140);
-            if(w.__trace) w.__trace.push('SET_SRC(' + String(val).slice(0, 20) + '):' + stack);
-            return origSetSrc.call(this, val);
-          }
-        });
-      }
-    } catch(_) {}
-    var origRMA = HTMLMediaElement.prototype.removeAttribute;
-    HTMLMediaElement.prototype.removeAttribute = function(attr) {
-      if (attr === 'src') {
-        var stack = (new Error().stack || '').replace(/\n/g, ' -> ').slice(0, 140);
-        if(w.__trace) w.__trace.push('RM_SRC:' + stack);
-      }
-      return origRMA.apply(this, arguments);
-    };
-    if (w.MediaSource) {
-      var origEOS = MediaSource.prototype.endOfStream;
-      MediaSource.prototype.endOfStream = function(err){
-        var stack = (new Error().stack || '').replace(/\n/g, ' -> ').slice(0, 120);
-        if(w.__trace) w.__trace.push('EOS:' + err + ' @ ' + stack);
-        return origEOS.apply(this, arguments);
-      };
-      var origAddSB = MediaSource.prototype.addSourceBuffer;
-      MediaSource.prototype.addSourceBuffer = function(type) {
-        if(w.__trace) w.__trace.push('addSB:' + type);
-        var sb = origAddSB.call(this, type);
-        sb.__type = type;
-        sb.addEventListener('error', function(e) {
-          if(w.__trace) w.__trace.push('SB_ERR(' + sb.__type + ')');
-        });
-        var origApp = sb.appendBuffer;
-        sb.appendBuffer = function(buf) {
-          if(w.__trace) w.__trace.push('appB(' + sb.__type.slice(0,5) + ',' + (buf?buf.byteLength:0) + ')');
-          return origApp.call(this, buf);
-        };
-        return sb;
-      };
-    }
-  }
   var direct=w.CactusDirect, av=w.CactusAVPlay;
   if(!direct || !av || !direct.connect) return;
   var oldHttp=direct.http, oldStart=av.start, oldStop=av.stop;
@@ -107,17 +54,17 @@
     return origin+dir+ref;
   }
   function transcodeSegRequest(req,signal){
-    return fetch('/relay/transcode-url',{
+    return w.XuperRelay.transcodeRequest(fetch,'/transcode-url',{
       method:'POST',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({url:req.url,headers:req.headers||{}}),
       signal:signal||undefined,
       cache:'no-store'
     }).then(function(r){
-      if(r.status===401||r.status===403)throw Error('El servidor multimedia rechazó la solicitud (HTTP '+r.status+').');
+      if(w.XuperRelay.isExpiredMedia({status:r.status}))throw w.XuperRelay.mediaError(r.status);
       if(r.ok)return r.arrayBuffer();
       return request(req,'arraybuffer',signal,2).then(function(buf){
-        return fetch('/relay/transcode',{
+        return w.XuperRelay.transcodeRequest(fetch,'/transcode',{
           method:'POST',
           headers:{'Content-Type':'application/octet-stream'},
           body:buf,
@@ -527,7 +474,7 @@
     s.stopped=true;if(s.abort)try{s.abort.abort();}catch(_){ }
     if(s.key)d.removeEventListener('keydown',s.key,true);
     unbindInlineUiSync(s);
-    if(s.hls)try{s.hls.destroy();}catch(_){ }
+    if(s.video)w.XuperRelay.destroyHls(s.video);s.hls=null;
     if(s.video){try{s.video.pause();s.video.removeAttribute('src');}catch(_){ }}
     if(s.url)try{URL.revokeObjectURL(s.url);}catch(_){ }
     if(s.segCache){s.segCache=null;s.segOrder=null;}
@@ -560,8 +507,9 @@
   }
   function waitPlaying(s,start){return new Promise(function(resolve,reject){
     var finished=false,timer=setTimeout(function(){bad(Error('Tiempo de espera agotado'));},s.transcodeToH264?38000:25000);
-    w.__trace = [];
+    if(w.__xeDebugMedia) w.__trace = [];
     function tr(msg){
+      if(!w.__xeDebugMedia)return;
       if(!w.__trace)w.__trace=[];
       w.__trace.push(Math.round(performance.now())+' '+msg);
       if(w.__trace.length>15)w.__trace.shift();
@@ -735,7 +683,7 @@
     var triedTranscodeFallback=false;
     return waitPlaying(s,function(){
       function bootHls(){
-        if(s.hls){try{s.hls.destroy();}catch(_){}s.hls=null;}
+        if(s.hls){w.XuperRelay.destroyHls(s.video);s.hls=null;}
         var h=new w.Hls({loader:LiveLoader,enableWorker:false,lowLatencyMode:false,
           maxBufferLength:s.transcodeToH264?30:60,maxMaxBufferLength:s.transcodeToH264?60:120,backBufferLength:20,
           liveSyncDurationCount:s.transcodeToH264?4:6,
@@ -743,11 +691,11 @@
           manifestLoadingMaxRetry:5,manifestLoadingRetryDelay:500,fragLoadingTimeOut:s.transcodeToH264?35000:20000,
           fragLoadingMaxRetry:5,fragLoadingRetryDelay:500,nudgeOffset:0.1,nudgeMaxRetry:5,
           liveDurationInfinity:true,highBufferWatchdogPeriod:2});
-        s.hls=h;
+        s.hls=h;w.XuperRelay.attachHls(s.video,h);
         h.on(w.Hls.Events.ERROR,function(e,data){
           var d = data ? (data.details || data.type || 'err') : 'err';
           if(s.tr)s.tr('hlsErr:'+d);
-          if(!s.passthrough&&!s.transcodeToH264&&!triedTranscodeFallback&&typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)&&(/bufferAddCodecError|fragParsingError|bufferAppendError/i.test(d)||(data&&data.fatal&&data.type===w.Hls.ErrorTypes.MEDIA_ERROR))){
+          if(w.XuperRelay.transcodeBase()&&!s.passthrough&&!s.transcodeToH264&&!triedTranscodeFallback&&typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)&&(/bufferAddCodecError|fragParsingError|bufferAppendError/i.test(d)||(data&&data.fatal&&data.type===w.Hls.ErrorTypes.MEDIA_ERROR))){
             triedTranscodeFallback=true;
             console.warn('[LiveTV] MSE rechazó flujo en vivo ('+d+'), activando adaptador H.264...');
             s.transcodeToH264=true;
@@ -859,7 +807,7 @@
               note(s,'Canal HEVC: preparando MSE directo…');
               return liveMSEStart(s,finalBytes,finalSeq,result);
             }
-            if(typeof w!=='undefined'&&w.location&&/^https?:$/i.test(w.location.protocol)){
+            if(w.XuperRelay.transcodeBase()){
               console.warn('[LiveTV] Navegador no admite MSE '+result.video.codec+', adaptando señal a H.264...');
               s.transcodeToH264=true;
               s.segCache=Object.create(null);
@@ -868,6 +816,7 @@
               return h264Start(s);
             }
           }
+          if(result&&result.video&&/^hvc1\./.test(result.video.codec)&&!w.XuperRelay.transcodeBase())throw Error('Este navegador no admite HEVC y no hay un servicio de conversión configurado.');
           console.log('[LiveTV] Using Hls.js engine (h264Start)');
           note(s,'Iniciando reproducción…');return h264Start(s);
         });
