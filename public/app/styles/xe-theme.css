@@ -8954,20 +8954,18 @@ html.xe-mobile .xe-adult-empty-message { padding: 8px 14px 14px; color: #aab2c0;
 
 /* X-SyeTV TV Box remote authorization + clean VOD progress line */
 .xsyetv-dpad-authorize {
-  position: fixed; right: 22px; bottom: 22px; z-index: 99999;
-  min-height: 42px; padding: 0 16px; border: 1px solid rgba(148,163,184,.55);
-  border-radius: 999px; background: rgba(15,23,42,.94); color: #e2e8f0;
-  font: 600 14px/1.2 Arial,sans-serif; letter-spacing: .1px;
-  box-shadow: 0 5px 20px rgba(0,0,0,.38); cursor: pointer;
-  pointer-events: auto;
+  position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 99999; min-height: 32px; padding: 0 11px;
+  border: 1px solid rgba(148,163,184,.30); border-radius: 999px;
+  background: rgba(15,23,42,.58); color: rgba(226,232,240,.82);
+  font: 500 11px/1.2 Arial,sans-serif; letter-spacing: .1px;
+  box-shadow: 0 2px 9px rgba(0,0,0,.20); cursor: pointer;
+  pointer-events: auto; opacity: .68; transition: opacity .18s ease, background .18s ease, border-color .18s ease;
 }
-.xsyetv-dpad-authorize.is-enabled {
-  color: #fff; background: rgba(14,165,233,.96); border-color: #7dd3fc;
+.xsyetv-dpad-authorize.is-enabled { color: rgba(255,255,255,.92); background: rgba(14,165,233,.66); border-color: rgba(125,211,252,.48); }
+.xsyetv-dpad-authorize:focus, .xsyetv-dpad-authorize:hover, .xsyetv-dpad-authorize.is-armed {
+  opacity: 1; outline: 2px solid rgba(125,211,252,.72); outline-offset: 2px;
 }
-.xsyetv-dpad-authorize:focus, .xsyetv-dpad-authorize:hover {
-  outline: 2px solid #bae6fd; outline-offset: 2px;
-}
-html.xe-mobile .xsyetv-dpad-authorize { right: 12px; bottom: 84px; min-height: 38px; font-size: 12px; }
 
 #screen-player .player-vod-infobar.is-active .vod-seekbar {
   height: 4px !important; padding: 14px 0 !important;
