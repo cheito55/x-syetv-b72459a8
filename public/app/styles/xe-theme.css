@@ -8992,562 +8992,390 @@ html.xe-mobile .xe-adult-empty-message { padding: 8px 14px 14px; color: #aab2c0;
 
 
 
-/* X-SyeTV COMPLETE RESPONSIVE VISUAL LAYER v2
-   Shared visual language + isolated mobile / PC / TV presentation.
-   No playback, data, authentication, relay or navigation logic is changed. */
+/* ==========================================================================
+   X-SyeTV FULL VISUAL REDESIGN — mobile / desktop / Android TV
+   Visual-only layer. Existing app structure, data flow, player and relay logic
+   are intentionally preserved.
+   Palette follows the inspected XuperTV APK: #161927 / #3A66FE.
+   ========================================================================== */
 :root {
-  --xe-accent: #3A66FE;
-  --xe-accent-soft: #8da8ff;
   --xe-bg: #161927;
-  --xe-panel: #1d2334;
-  --xe-panel-raised: #252d42;
-  --xe-text: #ffffff;
-  --xe-muted: #858d94;
-  --xe-line: rgba(255,255,255,.12);
-  --xe-focus-glow: 0 0 0 2px rgba(141,168,255,.22), 0 6px 22px rgba(58,102,254,.28);
+  --xe-bg-deep: #101421;
+  --xe-surface: #1d2435;
+  --xe-surface-2: #252e43;
+  --xe-accent: #3a66fe;
+  --xe-accent-hi: #8da8ff;
+  --xe-text: #f7f8fc;
+  --xe-muted: #9aa4b5;
+  --xe-line: rgba(255,255,255,.10);
+  --xe-radius: 12px;
+  --xe-shadow: 0 12px 30px rgba(0,0,0,.28);
 }
+html, body, #app { background: var(--xe-bg) !important; color: var(--xe-text); }
+button, input, select, textarea { accent-color: var(--xe-accent); }
+button { -webkit-tap-highlight-color: transparent; }
+img { image-rendering: auto; }
 
-/* Shared visual consistency */
-html, body, #app {
-  background-color: var(--xe-bg);
-}
-button, input, select, textarea {
-  accent-color: var(--xe-accent);
-}
-input, textarea, select {
-  color-scheme: dark;
-}
-.poster, .detail-btn, .settings-item, .live-row,
-.mob-search-input, .mob-lcs-input, .dps-btn, .psv-btn {
+/* Brand: use the packaged logo, with a legible fallback if the asset fails. */
+.mob-brand, .home-brand-logo { position: relative; }
+.mob-brand img, .home-brand-logo img { display: block; object-fit: contain; }
+.xe-brand-fallback { display: none; color: #fff; font: 800 18px/1 Arial,sans-serif; letter-spacing: .4px; }
+.xe-brand-fallback b { color: var(--xe-accent-hi); }
+.xe-logo-failed img { display: none !important; }
+.xe-logo-failed .xe-brand-fallback { display: inline-flex !important; align-items: baseline; gap: 4px; }
+
+/* Common cards, controls and active states */
+.poster, .carousel-item, .bento, .live-row, .detail-btn, .settings-item,
+.dps-btn, .psv-btn, .mob-top-btn, .mob-nav-btn {
   -webkit-tap-highlight-color: transparent;
 }
-.poster .p-img { background-color: #242b3d; }
-.poster .p-title { text-shadow: 0 2px 7px rgba(0,0,0,.92); }
-.poster.is-focused, .poster:focus {
-  box-shadow: var(--xe-focus-glow), 0 0 0 3px var(--xe-accent) !important;
+.poster { border-radius: 9px; }
+.poster .p-img { background-color: #242c40; }
+.poster .p-title { text-shadow: 0 2px 7px rgba(0,0,0,.9); }
+.detail-btn, .settings-item, .dps-btn, .psv-btn, .mob-top-btn {
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
-.detail-btn.is-focused,
-.settings-item.is-focused,
-.dps-btn.is-focused,
-.psv-btn.is-focused,
-.ptb-btn.is-focused,
-.pc-header-btn.is-focused,
-.vod-ctrl-btn.is-focused {
+.detail-btn.is-focused, .settings-item.is-focused, .dps-btn.is-focused,
+.psv-btn.is-focused, .mob-top-btn:focus-visible {
   background: var(--xe-accent) !important;
-  border-color: var(--xe-accent-soft) !important;
+  border-color: var(--xe-accent-hi) !important;
   color: #fff !important;
-  box-shadow: var(--xe-focus-glow) !important;
+  box-shadow: 0 0 0 2px rgba(141,168,255,.25), 0 7px 20px rgba(58,102,254,.3) !important;
 }
-.detail-btn.is-selected {
-  border-color: var(--xe-accent) !important;
-  color: var(--xe-accent-soft) !important;
-  background: rgba(58,102,254,.15) !important;
+.detail-btn.is-selected, .dps-btn.is-selected, .psv-btn.is-selected {
+  color: var(--xe-accent-hi) !important;
+  background: rgba(58,102,254,.16) !important;
+  border-color: rgba(58,102,254,.8) !important;
 }
-.detail-btn.is-selected.is-focused {
-  background: var(--xe-accent) !important;
-  color: #fff !important;
+.detail-btn.is-selected.is-focused, .dps-btn.is-selected.is-focused,
+.psv-btn.is-selected.is-focused { color: #fff !important; background: var(--xe-accent) !important; }
+.vod-seek-progress { background: var(--xe-accent) !important; }
+.vod-seek-thumb { background: #fff !important; border: 2px solid var(--xe-accent) !important; }
+
+/* ---------------- MOBILE REDESIGN ---------------- */
+html.xe-mobile, html.xe-mobile body, html.xe-mobile #app {
+  background: #101522 !important;
+  color: #f7f8fc !important;
 }
-.vod-seek-progress {
-  background: linear-gradient(90deg, #315ce8 0%, var(--xe-accent) 72%, #8da8ff 100%) !important;
+html.xe-mobile #screen-home { background: #101522 !important; }
+
+/* Header and category strip */
+html.xe-mobile #mobile-topbar {
+  height: 56px !important;
+  padding: 0 14px !important;
+  background: rgba(17,23,38,.98) !important;
+  border-bottom: 1px solid rgba(141,168,255,.12) !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.24) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-.vod-seek-thumb {
-  background: #fff !important;
-  border: 2px solid var(--xe-accent) !important;
-  box-shadow: 0 0 0 3px rgba(58,102,254,.22) !important;
+html.xe-mobile .mob-brand { height: 48px !important; min-width: 92px; }
+html.xe-mobile .mob-brand img { height: 31px !important; max-width: 132px; width: auto !important; }
+html.xe-mobile .mob-brand .xe-brand-fallback { font-size: 18px; }
+html.xe-mobile .mob-top-actions { gap: 8px !important; }
+html.xe-mobile .mob-top-btn {
+  width: 38px !important; height: 38px !important; min-width: 38px !important;
+  border: 1px solid rgba(141,168,255,.16) !important;
+  border-radius: 12px !important;
+  background: #252e43 !important; color: #eaf0ff !important;
 }
-.vod-seek-buffered { background: rgba(255,255,255,.32) !important; }
-.xsyetv-dpad-authorize {
-  border-color: rgba(141,168,255,.42) !important;
-  background: rgba(22,25,39,.88) !important;
-  color: #e8edff !important;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+html.xe-mobile #mob-btn-search { background: var(--xe-accent) !important; border-color: #7895ff !important; }
+html.xe-mobile #mob-btn-history { background: #273451 !important; }
+html.xe-mobile #mob-btn-filter { background: #202a3e !important; }
+html.xe-mobile .mob-top-btn svg { width: 20px !important; height: 20px !important; display: block !important; }
+html.xe-mobile #mobile-vod-subnav {
+  top: 56px !important; height: 46px !important;
+  padding: 0 10px !important; gap: 3px !important;
+  background: #171e2e !important;
+  border-bottom: 1px solid rgba(255,255,255,.09) !important;
 }
-.xsyetv-dpad-authorize.is-enabled {
-  background: rgba(58,102,254,.92) !important;
-  border-color: #a9bcff !important;
+html.xe-mobile .mob-vod-tab {
+  height: 46px !important; padding: 0 15px !important;
+  border-bottom: 3px solid transparent !important;
+  color: #b8c1d1 !important; font-size: 14px !important; font-weight: 650 !important;
+}
+html.xe-mobile .mob-vod-tab.is-selected {
+  color: #fff !important; border-bottom-color: var(--xe-accent) !important;
+  text-shadow: 0 0 12px rgba(58,102,254,.32);
 }
 
-/* ---------------- MOBILE: touch-first layout ---------------- */
-html.xe-mobile, html.xe-mobile body, html.xe-mobile #app {
-  background: #101421 !important;
-  color: #f8fafc;
-  overscroll-behavior: none;
+/* Main viewport spacing follows the taller mobile chrome. */
+html.xe-mobile:not(.xe-is-live-tab) .home-pages {
+  top: 102px !important;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
 }
-html.xe-mobile #mobile-topbar {
-  background: rgba(17,22,36,.97) !important;
-  border-bottom: 1px solid rgba(255,255,255,.09) !important;
-  box-shadow: 0 5px 18px rgba(0,0,0,.22);
-  padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
-  padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
+html.xe-mobile.xe-is-live-tab .home-pages {
+  top: 56px !important;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
 }
 html.xe-mobile #mobile-bottom-nav {
-  background: rgba(17,22,36,.98) !important;
-  border-top: 1px solid rgba(255,255,255,.10) !important;
-  box-shadow: 0 -8px 24px rgba(0,0,0,.25);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  height: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+  grid-template-columns: repeat(3, minmax(0,1fr)) !important;
+  padding: 5px 8px env(safe-area-inset-bottom,0px) !important;
+  background: rgba(17,23,38,.98) !important;
+  border-top: 1px solid rgba(141,168,255,.14) !important;
+  box-shadow: 0 -8px 22px rgba(0,0,0,.26) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
-html.xe-mobile #mobile-bottom-nav button,
-html.xe-mobile #mobile-bottom-nav .mob-nav-item {
-  color: #aab3c5;
-  transition: color .16s ease, background .16s ease;
+html.xe-mobile .mob-nav-btn {
+  gap: 4px !important; border-radius: 12px !important;
+  color: #8f9bb0 !important; font-size: 11px !important; font-weight: 650 !important;
 }
-html.xe-mobile #mobile-bottom-nav .is-active,
-html.xe-mobile #mobile-bottom-nav .is-selected {
+html.xe-mobile .mob-nav-btn svg { width: 23px !important; height: 23px !important; }
+html.xe-mobile .mob-nav-btn.is-active {
   color: #fff !important;
+  background: rgba(58,102,254,.18) !important;
 }
-html.xe-mobile #mobile-bottom-nav .is-active::before,
-html.xe-mobile #mobile-bottom-nav .is-selected::before {
-  background: var(--xe-accent) !important;
-}
-html.xe-mobile .home-pages {
-  background: #101421 !important;
-}
+html.xe-mobile .mob-nav-btn.is-active svg { color: var(--xe-accent-hi) !important; }
+
+/* Home hero: wider breathing room, softer corners and clear title overlay. */
 html.xe-mobile .home-page {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  padding-bottom: 18px !important;
+  padding: 10px 0 20px !important;
   scrollbar-width: thin !important;
-  scrollbar-color: rgba(141,168,255,.72) transparent !important;
+  scrollbar-color: rgba(141,168,255,.65) transparent !important;
 }
-html.xe-mobile .home-page::-webkit-scrollbar {
-  display: block !important;
-  width: 3px !important;
+html.xe-mobile .mobile-bento-rail {
+  gap: 12px !important; padding: 8px 14px 8px !important;
 }
-html.xe-mobile .home-page::-webkit-scrollbar-thumb {
-  background: rgba(141,168,255,.72);
-  border-radius: 8px;
-}
-html.xe-mobile .poster,
-html.xe-mobile .detail-grid .cell .poster,
-html.xe-mobile .search-cell .poster,
-html.xe-mobile .filter-cell .poster {
-  border-radius: 9px !important;
-  overflow: hidden;
-  background: #242b3d !important;
-}
-html.xe-mobile .poster.is-focused,
-html.xe-mobile .poster:focus {
-  transform: scale(1.025) !important;
-  box-shadow: 0 0 0 2px var(--xe-accent), 0 6px 18px rgba(0,0,0,.38) !important;
-}
-html.xe-mobile .poster .p-shade {
-  height: 72px !important;
-  background: linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,.18) 78%, transparent) !important;
-}
-html.xe-mobile .poster .p-title {
-  font-size: 12px !important;
-  line-height: 1.25 !important;
-  padding: 5px 6px !important;
-  white-space: normal !important;
-  display: -webkit-box !important;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+html.xe-mobile .mobile-bento-rail .bento {
+  border-radius: 15px !important;
   overflow: hidden !important;
+  box-shadow: 0 8px 22px rgba(0,0,0,.28) !important;
+  background: #242c40 !important;
 }
-html.xe-mobile .detail-title {
-  font-size: clamp(22px, 6vw, 30px) !important;
-  line-height: 1.12 !important;
-  max-height: 2.4em !important;
+html.xe-mobile .mobile-bento-rail .bento-title {
+  left: 15px !important; right: 15px !important; bottom: 24px !important;
+  color: #fff !important; font-size: 17px !important; font-weight: 750 !important;
+  text-shadow: 0 2px 8px #000 !important;
 }
-html.xe-mobile .detail-meta,
-html.xe-mobile .detail-row {
-  font-size: 13px !important;
-  line-height: 1.45 !important;
-  margin-top: 7px !important;
-  white-space: normal !important;
+html.xe-mobile .mobile-bento-rail-wrap .bento-dots {
+  bottom: 12px !important; background: rgba(12,17,29,.76) !important;
+  border: 1px solid rgba(255,255,255,.08) !important;
 }
-html.xe-mobile .detail-desc,
-html.xe-mobile .detail-description,
-html.xe-mobile .detail-overview {
-  font-size: 13px !important;
-  line-height: 1.48 !important;
-  color: #c2c9d6 !important;
+html.xe-mobile .mobile-bento-rail-wrap .bento-dot.is-active { background: var(--xe-accent) !important; }
+
+/* Poster rows: distinct cards with readable titles and no clipping. */
+html.xe-mobile .carousel-section {
+  margin-bottom: 22px !important;
 }
-html.xe-mobile .detail-btn {
-  width: 100% !important;
-  min-width: 0 !important;
-  height: 48px !important;
-  margin: 0 !important;
-  padding: 0 10px !important;
-  border-radius: 10px !important;
-  border: 1px solid var(--xe-line) !important;
-  background: #20283a !important;
-  color: #f8fafc !important;
-  float: none !important;
-  gap: 8px;
+html.xe-mobile .carousel-title {
+  padding: 0 14px !important; margin: 2px 0 10px !important;
+  color: #f5f7fc !important; font-size: 17px !important; font-weight: 750 !important;
 }
-html.xe-mobile .detail-btn img {
-  width: 22px !important;
-  height: 22px !important;
-  margin: 0 !important;
-  object-fit: contain;
+html.xe-mobile .ct-more-btn { color: #aab7d0 !important; }
+html.xe-mobile .carousel-track {
+  gap: 10px !important; padding: 3px 14px 8px !important;
 }
-html.xe-mobile .detail-btn span {
-  min-width: 0;
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-html.xe-mobile .detail-btn.is-focused {
-  background: var(--xe-accent) !important;
-}
-html.xe-mobile .detail-top-actions .detail-top-btn {
-  border-color: var(--xe-line) !important;
-  background: #20283a !important;
-}
-html.xe-mobile .detail-top-actions .detail-top-btn:active,
-html.xe-mobile .detail-top-actions .detail-top-btn.is-selected {
-  background: rgba(58,102,254,.25) !important;
-  border-color: var(--xe-accent) !important;
-}
-html.xe-mobile .live-row {
-  min-height: 58px !important;
-  height: auto !important;
-  margin-bottom: 8px !important;
-  padding: 8px 10px !important;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 10px !important;
-  background: rgba(255,255,255,.045);
-}
-html.xe-mobile .live-row.is-focused {
-  background: rgba(58,102,254,.20) !important;
-  border-color: rgba(141,168,255,.72) !important;
-  box-shadow: inset 3px 0 0 var(--xe-accent) !important;
-}
-html.xe-mobile .mob-search-input,
-html.xe-mobile .mob-lcs-input {
-  min-width: 0 !important;
-  height: 44px !important;
+html.xe-mobile .carousel-item {
+  flex-basis: calc((100% - 20px) / 3) !important;
+  width: calc((100% - 20px) / 3) !important;
   border-radius: 11px !important;
-  border: 1px solid rgba(255,255,255,.14) !important;
-  background: #20283a !important;
-  color: #fff !important;
-  font-size: 16px !important;
+  overflow: hidden !important;
+  background: #202a3d !important;
+  box-shadow: 0 5px 15px rgba(0,0,0,.18) !important;
 }
-html.xe-mobile .mob-search-go,
-html.xe-mobile .mob-lcs-close {
-  border-radius: 10px !important;
-  background: var(--xe-accent) !important;
-  color: #fff !important;
+html.xe-mobile .carousel-item .p-img {
+  border-radius: 10px 10px 0 0 !important;
+  aspect-ratio: 2 / 3 !important;
+  object-fit: cover !important;
 }
-html.xe-mobile .settings-item {
-  min-height: 48px !important;
-  border-radius: 10px !important;
-  font-size: 13px !important;
-  line-height: 1.25 !important;
-  padding: 9px 12px !important;
+html.xe-mobile .carousel-item .p-title {
+  min-height: 44px !important; max-height: 48px !important;
+  margin: 0 !important; padding: 7px 6px !important;
+  color: #e9eef9 !important; font-size: 12px !important;
+  line-height: 1.3 !important; font-weight: 600 !important;
+  text-align: center !important; white-space: normal !important;
+  display: -webkit-box !important; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden !important;
 }
-html.xe-mobile .settings-item.is-selected {
-  color: #a9bcff !important;
-  background: rgba(58,102,254,.15) !important;
-  box-shadow: inset 3px 0 0 var(--xe-accent) !important;
+html.xe-mobile .carousel-item.is-focused {
+  outline: 2px solid var(--xe-accent) !important;
+  outline-offset: 2px !important;
 }
-html.xe-mobile .settings-item.is-focused {
-  background: var(--xe-accent) !important;
-  color: #fff !important;
-  transform: none !important;
-}
-html.xe-mobile .dps-btn,
-html.xe-mobile .psv-btn {
-  border-radius: 9px !important;
-  border: 1px solid rgba(255,255,255,.12) !important;
-  background: #20283a !important;
-  color: #f8fafc !important;
-}
-html.xe-mobile .dps-btn.is-selected,
-html.xe-mobile .psv-btn.is-selected {
-  border-color: var(--xe-accent) !important;
-  background: rgba(58,102,254,.2) !important;
-  color: #fff !important;
-}
-html.xe-mobile .dps-btn.is-focused,
-html.xe-mobile .psv-btn.is-focused {
-  background: var(--xe-accent) !important;
-}
-html.xe-mobile .player-touch-bar {
-  gap: 6px !important;
-  left: 10px !important;
-  right: 10px !important;
-  width: auto !important;
-}
-html.xe-mobile .ptb-btn {
-  min-height: 40px !important;
-  height: auto !important;
-  border-radius: 9px !important;
-  border: 1px solid rgba(255,255,255,.2) !important;
-  background: rgba(17,22,36,.88) !important;
-  font-size: 12px !important;
-  line-height: 1.2 !important;
-}
-html.xe-mobile .ptb-btn:active,
-html.xe-mobile .ptb-btn.is-focused {
-  background: var(--xe-accent) !important;
-}
-html.xe-mobile #screen-player .player-vod-infobar {
-  background: linear-gradient(to top, rgba(8,11,20,.98), rgba(8,11,20,.78) 76%, transparent) !important;
-}
-html.xe-mobile .vod-seekbar {
-  height: 8px !important;
-  padding: 12px 0 !important;
-}
-html.xe-mobile .vod-seek-progress {
-  top: 12px !important;
-  bottom: 12px !important;
-}
-html.xe-mobile .vod-time-current,
-html.xe-mobile .vod-time-total {
-  color: #f8fafc !important;
-  font-variant-numeric: tabular-nums;
-  font-size: 11px !important;
-}
-html.xe-mobile .player-status.is-active {
-  color: #fff !important;
-  text-shadow: 0 2px 8px #000;
-}
-html.xe-mobile .player-toast {
-  border: 1px solid rgba(141,168,255,.28);
-  border-radius: 999px !important;
-  background: rgba(17,22,36,.94) !important;
-  backdrop-filter: blur(12px);
-}
-html.xe-mobile .player-channels {
-  width: min(92vw, 520px) !important;
-  max-width: 92vw !important;
-  background: rgba(14,19,32,.97) !important;
-  border-right: 1px solid rgba(255,255,255,.12);
-}
-html.xe-mobile .pc-list {
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--xe-accent) rgba(255,255,255,.08) !important;
-}
-html.xe-mobile .pc-list::-webkit-scrollbar { display: block !important; width: 4px; }
-html.xe-mobile .pc-list::-webkit-scrollbar-thumb { background: var(--xe-accent); border-radius: 8px; }
-@media (max-width: 380px) {
-  html.xe-mobile .detail-top-actions { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
-  html.xe-mobile .detail-buttons { grid-template-columns: 1fr !important; }
-  html.xe-mobile .poster .p-title { font-size: 11px !important; }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  html.xe-mobile #mobile-topbar { min-height: 40px !important; }
-  html.xe-mobile #mobile-bottom-nav {
-    height: calc(48px + env(safe-area-inset-bottom, 0px)) !important;
-  }
-  html.xe-mobile .home-pages { top: 42px !important; }
+html.xe-mobile .poster.is-focused, html.xe-mobile .poster:focus {
+  box-shadow: 0 0 0 2px var(--xe-accent), 0 8px 20px rgba(0,0,0,.35) !important;
 }
 
-/* ---------------- PC + TV: remote-friendly 10-foot interface ---------------- */
+/* Live TV, search, settings and content detail screens. */
+html.xe-mobile #mobile-live-panel { background: #171e2e !important; }
+html.xe-mobile .mlp-tabs { background: #171e2e !important; }
+html.xe-mobile .mlp-tab.is-selected { color: #fff !important; border-bottom-color: var(--xe-accent) !important; }
+html.xe-mobile .mlp-cat-btn.is-selected { background: var(--xe-accent) !important; }
+html.xe-mobile .live-row { background: #192235 !important; border-bottom-color: rgba(255,255,255,.07) !important; }
+html.xe-mobile .live-row.is-focused {
+  background: rgba(58,102,254,.22) !important;
+  box-shadow: inset 3px 0 0 var(--xe-accent) !important;
+}
+html.xe-mobile .mob-search-input, html.xe-mobile .mob-lcs-input {
+  background: #202a3d !important; border: 1px solid rgba(141,168,255,.22) !important;
+  color: #fff !important; border-radius: 11px !important;
+}
+html.xe-mobile .mob-search-go, html.xe-mobile .mob-lcs-close {
+  background: var(--xe-accent) !important; color: #fff !important; border-radius: 10px !important;
+}
+html.xe-mobile #screen-detail { background: #101522 !important; }
+html.xe-mobile .detail-title { color: #fff !important; font-size: clamp(21px,5.7vw,27px) !important; font-weight: 800 !important; }
+html.xe-mobile .detail-meta, html.xe-mobile .detail-row { color: #aab5c8 !important; }
+html.xe-mobile .detail-synopsis .text { color: #d0d7e5 !important; }
+html.xe-mobile .detail-btn {
+  background: #222d43 !important; color: #fff !important;
+  border: 1px solid rgba(141,168,255,.16) !important; border-radius: 10px !important;
+}
+html.xe-mobile .detail-btn.is-focused { background: var(--xe-accent) !important; }
+html.xe-mobile .settings-menu { background: #171e2e !important; }
+html.xe-mobile .settings-item.is-selected {
+  color: var(--xe-accent-hi) !important; background: rgba(58,102,254,.16) !important;
+  box-shadow: inset 3px 0 0 var(--xe-accent) !important;
+}
+html.xe-mobile .settings-item.is-focused { background: var(--xe-accent) !important; color: #fff !important; }
+html.xe-mobile .season-popup { background: #1b2437 !important; border-color: rgba(141,168,255,.28) !important; }
+html.xe-mobile .season-popup-item.is-selected { background: rgba(58,102,254,.2) !important; }
+html.xe-mobile .season-popup-item.is-selected .season-item-text { color: var(--xe-accent-hi) !important; }
+
+/* Mobile player progress and transport controls. */
+html.xe-mobile #screen-player .player-vod-infobar {
+  background: linear-gradient(to top, rgba(8,12,22,.98), rgba(8,12,22,.78) 75%, transparent) !important;
+}
+html.xe-mobile #screen-player .vod-seek-progress { background: var(--xe-accent) !important; }
+html.xe-mobile #screen-player .vod-seek-thumb {
+  background: #fff !important; border-color: var(--xe-accent-hi) !important;
+  box-shadow: 0 0 0 3px rgba(58,102,254,.22) !important;
+}
+html.xe-mobile .ptb-btn, html.xe-mobile .vod-ctrl-btn {
+  border: 1px solid rgba(141,168,255,.18) !important;
+  border-radius: 9px !important; background: rgba(28,38,58,.94) !important;
+  color: #fff !important;
+}
+html.xe-mobile .ptb-btn.is-focused, html.xe-mobile .vod-ctrl-btn.is-focused {
+  background: var(--xe-accent) !important;
+}
+
+/* ---------------- PC AND ANDROID TV REDESIGN ---------------- */
 html.xe-device-pc, html.xe-device-tv,
 html.xe-device-pc body, html.xe-device-tv body,
 html.xe-device-pc #app, html.xe-device-tv #app {
-  background: #161927 !important;
-  color: #fff;
+  background: #161927 !important; color: #f7f8fc !important;
 }
-html.xe-device-pc .home-sidebar-bg,
-html.xe-device-tv .home-sidebar-bg {
-  background: linear-gradient(90deg, #111522 0%, #111522 78%, rgba(17,21,34,.9) 90%, transparent 100%) !important;
+html.xe-device-pc .home-sidebar-bg, html.xe-device-tv .home-sidebar-bg {
+  width: 430px !important;
+  background: linear-gradient(90deg,#101522 0%,#101522 72%,rgba(16,21,34,.84) 88%,transparent 100%) !important;
 }
-html.xe-device-pc .home-tabs,
-html.xe-device-tv .home-tabs {
-  scrollbar-width: none;
+html.xe-device-pc .home-brand-logo, html.xe-device-tv .home-brand-logo {
+  left: 42px !important; top: 25px !important; height: 82px !important;
 }
-html.xe-device-pc .tab-item .tab-pill,
-html.xe-device-tv .tab-item .tab-pill {
-  background: linear-gradient(90deg, #315ce8, #3A66FE 65%, #6688ff) !important;
-  box-shadow: 0 5px 20px rgba(58,102,254,.30) !important;
+html.xe-device-pc .home-brand-logo img, html.xe-device-tv .home-brand-logo img {
+  height: 72px !important; max-width: 250px !important; width: auto !important;
+}
+html.xe-device-pc .home-tabs, html.xe-device-tv .home-tabs {
+  left: 0 !important; top: 130px !important; width: 350px !important;
+}
+html.xe-device-pc .tab-item, html.xe-device-tv .tab-item {
+  width: 330px !important; height: 72px !important;
+}
+html.xe-device-pc .tab-item .tab-pill, html.xe-device-tv .tab-item .tab-pill {
+  left: 35px !important; width: 292px !important; height: 68px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(90deg,#315ce8,#3a66fe 65%,#6688ff) !important;
+  box-shadow: 0 5px 20px rgba(58,102,254,.28) !important;
+}
+html.xe-device-pc .tab-item .tab-icon, html.xe-device-tv .tab-item .tab-icon {
+  color: #aab5c8 !important;
 }
 html.xe-device-pc .tab-item.is-selected .tab-icon,
-html.xe-device-tv .tab-item.is-selected .tab-icon {
-  color: #8da8ff !important;
+html.xe-device-tv .tab-item.is-selected .tab-icon { color: var(--xe-accent-hi) !important; }
+html.xe-device-pc .tab-item .tab-title, html.xe-device-tv .tab-item .tab-title {
+  color: #c4ccda !important; font-size: 25px !important;
 }
-html.xe-device-pc .home-page,
-html.xe-device-tv .home-page {
-  scrollbar-width: thin !important;
-  scrollbar-color: var(--xe-accent) rgba(133,141,148,.2) !important;
-  scroll-behavior: smooth;
+html.xe-device-pc .tab-item.is-selected .tab-title,
+html.xe-device-tv .tab-item.is-selected .tab-title,
+html.xe-device-pc .tab-item.is-focused .tab-title,
+html.xe-device-tv .tab-item.is-focused .tab-title { color: #fff !important; }
+html.xe-device-pc .tab-item.is-focused .tab-icon,
+html.xe-device-tv .tab-item.is-focused .tab-icon { color: #fff !important; }
+html.xe-device-pc .notify-item.is-small, html.xe-device-tv .notify-item.is-small {
+  background: #252e43 !important; border: 1px solid rgba(141,168,255,.16) !important;
 }
-html.xe-device-pc .home-page::-webkit-scrollbar,
-html.xe-device-tv .home-page::-webkit-scrollbar {
-  display: block !important;
-  width: 6px !important;
+html.xe-device-pc .notify-item.is-focused, html.xe-device-tv .notify-item.is-focused {
+  outline: 2px solid var(--xe-accent) !important; outline-offset: 3px !important;
 }
-html.xe-device-pc .home-page::-webkit-scrollbar-track,
-html.xe-device-tv .home-page::-webkit-scrollbar-track {
-  background: rgba(133,141,148,.20) !important;
-  border-radius: 8px;
-}
-html.xe-device-pc .home-page::-webkit-scrollbar-thumb,
-html.xe-device-tv .home-page::-webkit-scrollbar-thumb {
-  background: var(--xe-accent) !important;
-  border-radius: 8px;
-}
-html.xe-device-pc .poster.is-focused,
-html.xe-device-tv .poster.is-focused,
-html.xe-device-pc .poster:focus,
-html.xe-device-tv .poster:focus {
+html.xe-device-pc .poster.is-focused, html.xe-device-tv .poster.is-focused,
+html.xe-device-pc .poster:focus, html.xe-device-tv .poster:focus {
   transform: scale(1.055) !important;
-  box-shadow: 0 0 0 3px var(--xe-accent), 0 8px 26px rgba(0,0,0,.55) !important;
-  border-radius: 8px !important;
+  box-shadow: 0 0 0 3px var(--xe-accent), 0 12px 28px rgba(0,0,0,.5) !important;
+  z-index: 200 !important;
 }
-html.xe-device-pc .poster.is-focused::after,
-html.xe-device-tv .poster.is-focused::after {
-  display: none !important;
+html.xe-device-pc .carousel-item.is-focused, html.xe-device-tv .carousel-item.is-focused,
+html.xe-device-pc .bento.is-focused, html.xe-device-tv .bento.is-focused {
+  outline: 3px solid var(--xe-accent) !important; outline-offset: 4px !important;
 }
-html.xe-device-pc .detail-title,
-html.xe-device-tv .detail-title {
-  color: #fff !important;
-  text-shadow: 0 2px 14px rgba(0,0,0,.45);
+html.xe-device-pc .detail-title, html.xe-device-tv .detail-title {
+  color: #fff !important; font-weight: 800 !important;
 }
-html.xe-device-pc .detail-meta,
-html.xe-device-tv .detail-meta,
-html.xe-device-pc .detail-row,
-html.xe-device-tv .detail-row {
-  color: #858d94 !important;
+html.xe-device-pc .detail-meta, html.xe-device-tv .detail-meta,
+html.xe-device-pc .detail-row, html.xe-device-tv .detail-row {
+  color: #9aa4b5 !important;
 }
-html.xe-device-pc .detail-btn,
-html.xe-device-tv .detail-btn {
-  border: 1px solid rgba(255,255,255,.12) !important;
-  border-radius: 9px !important;
-  background: rgba(37,45,66,.9) !important;
-  color: #f8fafc !important;
+html.xe-device-pc .detail-btn, html.xe-device-tv .detail-btn {
+  background: #252e43 !important; color: #fff !important;
+  border: 1px solid rgba(141,168,255,.16) !important; border-radius: 9px !important;
 }
-html.xe-device-pc .detail-btn.is-focused,
-html.xe-device-tv .detail-btn.is-focused {
-  background: var(--xe-accent) !important;
-  border-color: #a9bcff !important;
+html.xe-device-pc .detail-btn.is-focused, html.xe-device-tv .detail-btn.is-focused {
+  background: var(--xe-accent) !important; border-color: var(--xe-accent-hi) !important;
 }
-html.xe-device-pc .detail-player.is-focused::after,
-html.xe-device-tv .detail-player.is-focused::after {
-  border: 3px solid var(--xe-accent) !important;
-  box-shadow: 0 0 20px rgba(58,102,254,.35) !important;
-}
-html.xe-device-pc .live-row,
-html.xe-device-tv .live-row {
-  border: 1px solid rgba(255,255,255,.045);
-  border-radius: 9px !important;
-}
-html.xe-device-pc .live-row.is-focused,
-html.xe-device-tv .live-row.is-focused {
-  background: linear-gradient(90deg, rgba(58,102,254,.82), rgba(58,102,254,.15)) !important;
-  border-color: rgba(141,168,255,.8) !important;
-  box-shadow: inset 4px 0 0 var(--xe-accent), 0 5px 18px rgba(0,0,0,.18) !important;
-}
-html.xe-device-pc .live-focus.is-focused::after,
-html.xe-device-tv .live-focus.is-focused::after {
-  border: 3px solid var(--xe-accent) !important;
-  box-shadow: 0 0 18px rgba(58,102,254,.32) !important;
-}
-html.xe-device-pc .settings-menu,
-html.xe-device-tv .settings-menu {
-  background: linear-gradient(180deg, #171d2d, #101522) !important;
-  border-right-color: rgba(255,255,255,.10) !important;
-}
-html.xe-device-pc .settings-item.is-selected,
-html.xe-device-tv .settings-item.is-selected {
-  color: #a9bcff !important;
-  background: rgba(58,102,254,.16) !important;
-  border-color: rgba(141,168,255,.28) !important;
+html.xe-device-pc .live-row.is-focused, html.xe-device-tv .live-row.is-focused {
+  background: linear-gradient(90deg,rgba(58,102,254,.82),rgba(58,102,254,.14)) !important;
   box-shadow: inset 4px 0 0 var(--xe-accent) !important;
 }
-html.xe-device-pc .settings-item.is-focused,
-html.xe-device-tv .settings-item.is-focused {
-  color: #fff !important;
-  background: var(--xe-accent) !important;
-  border-color: #a9bcff !important;
-  box-shadow: var(--xe-focus-glow) !important;
-  transform: translateX(3px);
+html.xe-device-pc .settings-menu, html.xe-device-tv .settings-menu {
+  background: linear-gradient(180deg,#1b2233,#111725) !important;
 }
-html.xe-device-pc .dps-btn,
-html.xe-device-tv .dps-btn,
-html.xe-device-pc .psv-btn,
-html.xe-device-tv .psv-btn {
-  border-radius: 8px !important;
-  border-color: rgba(255,255,255,.12) !important;
+html.xe-device-pc .settings-item.is-selected, html.xe-device-tv .settings-item.is-selected {
+  color: var(--xe-accent-hi) !important; background: rgba(58,102,254,.15) !important;
+  box-shadow: inset 4px 0 0 var(--xe-accent) !important;
 }
-html.xe-device-pc .dps-btn.is-selected,
-html.xe-device-tv .dps-btn.is-selected,
-html.xe-device-pc .psv-btn.is-selected,
-html.xe-device-tv .psv-btn.is-selected {
-  background: rgba(58,102,254,.22) !important;
-  border-color: var(--xe-accent) !important;
-  color: #fff !important;
+html.xe-device-pc .settings-item.is-focused, html.xe-device-tv .settings-item.is-focused {
+  background: var(--xe-accent) !important; color: #fff !important;
+  box-shadow: 0 0 0 2px rgba(141,168,255,.22), 0 8px 22px rgba(58,102,254,.25) !important;
 }
-html.xe-device-pc .dps-btn.is-focused,
-html.xe-device-tv .dps-btn.is-focused,
-html.xe-device-pc .psv-btn.is-focused,
-html.xe-device-tv .psv-btn.is-focused {
-  background: var(--xe-accent) !important;
-  border-color: #a9bcff !important;
-}
-html.xe-device-pc .carousel-item.is-focused,
-html.xe-device-tv .carousel-item.is-focused,
-html.xe-device-pc .season-popup-item.is-focused,
-html.xe-device-tv .season-popup-item.is-focused,
-html.xe-device-pc .detail-season.is-focused,
-html.xe-device-tv .detail-season.is-focused,
-html.xe-device-pc .detail-episode.is-focused,
-html.xe-device-tv .detail-episode.is-focused,
-html.xe-device-pc .detail-range.is-focused,
-html.xe-device-tv .detail-range.is-focused {
-  border-color: var(--xe-accent) !important;
-  box-shadow: 0 0 0 2px rgba(58,102,254,.25) !important;
-}
-html.xe-device-pc .bento.is-focused::after,
-html.xe-device-tv .bento.is-focused::after {
-  border-color: var(--xe-accent) !important;
-  box-shadow: none !important;
-}
-html.xe-device-pc .player-channels,
-html.xe-device-tv .player-channels {
-  background: rgba(13,18,31,.97) !important;
-  border-right: 1px solid rgba(255,255,255,.1);
-}
-html.xe-device-pc .pc-list,
-html.xe-device-tv .pc-list {
+html.xe-device-pc .home-page, html.xe-device-tv .home-page,
+html.xe-device-pc .pc-list, html.xe-device-tv .pc-list {
   scrollbar-width: thin !important;
-  scrollbar-color: var(--xe-accent) rgba(255,255,255,.08) !important;
+  scrollbar-color: var(--xe-accent) rgba(255,255,255,.09) !important;
 }
+html.xe-device-pc .home-page::-webkit-scrollbar,
+html.xe-device-tv .home-page::-webkit-scrollbar,
 html.xe-device-pc .pc-list::-webkit-scrollbar,
-html.xe-device-tv .pc-list::-webkit-scrollbar { display: block !important; width: 6px; }
+html.xe-device-tv .pc-list::-webkit-scrollbar { display: block !important; width: 6px !important; }
+html.xe-device-pc .home-page::-webkit-scrollbar-thumb,
+html.xe-device-tv .home-page::-webkit-scrollbar-thumb,
 html.xe-device-pc .pc-list::-webkit-scrollbar-thumb,
-html.xe-device-tv .pc-list::-webkit-scrollbar-thumb { background: var(--xe-accent); border-radius: 8px; }
-html.xe-device-pc .vod-seekbar,
-html.xe-device-tv .vod-seekbar {
-  cursor: pointer;
+html.xe-device-tv .pc-list::-webkit-scrollbar-thumb { background: var(--xe-accent) !important; border-radius: 8px; }
+html.xe-device-pc .vod-seek-progress, html.xe-device-tv .vod-seek-progress {
+  background: linear-gradient(90deg,#315ce8,#3a66fe 72%,#8da8ff) !important;
 }
-html.xe-device-pc .vod-seek-progress,
-html.xe-device-tv .vod-seek-progress {
-  background: linear-gradient(90deg, #315ce8, #3A66FE 72%, #8da8ff) !important;
+html.xe-device-pc .vod-seek-thumb, html.xe-device-tv .vod-seek-thumb {
+  background: #fff !important; border: 2px solid var(--xe-accent-hi) !important;
+  box-shadow: 0 0 0 3px rgba(58,102,254,.2) !important;
 }
-html.xe-device-pc .vod-seek-thumb,
-html.xe-device-tv .vod-seek-thumb {
-  background: #fff !important;
-  border: 2px solid var(--xe-accent) !important;
-  box-shadow: 0 0 0 3px rgba(58,102,254,.22) !important;
+html.xe-device-pc .player-channels, html.xe-device-tv .player-channels {
+  background: rgba(15,21,35,.98) !important; border-right: 1px solid rgba(255,255,255,.1) !important;
 }
-html.xe-device-pc .player-toast,
-html.xe-device-tv .player-toast {
-  border: 1px solid rgba(141,168,255,.28);
-  border-radius: 999px !important;
-  background: rgba(17,22,36,.94) !important;
-  backdrop-filter: blur(12px);
+html.xe-device-pc .player-toast, html.xe-device-tv .player-toast {
+  background: rgba(19,27,44,.96) !important; border: 1px solid rgba(141,168,255,.2) !important;
 }
-html.xe-device-pc .screen,
-html.xe-device-tv .screen {
-  background-color: #161927;
+
+/* Larger remote-control targets on Android TV; no changes to key handling. */
+@media (min-width: 1200px) {
+  html.xe-device-tv .tab-item .tab-title { font-size: 27px !important; }
+  html.xe-device-tv .detail-btn { min-height: 58px !important; }
 }
-@media (min-width: 1600px) {
-  html.xe-device-tv .poster.is-focused,
-  html.xe-device-tv .poster:focus {
-    transform: scale(1.065) !important;
-  }
+@media (max-width: 380px) {
+  html.xe-mobile .mob-brand img { max-width: 112px !important; }
+  html.xe-mobile .carousel-item .p-title { font-size: 11px !important; }
 }
-@media (prefers-reduced-motion: reduce) {
-  html.xe-device-pc *, html.xe-device-tv *, html.xe-mobile * {
-    scroll-behavior: auto !important;
-    transition-duration: .01ms !important;
-    animation-duration: .01ms !important;
-  }
+@media (max-height: 520px) and (orientation: landscape) {
+  html.xe-mobile #mobile-topbar { height: 48px !important; }
+  html.xe-mobile #mobile-vod-subnav { top: 48px !important; height: 40px !important; }
+  html.xe-mobile:not(.xe-is-live-tab) .home-pages { top: 88px !important; }
 }
