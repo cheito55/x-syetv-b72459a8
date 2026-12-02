@@ -10538,3 +10538,69 @@ html.xe-mobile .live-cat-pill.is-focused .pill-icon {
     aspect-ratio: 2 / 3 !important;
   }
 }
+
+
+/* Mobile refinements requested: restore the rounded translucent-blue VOD
+   selector, recolor Mi Espacio tabs, and slightly narrow the bottom dock. */
+html.xe-mobile #mobile-vod-subnav {
+  height: 46px !important;
+  padding: 3px 8px !important;
+  gap: 6px !important;
+  background: #171e2e !important;
+  border-bottom: 1px solid rgba(255,255,255,.09) !important;
+}
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 12px !important;
+  border: 1px solid rgba(58,102,254,.16) !important;
+  border-bottom: 1px solid rgba(58,102,254,.16) !important;
+  border-radius: 9px !important;
+  background: rgba(58,102,254,.07) !important;
+  color: #b8c7e5 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab.is-selected {
+  color: #fff !important;
+  background: rgba(58,102,254,.24) !important;
+  border-color: rgba(58,102,254,.58) !important;
+  box-shadow: inset 0 0 0 1px rgba(58,102,254,.10), 0 2px 8px rgba(58,102,254,.14) !important;
+  text-shadow: 0 0 8px rgba(58,102,254,.22) !important;
+}
+
+/* Mi Espacio: selected and focused navigation states use Xuper blue. */
+html.xe-mobile #screen-history-manager .hm-tab-item.is-selected {
+  color: #3a66fe !important;
+  background: rgba(58,102,254,.16) !important;
+  border-left: 4px solid #3a66fe !important;
+  border-color: rgba(58,102,254,.22) !important;
+  box-shadow: none !important;
+}
+html.xe-mobile #screen-history-manager .hm-tab-item.is-focused {
+  color: #fff !important;
+  background: linear-gradient(90deg, #315be8 0%, #3a66fe 60%, #6689ff 100%) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 14px rgba(58,102,254,.30) !important;
+  transform: none !important;
+}
+html.xe-mobile #screen-history-manager .hm-tab-item.is-focused .hm-tab-icon,
+html.xe-mobile #screen-history-manager .hm-tab-item.is-selected .hm-tab-icon {
+  color: inherit !important;
+}
+
+/* Slightly narrower bottom navigation; icon sizing is intentionally untouched. */
+html.xe-mobile #mobile-bottom-nav {
+  left: 3% !important;
+  right: auto !important;
+  width: 94% !important;
+  max-width: 94% !important;
+  border-radius: 14px 14px 0 0 !important;
+}
+
+/* The compact mini-player does not show the full playback timeline. */
+html.xe-mobile #screen-player.is-mini .player-vod-infobar .vod-seekbar-row {
+  display: none !important;
+}
