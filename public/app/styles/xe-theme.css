@@ -8990,43 +8990,141 @@ html.xe-mobile .xe-adult-empty-message { padding: 8px 14px 14px; color: #aab2c0;
   width: 10px !important; height: 10px !important; margin-left: -5px !important; margin-top: -5px !important; background: #7dd3fc !important;
 }
 
+/* ==========================================================================
+   XUPER · PARIDAD CON LAS APK  (pegar AL FINAL de public/app/styles/xe-theme.css)
+   --------------------------------------------------------------------------
+   Fuente de cada valor: res/layout + res/values de las APK subidas
+   (MOBILE = com.mobile.brasiltv, TV = com.vod / leanback).
 
-/* Xuper original-app adaptation: stable viewport sizing for mobile and legacy Tizen */
-html, body {
-  min-width: 0;
-  min-height: 100%;
+   NO TOCA ALTURAS: la barra superior (48px) y la inferior (58px) están
+   cableadas en ~15 reglas de xe-theme.css (padding-top del detalle, player,
+   ajustes, etc.). Cambiarlas aquí desplazaría contenido. Ver informe.
+
+   SUPUESTO A CONFIRMAR: la APK móvil usa AutoLayout (px de diseño que se
+   escalan al ancho de pantalla). Se asume ancho de diseño = 750.
+   Si resulta ser otro (p. ej. 720), cambiar SOLO el 750 de --apk-u.
+   ========================================================================== */
+
+/* ---------- 1. MÓVIL (html.xe-mobile) ----------------------------------- */
+html.xe-mobile {
+  /* 1 "px de diseño" de la APK expresado en px reales (tope 560px = tablet) */
+  --apk-u: calc(min(100vw, 560px) / 750);
+
+  --apk-bg:        #141414; /* aty_main      · color_141414 */
+  --apk-vod-bg:    #1f202a; /* frag_vod      · color_1f202a */
+  --apk-header-bg: #191a23; /* frag_vod nav  · color_191a23 */
+  --apk-tab-bg:    #1d1d1d; /* aty_main tab  · color_1d1d1d */
+  --apk-tab-on:    #3a66fe; /* tl_textSelectColor   · color_important */
+  --apk-tab-off:   #bfbfbf; /* tl_textUnselectColor · color_bfbfbf */
+  --apk-title:     #fffefe; /* mTvColumnName · color_fffefe */
 }
-html, body {
-  height: 100%;
-}
-body {
-  overflow: hidden;
-}
+
+/* Fondos */
 html.xe-mobile,
 html.xe-mobile body,
 html.xe-mobile #app {
-  height: 100vh !important; /* fallback para WebKit/Tizen sin dvh */
+  background: var(--apk-bg);
 }
-@supports (height: 100dvh) {
-  html.xe-mobile,
-  html.xe-mobile body,
-  html.xe-mobile #app {
-    height: 100dvh !important;
-  }
-}
-html.xe-mobile #app {
-  width: 100vw !important;
-  max-width: 100vw !important;
-  min-height: 0 !important;
-  box-sizing: border-box;
-}
-#app {
-  box-sizing: border-box;
+html.xe-mobile:not(.xe-is-live-tab) .home-pages,
+html.xe-mobile:not(.xe-is-live-tab) .home-page {
+  background: var(--apk-vod-bg);
 }
 
-html.xe-mobile .mob-top-btn img {
-  display: block;
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
+/* Barra superior: fondo de frag_vod (sin línea inferior en la APK) */
+html.xe-mobile #mobile-topbar {
+  background: var(--apk-header-bg);
+  border-bottom: 0;
+}
+
+/* Barra inferior: KoocanNetTabLayout · texto 13sp · seleccionado/no sel. */
+html.xe-mobile #mobile-bottom-nav {
+  background: var(--apk-tab-bg);
+  border-top: 0;
+}
+html.xe-mobile .mob-nav-btn {
+  color: var(--apk-tab-off);
+  font-size: 13px;
+  font-weight: 400;
+}
+html.xe-mobile .mob-nav-btn.is-active {
+  color: var(--apk-tab-on);
+}
+
+/* Título de fila: adapter_home_normal · 36px bold, margen izq. 23px,
+   margen sup. 50px, 21px hasta la lista */
+html.xe-mobile .carousel-section {
+  margin-bottom: 0 !important;
+  padding-top: calc(50 * var(--apk-u));
+}
+html.xe-mobile .carousel-title {
+  font-size: calc(36 * var(--apk-u)) !important;
+  font-weight: 700;
+  color: var(--apk-title);
+  padding: 0 calc(23 * var(--apk-u));
+  margin-bottom: calc(21 * var(--apk-u));
+}
+
+/* Lista y tarjeta: adapter_home_normal_item · 221x311 px de diseño,
+   separación 20px, margen izq. 24px, esquina 5px */
+html.xe-mobile .carousel-track {
+  gap: calc(20 * var(--apk-u)) !important;
+  padding: 2px calc(24 * var(--apk-u)) 6px !important;
+}
+html.xe-mobile .carousel-item {
+  flex: 0 0 calc(221 * var(--apk-u)) !important;
+  width: calc(221 * var(--apk-u)) !important;
+}
+html.xe-mobile .carousel-item .p-img {
+  aspect-ratio: 221 / 311;
+  border-radius: calc(5 * var(--apk-u));
+}
+
+/* Nombre bajo el póster: 24px, blanco, alineado a la izquierda,
+   máx. 2 líneas, 19px de separación */
+html.xe-mobile .carousel-item .p-title {
+  margin-top: calc(19 * var(--apk-u));
+  padding: 0 !important;
+  font-size: calc(24 * var(--apk-u)) !important;
+  line-height: 1.25 !important;
+  font-weight: 400 !important;
+  color: #ffffff !important;
+  text-align: left !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- 2. TV (sin html.xe-mobile) · anillo de foco ------------------
+   En la APK el foco del póster es el 9-patch poster_focus_nohalo
+   (marco dorado #f5a623 de 2px, SIN halo). La webapp lo reemplazó por un
+   anillo verde de 3.5px con resplandor en .poster y .bento. Aquí se vuelve
+   al marco de la APK (el mismo recurso que ya usan .free-tile y
+   .detail-player). El zoom 1.1 se deja como está: no se puede confirmar
+   desde los XML si la APK lo anima.
+   ----------------------------------------------------------------------- */
+html:not(.xe-mobile) .poster.is-focused,
+html:not(.xe-mobile) .poster:focus,
+html:not(.xe-mobile) .bento.is-focused,
+html:not(.xe-mobile) .bento:focus {
+  box-shadow: none !important;
+}
+html:not(.xe-mobile) .poster.is-focused::after,
+html:not(.xe-mobile) .poster.gold.is-focused::after,
+html:not(.xe-mobile) .bento.is-focused::after {
+  display: block !important;
+  content: "";
+  position: absolute;
+  left: 0; top: 0; right: 0; bottom: 0;
+  border: 2px solid transparent !important;
+  border-image: url(../media/ui/vod/poster_focus_nohalo.9.png) 2 2 2 2 repeat !important;
+  border-radius: 0 !important;
+  pointer-events: none;
+}
+
+/* Pestaña lateral enfocada: la APK usa focus_home_navigation.9.png,
+   verde sólido #0f990f (sin degradado ni resplandor). */
+html:not(.xe-mobile) .tab-item .tab-pill {
+  background: #0f990f !important;
+  box-shadow: none !important;
 }
