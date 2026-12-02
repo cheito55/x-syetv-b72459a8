@@ -10604,3 +10604,91 @@ html.xe-mobile #mobile-bottom-nav {
 html.xe-mobile #screen-player.is-mini .player-vod-infobar .vod-seekbar-row {
   display: none !important;
 }
+
+
+/* Mobile bottom dock: restore full viewport width and reduce only its height.
+   The SVG icon dimensions and button typography remain unchanged. */
+html.xe-mobile #mobile-bottom-nav {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+  min-height: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 2px 8px env(safe-area-inset-bottom,0px) !important;
+  border-radius: 0 !important;
+}
+html.xe-mobile:not(.xe-is-live-tab) .home-pages,
+html.xe-mobile.xe-is-live-tab .home-pages {
+  bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* PC / TV mini-player: keep the seek rail and controls inside the mini video
+   width, rather than stretching the timeline across the full screen. */
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar {
+  left: 1075px !important;
+  right: auto !important;
+  width: 765px !important;
+  max-width: 765px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-infobar-content,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-infobar-content {
+  left: 14px !important;
+  right: 14px !important;
+  width: auto !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-seekbar-row,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-seekbar-row {
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  gap: 8px !important;
+  margin: 0 0 5px !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-seekbar,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-seekbar {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  height: 5px !important;
+  border-radius: 99px !important;
+  background: rgba(255,255,255,.24) !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-seek-progress,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-seek-progress {
+  background: #3a66fe !important;
+  border-radius: 99px !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-seek-thumb,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-seek-thumb {
+  background: #3a66fe !important;
+  border: 2px solid #fff !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-ctrl-btn,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-ctrl-btn {
+  color: #fff !important;
+  background: rgba(58,102,254,.22) !important;
+  border: 1px solid rgba(58,102,254,.72) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 2px 8px rgba(58,102,254,.18) !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-ctrl-btn.is-focused,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-ctrl-btn.is-focused {
+  background: #3a66fe !important;
+  border-color: #7f9cff !important;
+  color: #fff !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-time-current,
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-time-total,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-time-current,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-time-total {
+  flex: 0 0 64px !important;
+  color: #fff !important;
+  font-variant-numeric: tabular-nums !important;
+}
