@@ -6839,19 +6839,6 @@ html.xe-mobile .live-row .row-fav-btn {
 html.xe-mobile .live-row .row-fav-btn.is-fav {
   color: #fbbf24;
 }
-html.xe-mobile .live-row .row-action-arrow {
-  display: inline-flex !important;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
 html.xe-mobile .mlp-load-more {
   display: block !important;
   width: calc(100% - 24px);
@@ -9647,8 +9634,7 @@ html.xe-mobile .bento.is-focused {
 html.xe-mobile .live-row {
   min-height: 66px;
 }
-html.xe-mobile .live-row .row-fav-btn,
-html.xe-mobile .live-row .row-action-arrow {
+html.xe-mobile .live-row .row-fav-btn {
   min-width: 40px;
   min-height: 40px;
 }
