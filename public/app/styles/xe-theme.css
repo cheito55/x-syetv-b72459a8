@@ -9884,8 +9884,9 @@ html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
   min-height: 2px !important;
   padding: 7px 0 !important;
   margin: 0 2px !important;
-  background: transparent !important;
+  background: rgba(226,232,240,.58) !important;
   background-clip: content-box !important;
+  border-radius: 999px !important;
 }
 #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-buffered,
 #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-progress {
