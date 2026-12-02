@@ -1569,7 +1569,7 @@ function qt(e){
   if (t && t.length) {
     var startY = i || 860;
     var subRows = [];
-    var rowSize = 16;
+    var rowSize = 20;
     for (var rIdx = 0; rIdx < t.length && subRows.length < 5; rIdx += rowSize) {
       subRows.push(t.slice(rIdx, rIdx + rowSize));
     }
