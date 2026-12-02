@@ -10724,3 +10724,27 @@ html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active svg,
 html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active span {
   color: #f5a623 !important;
 }
+
+
+/* Final mobile live-list correction: the extra safe-scroll padding belongs
+   to VOD/poster pages only. Live TV must finish directly above the bottom dock. */
+html.xe-mobile.xe-is-live-tab .home-page {
+  padding-bottom: 0 !important;
+  scroll-padding-bottom: 0 !important;
+}
+html.xe-mobile.xe-is-live-tab .home-pages {
+  bottom: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* The upper Live TV selector uses the same orange active-label treatment
+   as the bottom navigation, without adding a selected pill background. */
+html.xe-mobile #mobile-live-panel .mlp-tabs .mlp-tab.is-selected,
+html.xe-mobile #mobile-live-panel .mlp-tabs .mlp-tab[aria-selected="true"] {
+  color: #f5a623 !important;
+  border-bottom-color: #f5a623 !important;
+  text-shadow: 0 0 8px rgba(245,166,35,.18) !important;
+}
+html.xe-mobile #mobile-live-panel .mlp-tabs .mlp-tab.is-selected *,
+html.xe-mobile #mobile-live-panel .mlp-tabs .mlp-tab[aria-selected="true"] * {
+  color: #f5a623 !important;
+}
