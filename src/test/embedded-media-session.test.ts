@@ -93,9 +93,7 @@ describe("Pool credential lifecycle", () => {
   });
   it("clears both invalidation markers when manual credentials are saved", () => {
     const device = loadDevice(); device.adoptSession(pool()); device.invalidateSession();
-    const controller = source("shell/xe-controller");
-    const saveSource = controller.slice(controller.indexOf("function persistOwnCredsLocally"), controller.indexOf("  btnSaveSess._activate"));
-    new Function("localStorage", "window", `${saveSource};persistOwnCredsLocally('manual-user','synthetic-manual-token','manual-device','manual');`)(localStorage, { CactusDirect: { reset: vi.fn() } });
+    device.setSession("manual-user", "synthetic-manual-token", Date.now(), "manual");
     for (const prefix of ["", PREFIX]) {
       expect(localStorage.getItem(prefix + "xuper.sessionInvalid")).toBeNull();
       expect(localStorage.getItem(prefix + "xuper.invalidUserId")).toBeNull();
