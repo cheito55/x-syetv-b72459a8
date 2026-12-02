@@ -9933,3 +9933,47 @@ html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
   display: none !important;
 }
 
+
+
+/* Mini-player refinement: transparent overlay, tighter time/controls grouping. */
+#screen-player.is-mini .player-vod-infobar.is-active {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-top: 0 !important;
+  box-shadow: none !important;
+}
+#screen-player.is-mini .player-vod-infobar.is-active .vod-infobar-content {
+  top: auto !important;
+  bottom: 2px !important;
+  height: 37px !important;
+  justify-content: flex-end !important;
+  gap: 0 !important;
+}
+#screen-player.is-mini .player-vod-infobar.is-active .vod-seekbar-row {
+  min-height: 12px !important;
+  height: 12px !important;
+  gap: 3px !important;
+  margin: 0 0 -2px !important;
+  padding: 0 !important;
+}
+#screen-player.is-mini .player-vod-infobar.is-active .vod-time-current,
+#screen-player.is-mini .player-vod-infobar.is-active .vod-time-total {
+  width: 34px !important;
+  min-width: 34px !important;
+  font-size: 8px !important;
+  line-height: 10px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#screen-player.is-mini .player-vod-infobar.is-active .vod-bottom-row {
+  min-height: 21px !important;
+  height: 21px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#screen-player.is-mini .player-vod-infobar.is-active .vod-ctrl-btn {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
