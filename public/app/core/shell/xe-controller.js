@@ -1569,14 +1569,15 @@ function qt(e){
   if (t && t.length) {
     var startY = i || 860;
     var subRows = [];
-    var rowSize = 20;
-    for (var rIdx = 0; rIdx < t.length && subRows.length < 4; rIdx += rowSize) {
+    var rowSize = 16;
+    for (var rIdx = 0; rIdx < t.length && subRows.length < 5; rIdx += rowSize) {
       subRows.push(t.slice(rIdx, rIdx + rowSize));
     }
     var rowTitles = [
       a || "Recomendaciones de hoy",
-      "Tendencias del día",
-      "Selección especial para ti",
+      "Más recomendados",
+      "Otras recomendaciones",
+      "Selección para descubrir",
       "Más títulos para descubrir"
     ];
     var rowCards = [];
