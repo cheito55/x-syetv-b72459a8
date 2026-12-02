@@ -98,8 +98,8 @@
         }
       }
 
-      var baseW = (device === 'tv') ? 1872 : 1920;
-      var baseH = (device === 'tv') ? 1053 : 1080;
+      var baseW = 1920;
+      var baseH = 1080;
       if (isMobile || (device === 'pc' && sw === 1920 && sh === 1080)) {
         app.style.width = '';
         app.style.height = '';
