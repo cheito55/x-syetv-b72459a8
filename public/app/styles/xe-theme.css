@@ -10097,3 +10097,35 @@ html.xe-mobile .detail-mobile-bar .detail-btn.is-portrait-resume span {
   line-height: 1.2 !important;
   text-align: left !important;
 }
+
+
+/* Portrait detail actions: Back and Resume share the same row width and alignment. */
+html.xe-mobile .detail-mobile-bar > #detail-touch-back,
+html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume {
+  position: static !important;
+  flex: 1 1 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+}
+html.xe-mobile .detail-mobile-bar > #detail-touch-back {
+  padding: 0 8px !important;
+  font-size: 13px !important;
+}
+html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume {
+  padding: 0 8px !important;
+}
+html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume span {
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
