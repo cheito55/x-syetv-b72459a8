@@ -11178,3 +11178,13 @@ html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-th
   max-height: 8px !important;
   border-radius: 50% !important;
 }
+
+/* Hide the optional Lovable editor badge without affecting app controls. */
+#lovable-badge,
+lovable-badge,
+[data-lovable-badge] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
