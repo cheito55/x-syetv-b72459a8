@@ -10204,3 +10204,62 @@ html.xe-device-pc .tab-item.is-selected .tab-icon,
 html.xe-device-tv .tab-item.is-selected .tab-icon {
   color: #e6a0ad !important;
 }
+
+/* FINAL OVERRIDES — live player controls and PC/TV home category selector.
+   Kept at EOF so legacy device rules cannot repaint or resize these elements. */
+#screen-player #player-touch-bar #ptb-btn-playpause,
+#screen-player #player-touch-bar #ptb-btn-fullscreen {
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  font-size: 16px !important;
+  line-height: 1 !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+#screen-player #player-touch-bar #ptb-btn-playpause {
+  font-family: Arial, sans-serif !important;
+  font-weight: 700 !important;
+}
+#screen-player #player-touch-bar #ptb-btn-fullscreen svg {
+  display: block !important;
+  flex: 0 0 16px !important;
+  width: 16px !important;
+  min-width: 16px !important;
+  max-width: 16px !important;
+  height: 16px !important;
+  min-height: 16px !important;
+  max-height: 16px !important;
+}
+#screen-player #player-touch-bar #ptb-btn-fullscreen span {
+  display: none !important;
+}
+
+html.xe-device-pc .home-tabs .tab-item .tab-pill,
+html.xe-device-tv .home-tabs .tab-item .tab-pill,
+html.xe-device-pc .tab-item.is-focused .tab-pill,
+html.xe-device-tv .tab-item.is-focused .tab-pill {
+  left: 35px !important;
+  width: 260px !important;
+  max-width: 260px !important;
+  background: linear-gradient(90deg, #713344 0%, #874052 65%, #9b5363 100%) !important;
+  box-shadow: 0 5px 17px rgba(123, 48, 68, .24) !important;
+}
+html.xe-device-pc .home-tabs .tab-item.is-selected .tab-icon,
+html.xe-device-tv .home-tabs .tab-item.is-selected .tab-icon {
+  color: #e6a0ad !important;
+}
