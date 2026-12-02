@@ -10296,3 +10296,113 @@ html.xe-mobile .mlp-cat-btn.is-selected {
     height: 15px !important;
   }
 }
+
+
+/* PC / TV refinement — subdued blue VOD tabs, wide-screen media layout and
+   one consistent Xuper blue focus state. */
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 13px !important;
+  border: 1px solid transparent !important;
+  border-bottom: 2px solid transparent !important;
+  border-radius: 8px 8px 5px 5px !important;
+  background: rgba(58,102,254,.07) !important;
+  color: #aebbd4 !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-shadow: none !important;
+}
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab.is-selected {
+  color: #dce6ff !important;
+  background: rgba(58,102,254,.16) !important;
+  border-color: rgba(58,102,254,.18) !important;
+  border-bottom: 2px solid #3a66fe !important;
+  box-shadow: inset 0 -1px 0 rgba(58,102,254,.18) !important;
+}
+
+/* Keep the timeline in the compact mini-player while browsing a title.
+   The full-screen playback surface no longer draws a full-width seek rail. */
+html.xe-device-pc #screen-player:not(.is-mini) .player-vod-infobar .vod-seekbar-row,
+html.xe-device-tv #screen-player:not(.is-mini) .player-vod-infobar .vod-seekbar-row {
+  display: none !important;
+}
+
+/* Ultrawide PC / TV: let the live preview and recommendation shelves use
+   additional horizontal space instead of leaving large empty side areas. */
+@media (min-width: 1920px) and (min-aspect-ratio: 16/9) {
+  html.xe-device-pc .live-main,
+  html.xe-device-tv .live-main {
+    left: 166px !important;
+    right: 590px !important;
+    width: calc(100% - 756px) !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    max-height: calc(100% - 180px) !important;
+  }
+  html.xe-device-pc .live-main .live-preview-video,
+  html.xe-device-tv .live-main .live-preview-video,
+  html.xe-device-pc .live-main .live-frame,
+  html.xe-device-tv .live-main .live-frame {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+  }
+  html.xe-device-pc .live-main .live-info,
+  html.xe-device-tv .live-main .live-info {
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    width: 100% !important;
+  }
+  html.xe-device-pc .carousel-section,
+  html.xe-device-tv .carousel-section {
+    width: calc(100% - 220px) !important;
+    margin-left: 164px !important;
+    margin-right: 56px !important;
+  }
+  html.xe-device-pc .carousel-track,
+  html.xe-device-tv .carousel-track {
+    gap: clamp(22px, 1.5vw, 38px) !important;
+  }
+  html.xe-device-pc .carousel-item,
+  html.xe-device-tv .carousel-item {
+    flex: 0 0 clamp(248px, 13.2vw, 340px) !important;
+    width: clamp(248px, 13.2vw, 340px) !important;
+    height: auto !important;
+    aspect-ratio: 2 / 3 !important;
+  }
+}
+
+/* Remove the legacy green focus halo on PC and TV. Keep a single blue
+   selector around focused cards, rows, buttons and selectable items. */
+html.xe-device-pc .poster.is-focused,
+html.xe-device-tv .poster.is-focused,
+html.xe-device-pc .poster:focus,
+html.xe-device-tv .poster:focus,
+html.xe-device-pc .carousel-item.is-focused,
+html.xe-device-tv .carousel-item.is-focused,
+html.xe-device-pc .bento.is-focused,
+html.xe-device-tv .bento.is-focused,
+html.xe-device-pc .live-focus.is-focused,
+html.xe-device-tv .live-focus.is-focused,
+html.xe-device-pc .focusable.is-focused,
+html.xe-device-tv .focusable.is-focused {
+  outline: 2px solid #3a66fe !important;
+  outline-offset: 3px !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 0 2px rgba(58,102,254,.22), 0 8px 22px rgba(0,0,0,.38) !important;
+}
+html.xe-device-pc .live-row.is-focused,
+html.xe-device-tv .live-row.is-focused,
+html.xe-device-pc .pc-row.is-focused,
+html.xe-device-tv .pc-row.is-focused {
+  background: linear-gradient(90deg, rgba(58,102,254,.82), rgba(58,102,254,.14)) !important;
+  box-shadow: inset 4px 0 0 #3a66fe !important;
+}
+html.xe-device-pc .live-focus.is-focused::after,
+html.xe-device-tv .live-focus.is-focused::after {
+  border: 3px solid #3a66fe !important;
+  box-shadow: 0 0 18px rgba(58,102,254,.28) !important;
+}
