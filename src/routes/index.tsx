@@ -17,8 +17,10 @@ export const Route = createFileRoute("/")({
 function Index() {
   return (
     <div
-      className="fixed inset-x-0 top-0 h-dvh w-full bg-foreground"
+      className="xuper-app-shell fixed inset-x-0 top-0 w-full bg-foreground"
       style={{
+        height: "100vh",
+        minHeight: "100vh",
         paddingTop: "env(safe-area-inset-top, 0px)",
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
         paddingLeft: "env(safe-area-inset-left, 0px)",
@@ -31,6 +33,7 @@ function Index() {
         allow="autoplay; fullscreen; encrypted-media"
         allowFullScreen
         className="block h-full w-full border-0"
+        style={{ height: "100%", width: "100%" }}
       />
     </div>
   );
