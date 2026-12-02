@@ -10406,3 +10406,135 @@ html.xe-device-tv .live-focus.is-focused::after {
   border: 3px solid #3a66fe !important;
   box-shadow: 0 0 18px rgba(58,102,254,.28) !important;
 }
+
+
+/* Mobile follow-up: restore the original flat VOD category strip, recolored
+   blue; reduce bottom navigation height without changing its safe area. */
+html.xe-mobile #mobile-vod-subnav {
+  top: 56px !important;
+  height: 46px !important;
+  padding: 0 10px !important;
+  gap: 3px !important;
+  background: #171e2e !important;
+  border-bottom: 1px solid rgba(255,255,255,.09) !important;
+}
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab {
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 15px !important;
+  border: 0 !important;
+  border-bottom: 3px solid transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #b8c1d1 !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab.is-selected {
+  color: #fff !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  border-bottom: 3px solid #3a66fe !important;
+  box-shadow: none !important;
+  text-shadow: 0 0 12px rgba(58,102,254,.32) !important;
+}
+html.xe-mobile #mobile-bottom-nav {
+  height: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+  padding: 4px 8px env(safe-area-inset-bottom,0px) !important;
+}
+html.xe-mobile:not(.xe-is-live-tab) .home-pages,
+html.xe-mobile.xe-is-live-tab .home-pages {
+  bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* Mobile category selectors: replace legacy green selected/focused states
+   with the same Xuper blue used by the rest of the interface. */
+html.xe-mobile .live-cat-pill.is-selected,
+html.xe-mobile .live-cat-pill.is-focused,
+html.xe-mobile .mlp-cat-btn.is-selected,
+html.xe-mobile .mlp-cat-btn.is-focused,
+html.xe-mobile .pc-cat-pill.is-selected,
+html.xe-mobile .pc-cat-pill.is-focused {
+  color: #fff !important;
+  background: #3a66fe !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 2px 10px rgba(58,102,254,.28) !important;
+  text-shadow: none !important;
+  transform: none !important;
+}
+html.xe-mobile .live-cat-pill.is-selected .pill-svg-icon,
+html.xe-mobile .live-cat-pill.is-focused .pill-svg-icon,
+html.xe-mobile .live-cat-pill.is-selected .pill-icon,
+html.xe-mobile .live-cat-pill.is-focused .pill-icon {
+  color: #fff !important;
+}
+
+/* Landscape mobile: the control trays and category/channel chooser should
+   not paint a translucent panel over the video. */
+@media (max-height: 520px) and (orientation: landscape) {
+  html.xe-mobile #screen-player .player-touch-bar,
+  html.xe-mobile #screen-player .player-vod-infobar,
+  html.xe-mobile #screen-player .player-infobar,
+  html.xe-mobile #screen-player .player-channels,
+  html.xe-mobile #screen-player .player-channels .pc-div,
+  html.xe-mobile #screen-player .player-channels .pc-list,
+  html.xe-mobile #screen-player .live-cats-drawer,
+  html.xe-mobile #screen-player .live-bottom-bar,
+  html.xe-mobile #mobile-live-panel,
+  html.xe-mobile #mobile-live-panel .mlp-tabs,
+  html.xe-mobile #mobile-live-panel .mlp-cats {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-color: transparent !important;
+  }
+}
+
+/* PC/TV layout correction: the previous ultrawide rule only activated at
+   1920px and reserved a fixed 590px gutter. Use available viewport width at
+   normal desktop resolutions too, while keeping the channel rail intact. */
+@media (min-width: 1366px) and (min-aspect-ratio: 16/9) {
+  html.xe-device-pc .live-main,
+  html.xe-device-tv .live-main {
+    left: clamp(150px, 9vw, 190px) !important;
+    right: clamp(390px, 25vw, 500px) !important;
+    width: auto !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    max-height: calc(100% - 150px) !important;
+  }
+  html.xe-device-pc .live-main .live-preview-video,
+  html.xe-device-tv .live-main .live-preview-video,
+  html.xe-device-pc .live-main .live-frame,
+  html.xe-device-tv .live-main .live-frame {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  html.xe-device-pc .live-list,
+  html.xe-device-tv .live-list {
+    right: clamp(12px, 1.5vw, 28px) !important;
+    width: clamp(330px, 23vw, 450px) !important;
+  }
+  html.xe-device-pc .carousel-section,
+  html.xe-device-tv .carousel-section {
+    width: calc(100% - clamp(190px, 11vw, 230px)) !important;
+    margin-left: clamp(150px, 9vw, 190px) !important;
+    margin-right: 24px !important;
+  }
+  html.xe-device-pc .carousel-track,
+  html.xe-device-tv .carousel-track {
+    gap: clamp(18px, 1.4vw, 34px) !important;
+  }
+  html.xe-device-pc .carousel-item,
+  html.xe-device-tv .carousel-item {
+    flex: 0 0 clamp(230px, 14vw, 320px) !important;
+    width: clamp(230px, 14vw, 320px) !important;
+    height: auto !important;
+    aspect-ratio: 2 / 3 !important;
+  }
+}
