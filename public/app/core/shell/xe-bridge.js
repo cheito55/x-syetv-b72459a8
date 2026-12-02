@@ -98,31 +98,35 @@
         }
       }
 
-      // TV y PC comparten el mismo lienzo de diseño 16:9 (1920x1080).
-      // Antes TV usaba 1872x1053 mientras el CSS estaba dibujado a 1920x1080:
-      // esa diferencia provocaba un segundo escalado y desajustes de proporción.
-      if (isMobile) {
+      var baseW = (device === 'tv') ? 1872 : 1920;
+      var baseH = (device === 'tv') ? 1053 : 1080;
+      if (isMobile || (device === 'pc' && sw === 1920 && sh === 1080)) {
         app.style.width = '';
         app.style.height = '';
+      }
+      if (isMobile) {
         app.style.transform = '';
         app.style.transformOrigin = '';
         app.style.position = 'relative';
         app.style.left = '';
         app.style.top = '';
-      } else {
-        var baseW = 1920;
-        var baseH = 1080;
+      } else if (device === 'tv' || sw !== 1920 || sh !== 1080) {
+        // Fill the whole PC/TV screen cleanly; on TV apply a subtle scale boost (1872x1053 base)
+        // so text, posters and cards look larger and well-adapted across 720p/1080p/4K TVs.
         var scale = Math.min(sw / baseW, sh / baseH);
-        var renderedW = baseW * scale;
-        var renderedH = baseH * scale;
-        app.style.width = baseW + 'px';
-        app.style.height = baseH + 'px';
         app.style.transform = 'scale(' + scale + ')';
         app.style.transformOrigin = '0 0';
         app.style.position = 'absolute';
-        // Centrar el lienzo sin estirarlo ni recortar contenido en relaciones no 16:9.
-        app.style.left = Math.max(0, (sw - renderedW) / 2) + 'px';
-        app.style.top = Math.max(0, (sh - renderedH) / 2) + 'px';
+        app.style.width = Math.round(sw / scale) + 'px';
+        app.style.height = Math.round(sh / scale) + 'px';
+        app.style.left = '0px';
+        app.style.top = '0px';
+      } else {
+        app.style.transform = '';
+        app.style.transformOrigin = '';
+        app.style.position = 'relative';
+        app.style.left = '0px';
+        app.style.top = '0px';
       }
 
       if (prevMobile !== isMobile && typeof w.dispatchEvent === 'function') {
