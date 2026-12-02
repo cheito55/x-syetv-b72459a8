@@ -10156,92 +10156,30 @@ html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume {
   margin: 0 !important;
 }
 
-/* Live channel player: use the same compact 30px control footprint as VOD/series. */
-#screen-player .player-touch-bar #ptb-btn-playpause,
-#screen-player .player-touch-bar #ptb-btn-fullscreen {
-  font-size: 16px !important;
-  display: inline-flex !important;
-  flex: 0 0 30px !important;
-  align-items: center !important;
-  justify-content: center !important;
-  width: 30px !important;
-  min-width: 30px !important;
-  max-width: 30px !important;
-  height: 30px !important;
-  min-height: 30px !important;
-  padding: 0 !important;
-  line-height: 1 !important;
-  border-radius: 7px !important;
+/* Mobile VOD category strip: style the actual buttons shown above the posters. */
+html.xe-mobile #mobile-vod-subnav {
+  gap: 2px !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
-#screen-player .player-touch-bar #ptb-btn-playpause svg,
-#screen-player .player-touch-bar #ptb-btn-fullscreen svg {
-  display: block !important;
-  width: 16px !important;
-  height: 16px !important;
-  min-width: 16px !important;
-  max-width: 16px !important;
-  flex: 0 0 16px !important;
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  color: #c7cbd5 !important;
 }
-#screen-player .player-touch-bar #ptb-btn-fullscreen span {
-  display: none !important;
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab.is-selected {
+  color: #f0c0c9 !important;
+  border-bottom-color: #965064 !important;
+  background: linear-gradient(180deg, rgba(123,48,68,.16), rgba(123,48,68,.04)) !important;
+  text-shadow: 0 0 10px rgba(150,80,100,.18) !important;
 }
 
-/* Channel rows: the row itself selects/plays the channel; keep only the favorite star. */
-html.xe-mobile .live-row .row-action-arrow,
-.row-action-arrow {
-  display: none !important;
-}
-
-/* Main category selector: slightly narrower with a muted burgundy accent. */
-html.xe-device-pc .tab-item .tab-pill,
-html.xe-device-tv .tab-item .tab-pill {
-  left: 35px !important;
-  width: 260px !important;
-  background: linear-gradient(90deg, #713344 0%, #874052 65%, #9b5363 100%) !important;
-  box-shadow: 0 5px 17px rgba(123, 48, 68, .24) !important;
-}
-html.xe-device-pc .tab-item.is-selected .tab-icon,
-html.xe-device-tv .tab-item.is-selected .tab-icon {
-  color: #e6a0ad !important;
-}
-
-
-/* FINAL FIX — apply the category pill regardless of device-class detection.
-   Older TV rules repaint it blue, so this device-neutral rule is last. */
-.tab-item .tab-pill,
-.tab-item.is-focused .tab-pill {
-  left: 35px !important;
-  width: 260px !important;
-  max-width: 260px !important;
-  background: linear-gradient(90deg, #713344 0%, #874052 65%, #9b5363 100%) !important;
-  box-shadow: 0 5px 17px rgba(123, 48, 68, .24) !important;
-}
-.tab-item.is-selected .tab-icon {
-  color: #e6a0ad !important;
-}
-
-/* The mobile player bar uses a 4-column grid. Keep the two compact controls
-   at their real 30px size instead of letting the grid stretch them. */
-#screen-player .player-touch-bar #ptb-btn-playpause,
-#screen-player .player-touch-bar #ptb-btn-fullscreen {
-  justify-self: center !important;
-  align-self: center !important;
-  place-self: center !important;
-  flex: 0 0 30px !important;
-  width: 30px !important;
-  min-width: 30px !important;
-  max-width: 30px !important;
-  height: 30px !important;
-  min-height: 30px !important;
-  max-height: 30px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-
-/* FINAL OVERRIDES — live player controls and PC/TV home category selector.
-   Kept at EOF so legacy device rules cannot repaint or resize these elements. */
-#screen-player #player-touch-bar #ptb-btn-playpause,
-#screen-player #player-touch-bar #ptb-btn-fullscreen {
+/* Inline live-preview controls (the mini player visible in the TV tab).
+   Match VOD/series play and maximize controls; leave the mute button unchanged. */
+html.xe-mobile .live-info .live-play-btn,
+html.xe-mobile .live-info .live-fullscreen {
   box-sizing: border-box !important;
   display: inline-flex !important;
   align-items: center !important;
@@ -10253,22 +10191,24 @@ html.xe-device-tv .tab-item.is-selected .tab-icon {
   height: 30px !important;
   min-height: 30px !important;
   max-height: 30px !important;
-  padding: 0 !important;
   margin: 0 !important;
-  overflow: hidden !important;
-  font-size: 16px !important;
-  line-height: 1 !important;
+  padding: 0 !important;
   border: 0 !important;
   border-radius: 7px !important;
   background: transparent !important;
+  background-image: none !important;
   box-shadow: none !important;
   color: #fff !important;
+  transform: none !important;
 }
-#screen-player #player-touch-bar #ptb-btn-playpause {
+html.xe-mobile .live-info .live-play-btn {
   font-family: Arial, sans-serif !important;
+  font-size: 16px !important;
   font-weight: 700 !important;
+  line-height: 1 !important;
 }
-#screen-player #player-touch-bar #ptb-btn-fullscreen svg {
+html.xe-mobile .live-info .live-play-btn svg,
+html.xe-mobile .live-info .live-fullscreen svg {
   display: block !important;
   flex: 0 0 16px !important;
   width: 16px !important;
@@ -10277,22 +10217,4 @@ html.xe-device-tv .tab-item.is-selected .tab-icon {
   height: 16px !important;
   min-height: 16px !important;
   max-height: 16px !important;
-}
-#screen-player #player-touch-bar #ptb-btn-fullscreen span {
-  display: none !important;
-}
-
-html.xe-device-pc .home-tabs .tab-item .tab-pill,
-html.xe-device-tv .home-tabs .tab-item .tab-pill,
-html.xe-device-pc .tab-item.is-focused .tab-pill,
-html.xe-device-tv .tab-item.is-focused .tab-pill {
-  left: 35px !important;
-  width: 260px !important;
-  max-width: 260px !important;
-  background: linear-gradient(90deg, #713344 0%, #874052 65%, #9b5363 100%) !important;
-  box-shadow: 0 5px 17px rgba(123, 48, 68, .24) !important;
-}
-html.xe-device-pc .home-tabs .tab-item.is-selected .tab-icon,
-html.xe-device-tv .home-tabs .tab-item.is-selected .tab-icon {
-  color: #e6a0ad !important;
 }
