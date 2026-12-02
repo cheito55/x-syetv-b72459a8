@@ -9734,3 +9734,81 @@ html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
     animation-duration: .01ms !important;
   }
 }
+
+
+/* Player controls: compact icon scale and slim seek line (mobile / desktop / TV). */
+#screen-player .player-vod-infobar .vod-ctrl-btn {
+  min-width: 30px !important;
+  width: 30px !important;
+  height: 30px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1 !important;
+}
+#screen-player .player-vod-infobar .vod-ctrl-btn svg,
+#screen-player .player-vod-infobar .vod-ctrl-btn img,
+#screen-player .player-vod-infobar .vod-ctrl-btn .icon {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  flex: 0 0 16px !important;
+}
+#screen-player .player-vod-infobar .vod-seekbar {
+  height: 2px !important;
+  padding: 12px 0 !important;
+  background: rgba(226,232,240,.48) !important;
+  background-clip: content-box !important;
+  border-radius: 999px !important;
+}
+#screen-player .player-vod-infobar .vod-seek-buffered,
+#screen-player .player-vod-infobar .vod-seek-progress {
+  top: 12px !important;
+  bottom: 12px !important;
+  border-radius: 999px !important;
+}
+#screen-player .player-vod-infobar .vod-seek-progress {
+  background: #3a66fe !important;
+}
+#screen-player .player-vod-infobar .vod-seek-buffered {
+  opacity: .22 !important;
+}
+#screen-player .player-vod-infobar .vod-seek-thumb {
+  width: 8px !important;
+  height: 8px !important;
+  margin-left: -4px !important;
+  margin-top: -4px !important;
+  background: #ffffff !important;
+  border: 1px solid #3a66fe !important;
+  box-shadow: 0 0 0 2px rgba(58,102,254,.22) !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-ctrl-btn {
+  min-width: 28px !important;
+  width: 28px !important;
+  height: 28px !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-ctrl-btn svg,
+#screen-player.is-mini .player-vod-infobar .vod-ctrl-btn img {
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  max-width: 15px !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-seekbar {
+  height: 2px !important;
+  padding: 10px 0 !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-seek-buffered,
+#screen-player.is-mini .player-vod-infobar .vod-seek-progress {
+  top: 10px !important;
+  bottom: 10px !important;
+}
+#screen-player.is-mini .player-vod-infobar .vod-seek-thumb {
+  width: 7px !important;
+  height: 7px !important;
+  margin-left: -3.5px !important;
+  margin-top: -3.5px !important;
+}
