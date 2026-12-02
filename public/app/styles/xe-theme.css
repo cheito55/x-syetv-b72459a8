@@ -10066,10 +10066,34 @@ html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
 
 
 
-/* Mobile detail: resume action is relocated beside Back in the player touch bar. */
-html.xe-mobile #screen-player #ptb-btn-resume {
+
+/* Portrait detail: keep the single saved-position Resume action beside the detail Back button. */
+html.xe-mobile .detail-mobile-bar .detail-btn.is-portrait-resume {
   display: inline-flex !important;
+  float: none !important;
+  flex: 0 0 auto !important;
   align-items: center !important;
   justify-content: center !important;
-  white-space: nowrap !important;
+  width: auto !important;
+  max-width: calc(100vw - 190px) !important;
+  min-height: 44px !important;
+  height: 44px !important;
+  margin: 0 !important;
+  padding: 0 12px !important;
+  border: 1px solid rgba(58,102,254,.65) !important;
+  border-radius: 9px !important;
+  background: rgba(58,102,254,.16) !important;
+  box-sizing: border-box !important;
+}
+html.xe-mobile .detail-mobile-bar .detail-btn.is-portrait-resume img {
+  width: 16px !important;
+  height: 16px !important;
+  margin: 0 6px 0 0 !important;
+}
+html.xe-mobile .detail-mobile-bar .detail-btn.is-portrait-resume span {
+  width: auto !important;
+  max-width: 100% !important;
+  font-size: 13px !important;
+  line-height: 1.2 !important;
+  text-align: left !important;
 }
