@@ -10065,30 +10065,11 @@ html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
 }
 
 
-/* Mobile player: keep Resume beside Back, matching its compact button size. */
-html.xe-mobile #screen-player .player-touch-bar {
-  display: flex !important;
-  flex-wrap: wrap !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 6px !important;
-}
-html.xe-mobile #screen-player #ptb-btn-back,
-html.xe-mobile #screen-player #ptb-btn-playpause {
+
+/* Mobile detail: resume action is relocated beside Back in the player touch bar. */
+html.xe-mobile #screen-player #ptb-btn-resume {
   display: inline-flex !important;
-  flex: 0 0 82px !important;
-  width: 82px !important;
-  min-width: 82px !important;
-  max-width: 82px !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  padding: 0 5px !important;
   align-items: center !important;
   justify-content: center !important;
-  box-sizing: border-box !important;
-  font-size: 11.5px !important;
-  line-height: 1 !important;
   white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: clip !important;
 }
