@@ -98,8 +98,10 @@
         }
       }
 
-      var baseW = (device === 'tv') ? 1872 : 1920;
-      var baseH = (device === 'tv') ? 1053 : 1080;
+      // Mantener la base TV original: el shell web usa 1872×1053 para compensar
+      // el área útil del layout Android TV. PC conserva el canvas 1920×1080.
+      var baseW = device === 'tv' ? 1872 : 1920;
+      var baseH = device === 'tv' ? 1053 : 1080;
       if (isMobile || (device === 'pc' && sw === 1920 && sh === 1080)) {
         app.style.width = '';
         app.style.height = '';
