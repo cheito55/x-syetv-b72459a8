@@ -11144,3 +11144,37 @@ html.xe-mobile #mobile-live-panel .mlp-cats .mlp-cat-btn.is-selected *,
 html.xe-mobile #mobile-live-panel .mlp-cats .mlp-cat-btn.is-focused * {
   color: #f5a623 !important;
 }
+
+
+/* Mini-player seek rail: keep the track a hairline; only the orange knob is round. */
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seekbar,
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seekbar::before,
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-buffered,
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-progress {
+  height: 2px !important;
+  min-height: 0 !important;
+  max-height: 2px !important;
+  border-width: 0 !important;
+  border-radius: 99px !important;
+}
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seekbar {
+  background: transparent !important;
+  padding: 0 !important;
+}
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seekbar::before {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-buffered,
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-progress {
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+}
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active .vod-seek-thumb {
+  width: 8px !important;
+  height: 8px !important;
+  min-height: 8px !important;
+  max-height: 8px !important;
+  border-radius: 50% !important;
+}
