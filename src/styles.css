@@ -153,3 +153,14 @@
     color: var(--color-foreground);
   }
 }
+
+
+/* Viewport fallback for older Tizen/Samsung WebKit; modern browsers use dynamic viewport. */
+.xuper-app-shell {
+  height: 100vh;
+}
+@supports (height: 100dvh) {
+  .xuper-app-shell {
+    height: 100dvh;
+  }
+}
