@@ -10159,6 +10159,7 @@ html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume {
 /* Live channel player: use the same compact 30px control footprint as VOD/series. */
 #screen-player .player-touch-bar #ptb-btn-playpause,
 #screen-player .player-touch-bar #ptb-btn-fullscreen {
+  font-size: 16px !important;
   display: inline-flex !important;
   flex: 0 0 30px !important;
   align-items: center !important;
