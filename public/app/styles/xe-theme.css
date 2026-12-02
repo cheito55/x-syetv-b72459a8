@@ -10701,9 +10701,11 @@ html.xe-mobile .home-page {
   scroll-padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 24px) !important;
 }
 html.xe-mobile .live-list {
+  box-sizing: border-box !important;
+  min-height: 0 !important;
   padding-top: 0 !important;
-  padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 18px) !important;
-  scroll-padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 18px) !important;
+  padding-bottom: 0 !important;
+  scroll-padding-bottom: 0 !important;
 }
 
 /* Original-app behavior: no selected pill/background; only the active
@@ -10717,9 +10719,8 @@ html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active {
 html.xe-mobile #mobile-bottom-nav .mob-nav-btn {
   color: #7c8596 !important;
 }
-html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active {
-  color: #7c8596 !important;
-}
-html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active svg {
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active,
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active svg,
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active span {
   color: #f5a623 !important;
 }
