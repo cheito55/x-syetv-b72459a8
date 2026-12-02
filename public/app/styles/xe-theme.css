@@ -10205,6 +10205,39 @@ html.xe-device-tv .tab-item.is-selected .tab-icon {
   color: #e6a0ad !important;
 }
 
+
+/* FINAL FIX — apply the category pill regardless of device-class detection.
+   Older TV rules repaint it blue, so this device-neutral rule is last. */
+.tab-item .tab-pill,
+.tab-item.is-focused .tab-pill {
+  left: 35px !important;
+  width: 260px !important;
+  max-width: 260px !important;
+  background: linear-gradient(90deg, #713344 0%, #874052 65%, #9b5363 100%) !important;
+  box-shadow: 0 5px 17px rgba(123, 48, 68, .24) !important;
+}
+.tab-item.is-selected .tab-icon {
+  color: #e6a0ad !important;
+}
+
+/* The mobile player bar uses a 4-column grid. Keep the two compact controls
+   at their real 30px size instead of letting the grid stretch them. */
+#screen-player .player-touch-bar #ptb-btn-playpause,
+#screen-player .player-touch-bar #ptb-btn-fullscreen {
+  justify-self: center !important;
+  align-self: center !important;
+  place-self: center !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
 /* FINAL OVERRIDES — live player controls and PC/TV home category selector.
    Kept at EOF so legacy device rules cannot repaint or resize these elements. */
 #screen-player #player-touch-bar #ptb-btn-playpause,
