@@ -10129,3 +10129,77 @@ html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume span {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
 }
+
+
+/* Detail portrait: Back keeps its original natural width; Resume stays compact beside it. */
+html.xe-mobile .detail-mobile-bar {
+  column-gap: 4px !important;
+  row-gap: 8px !important;
+}
+html.xe-mobile .detail-mobile-bar > #detail-touch-back {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+}
+html.xe-mobile .detail-mobile-bar > .detail-btn.is-portrait-resume {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 150px) !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+}
+
+/* Live channel player: use the same compact 30px control footprint as VOD/series. */
+#screen-player .player-touch-bar #ptb-btn-playpause,
+#screen-player .player-touch-bar #ptb-btn-fullscreen {
+  display: inline-flex !important;
+  flex: 0 0 30px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  min-width: 30px !important;
+  max-width: 30px !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  border-radius: 7px !important;
+}
+#screen-player .player-touch-bar #ptb-btn-playpause svg,
+#screen-player .player-touch-bar #ptb-btn-fullscreen svg {
+  display: block !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  max-width: 16px !important;
+  flex: 0 0 16px !important;
+}
+#screen-player .player-touch-bar #ptb-btn-fullscreen span {
+  display: none !important;
+}
+
+/* Channel rows: the row itself selects/plays the channel; keep only the favorite star. */
+html.xe-mobile .live-row .row-action-arrow,
+.row-action-arrow {
+  display: none !important;
+}
+
+/* Main category selector: slightly narrower with a muted burgundy accent. */
+html.xe-device-pc .tab-item .tab-pill,
+html.xe-device-tv .tab-item .tab-pill {
+  left: 35px !important;
+  width: 260px !important;
+  background: linear-gradient(90deg, #713344 0%, #874052 65%, #9b5363 100%) !important;
+  box-shadow: 0 5px 17px rgba(123, 48, 68, .24) !important;
+}
+html.xe-device-pc .tab-item.is-selected .tab-icon,
+html.xe-device-tv .tab-item.is-selected .tab-icon {
+  color: #e6a0ad !important;
+}
