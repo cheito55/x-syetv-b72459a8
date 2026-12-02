@@ -10748,3 +10748,18 @@ html.xe-mobile #mobile-live-panel .mlp-tabs .mlp-tab.is-selected *,
 html.xe-mobile #mobile-live-panel .mlp-tabs .mlp-tab[aria-selected="true"] * {
   color: #f5a623 !important;
 }
+
+
+/* VOD top tabs (Destacados, Películas, Series): retain their translucent
+   blue selected surface while highlighting only the selected label in orange. */
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab.is-selected,
+html.xe-mobile #mobile-vod-subnav .mob-vod-tab.is-selected * {
+  color: #f5a623 !important;
+}
+
+/* Subtle grey outline around the full-width bottom navigation dock. */
+html.xe-mobile #mobile-bottom-nav {
+  border: 1px solid rgba(170, 180, 198, .28) !important;
+  border-bottom: 0 !important;
+  box-sizing: border-box !important;
+}
