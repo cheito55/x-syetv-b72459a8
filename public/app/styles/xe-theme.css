@@ -10203,3 +10203,96 @@ html.xe-mobile .live-info .live-fullscreen svg {
   min-height: 16px !important;
   max-height: 16px !important;
 }
+
+/* Player touch: hide every overlay/control together when the video surface is tapped. */
+#screen-player .player-touch-bar {
+  transition: opacity .18s ease, visibility .18s ease !important;
+}
+#screen-player .player-touch-bar.is-hidden-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* VOD seek thumb: center its circle on the exact same midline as the progress rail. */
+#screen-player .player-vod-infobar.is-active .vod-seek-thumb {
+  top: 50% !important;
+  bottom: auto !important;
+  margin: 0 0 0 -6px !important;
+  transform: translateY(-50%) !important;
+  background: #f5a623 !important;
+  border: 0 !important;
+  box-shadow: 0 0 8px rgba(245,166,35,.55) !important;
+}
+#screen-player.is-mini .player-vod-infobar.is-active .vod-seek-thumb {
+  width: 7px !important;
+  height: 7px !important;
+  margin-left: -3.5px !important;
+  transform: translateY(-50%) !important;
+  background: #f5a623 !important;
+  box-shadow: 0 0 6px rgba(245,166,35,.6) !important;
+}
+
+/* Live categories and the Category/Favorites tabs use the same Xuper blue accent. */
+html.xe-mobile .mlp-tab.is-selected {
+  color: #3a66fe !important;
+  border-bottom-color: #3a66fe !important;
+}
+html.xe-mobile .mlp-cat-btn.is-selected {
+  background: #3a66fe !important;
+  color: #fff !important;
+  box-shadow: 0 2px 8px rgba(58,102,254,.28) !important;
+}
+
+/* Landscape playback: compact controls in one bottom row, clear of the video center. */
+@media (max-height: 520px) and (orientation: landscape) {
+  html.xe-mobile #screen-player .player-touch-bar {
+    position: absolute !important;
+    top: auto !important;
+    bottom: max(6px, env(safe-area-inset-bottom, 0px)) !important;
+    left: max(6px, env(safe-area-inset-left, 0px)) !important;
+    right: max(6px, env(safe-area-inset-right, 0px)) !important;
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 4px !important;
+    border-radius: 10px !important;
+    background: rgba(8,12,22,.72) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    overflow: visible !important;
+    z-index: 900 !important;
+  }
+  html.xe-mobile #screen-player .player-touch-bar .ptb-btn {
+    flex: 0 1 auto !important;
+    min-width: 32px !important;
+    width: auto !important;
+    max-width: none !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    padding: 0 7px !important;
+    border-width: 1px !important;
+    border-radius: 7px !important;
+    font-size: 11px !important;
+    line-height: 28px !important;
+    white-space: nowrap !important;
+    transform: none !important;
+  }
+  html.xe-mobile #screen-player .player-touch-bar .ptb-btn.ptb-max {
+    min-width: 32px !important;
+    width: 32px !important;
+    padding: 0 !important;
+    margin-left: 0 !important;
+  }
+  html.xe-mobile #screen-player .player-touch-bar .ptb-btn.ptb-max span {
+    display: none !important;
+  }
+  html.xe-mobile #screen-player .player-touch-bar .ptb-btn.ptb-max svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+}
