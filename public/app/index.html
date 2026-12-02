@@ -22,6 +22,18 @@
     console.error("[Global Error]", text);
   };
 </script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".mob-brand img, .home-brand-logo img").forEach(function (img) {
+      function markFallback() {
+        if (img.naturalWidth > 0) return;
+        if (img.parentElement) img.parentElement.classList.add("xe-logo-failed");
+      }
+      img.addEventListener("error", markFallback, { once: true });
+      if (img.complete) markFallback();
+    });
+  });
+</script>
 </head>
 <body>
 <!-- Splash Screen overlay -->
@@ -36,7 +48,7 @@
   <!-- Mobile Top Header (shown only in html.xe-mobile) -->
   <header id="mobile-topbar" class="mobile-topbar">
     <div class="mob-brand" id="mob-brand-home">
-      <img src="media/ui/common/eclex_logo.png" alt="ECLEX TV">
+      <img src="/app/media/ui/common/eclex_logo.png" alt="Xuper TV"><span class="xe-brand-fallback" aria-hidden="true">XUPER <b>TV</b></span>
     </div>
     <div class="mob-top-actions">
       <button type="button" class="mob-top-btn" id="mob-btn-search" aria-label="Buscar">
@@ -70,7 +82,7 @@
     <div id="home-tabs" class="home-tabs"></div>
     <div id="home-notify" class="home-notify"></div>
     <div id="home-brand-logo" class="home-brand-logo">
-      <img src="media/ui/common/eclex_logo.png" alt="ECLEX TV">
+      <img src="/app/media/ui/common/eclex_logo.png" alt="Xuper TV"><span class="xe-brand-fallback" aria-hidden="true">XUPER <b>TV</b></span>
     </div>
     <div id="section-preloader" class="section-preloader">
       <div class="sp-spinner"></div>
