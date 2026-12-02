@@ -9554,3 +9554,183 @@ html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
   border: 1px solid rgba(255,255,255,.28) !important;
   border-radius: 8px !important;
 }
+
+
+/* =============================================================================
+   X-SyeTV interface finish — icon consistency, touch ergonomics and device states
+   Kept as a final layer so legacy APK geometry and playback components remain intact.
+   ============================================================================= */
+:root {
+  --xe-accent: #3a66fe;
+  --xe-accent-soft: rgba(58,102,254,.18);
+  --xe-surface-raised: rgba(255,255,255,.055);
+}
+.tab-item .tab-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tab-item .tab-icon,
+.mob-nav-btn svg,
+.mob-top-btn svg,
+.notify-wifi svg,
+.live-btn-svg,
+.pill-svg-icon svg {
+  flex: 0 0 auto;
+  vector-effect: non-scaling-stroke;
+}
+html.xe-mobile .mob-nav-btn {
+  min-width: 0;
+  min-height: 52px;
+  gap: 4px;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+html.xe-mobile .mob-nav-btn svg {
+  width: 23px;
+  height: 23px;
+  display: block;
+  overflow: visible;
+}
+html.xe-mobile .mob-nav-btn span {
+  display: block;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+html.xe-mobile .mob-nav-btn.is-active svg,
+html.xe-mobile .mob-nav-btn.is-active span {
+  color: var(--xe-accent) !important;
+}
+html.xe-mobile .mob-top-btn {
+  min-width: 42px;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  color: rgba(255,255,255,.88);
+  background: rgba(255,255,255,.055);
+}
+html.xe-mobile .mob-top-btn svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+html.xe-mobile .mob-top-btn:active,
+html.xe-mobile .mob-nav-btn:active {
+  background: var(--xe-accent-soft) !important;
+}
+html.xe-mobile .mob-vod-tab {
+  min-height: 38px;
+  padding-inline: 15px;
+  border-radius: 999px;
+}
+html.xe-mobile .carousel-track {
+  padding: 5px 16px 16px !important;
+  gap: 12px;
+}
+html.xe-mobile .carousel-item {
+  border-radius: 9px;
+  overflow: visible;
+}
+html.xe-mobile .carousel-item .p-img {
+  border-radius: 9px;
+  overflow: hidden;
+}
+html.xe-mobile .carousel-item.is-focused,
+html.xe-mobile .bento.is-focused {
+  outline: 2px solid var(--xe-accent) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 7px 22px rgba(0,0,0,.36) !important;
+}
+html.xe-mobile .live-row {
+  min-height: 66px;
+}
+html.xe-mobile .live-row .row-fav-btn,
+html.xe-mobile .live-row .row-action-arrow {
+  min-width: 40px;
+  min-height: 40px;
+}
+html.xe-mobile .detail-btn,
+html.xe-mobile .ptb-btn,
+html.xe-mobile .vod-ctrl-btn {
+  min-height: 42px;
+}
+html.xe-mobile .detail-episodes,
+html.xe-mobile .detail-ranges,
+html.xe-mobile .player-channels,
+html.xe-mobile .scrollable {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(58,102,254,.75) rgba(255,255,255,.08);
+}
+html.xe-mobile .detail-episodes::-webkit-scrollbar,
+html.xe-mobile .detail-ranges::-webkit-scrollbar,
+html.xe-mobile .player-channels::-webkit-scrollbar,
+html.xe-mobile .scrollable::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+html.xe-mobile .detail-episodes::-webkit-scrollbar-thumb,
+html.xe-mobile .detail-ranges::-webkit-scrollbar-thumb,
+html.xe-mobile .player-channels::-webkit-scrollbar-thumb,
+html.xe-mobile .scrollable::-webkit-scrollbar-thumb {
+  background: rgba(58,102,254,.75);
+  border-radius: 8px;
+}
+/* PC: retain the original 1920×1080 coordinate system while improving pointer feedback. */
+html.xe-device-pc .focusable,
+html.xe-device-pc .poster,
+html.xe-device-pc .carousel-item,
+html.xe-device-pc .bento {
+  cursor: pointer;
+}
+html.xe-device-pc .poster,
+html.xe-device-pc .carousel-item,
+html.xe-device-pc .bento,
+html.xe-device-pc .detail-btn,
+html.xe-device-pc .settings-item {
+  transition: outline-color .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+html.xe-device-pc .poster:hover,
+html.xe-device-pc .carousel-item:hover,
+html.xe-device-pc .bento:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 8px 24px rgba(0,0,0,.38);
+}
+html.xe-device-pc .focusable:focus-visible,
+html.xe-device-pc .poster:focus-visible,
+html.xe-device-pc .carousel-item:focus-visible,
+html.xe-device-pc .bento:focus-visible {
+  outline: 2px solid var(--xe-accent) !important;
+  outline-offset: 3px !important;
+}
+/* TV: clear, consistent blue remote focus; never change the controller's key map. */
+html.xe-device-tv .focusable,
+html.xe-device-tv .tab-item,
+html.xe-device-tv .notify-item {
+  -webkit-tap-highlight-color: transparent;
+}
+html.xe-device-tv .tab-item .tab-icon svg {
+  width: 100%;
+  height: 100%;
+}
+html.xe-device-tv .home-page::-webkit-scrollbar-thumb,
+html.xe-device-tv .pc-list::-webkit-scrollbar-thumb,
+html.xe-device-tv .detail-episodes::-webkit-scrollbar-thumb,
+html.xe-device-tv .detail-ranges::-webkit-scrollbar-thumb,
+html.xe-device-tv .player-channels::-webkit-scrollbar-thumb,
+html.xe-device-tv .scrollable::-webkit-scrollbar-thumb {
+  background: #3a66fe !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-item .tab-icon,
+  .poster,
+  .carousel-item,
+  .bento,
+  .mob-nav-btn,
+  .mob-top-btn {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
