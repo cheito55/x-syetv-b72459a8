@@ -10932,3 +10932,79 @@ html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-ctrl-btn {
   padding: 0 !important;
   box-sizing: border-box !important;
 }
+
+
+/* User refinements — restore the orange mini-player seek thumb and remove
+   the duplicate maximize action on narrow landscape mobile screens. */
+#screen-player.is-mini .player-vod-infobar.is-active .vod-seek-thumb,
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar .vod-seek-thumb,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-seek-thumb {
+  display: block !important;
+  width: 8px !important;
+  height: 8px !important;
+  top: 50% !important;
+  bottom: auto !important;
+  margin: 0 0 0 -4px !important;
+  transform: translateY(-50%) !important;
+  background: #f5a623 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 7px rgba(245,166,35,.65) !important;
+  z-index: 5 !important;
+}
+
+/* Keep the maximize control beside resolution/audio/favorites; hide the
+   duplicate maximize button in the upper touch bar in landscape mobile. */
+@media (orientation: landscape) and (max-height: 600px) {
+  html.xe-mobile #screen-player .player-touch-bar .ptb-btn.ptb-max {
+    display: none !important;
+  }
+}
+
+/* Use the available widescreen canvas: larger live preview on the right,
+   a wider channel rail, and broader VOD/recommendation shelves. */
+@media (min-width: 1200px) and (min-aspect-ratio: 16/9) {
+  html.xe-device-pc .live-main,
+  html.xe-device-tv .live-main {
+    left: clamp(120px, 8vw, 180px) !important;
+    right: clamp(430px, 31vw, 590px) !important;
+    width: auto !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    max-height: min(68vh, calc(100% - 150px)) !important;
+  }
+  html.xe-device-pc .live-main .live-preview-video,
+  html.xe-device-tv .live-main .live-preview-video,
+  html.xe-device-pc .live-main .live-frame,
+  html.xe-device-tv .live-main .live-frame {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  html.xe-device-pc .live-list,
+  html.xe-device-tv .live-list {
+    right: clamp(14px, 2vw, 34px) !important;
+    width: clamp(390px, 29vw, 560px) !important;
+  }
+  html.xe-device-pc .carousel-section,
+  html.xe-device-tv .carousel-section {
+    width: calc(100% - clamp(150px, 9vw, 190px)) !important;
+    margin-left: clamp(120px, 8vw, 180px) !important;
+    margin-right: clamp(16px, 2vw, 34px) !important;
+  }
+  html.xe-device-pc .carousel-track,
+  html.xe-device-tv .carousel-track {
+    gap: clamp(14px, 1.25vw, 24px) !important;
+  }
+}
+
+/* The live preview action row must remain visible below the enlarged preview. */
+html.xe-device-pc .live-main .live-info,
+html.xe-device-tv .live-main .live-info {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 12px !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
