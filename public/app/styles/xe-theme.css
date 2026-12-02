@@ -10692,3 +10692,34 @@ html.xe-device-tv #screen-player.is-mini .player-vod-infobar .vod-time-total {
   color: #fff !important;
   font-variant-numeric: tabular-nums !important;
 }
+
+
+/* Mobile safe scrolling and native-style bottom navigation.
+   Keep the last poster/channel fully reachable above the fixed dock. */
+html.xe-mobile .home-page {
+  padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 24px) !important;
+  scroll-padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 24px) !important;
+}
+html.xe-mobile .live-list {
+  padding-top: 0 !important;
+  padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 18px) !important;
+  scroll-padding-bottom: calc(50px + env(safe-area-inset-bottom, 0px) + 18px) !important;
+}
+
+/* Original-app behavior: no selected pill/background; only the active
+   navigation icon changes to the established orange accent. */
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn,
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn {
+  color: #7c8596 !important;
+}
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active {
+  color: #7c8596 !important;
+}
+html.xe-mobile #mobile-bottom-nav .mob-nav-btn.is-active svg {
+  color: #f5a623 !important;
+}
