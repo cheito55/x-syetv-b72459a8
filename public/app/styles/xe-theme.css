@@ -11008,3 +11008,25 @@ html.xe-device-tv .live-main .live-info {
   visibility: visible !important;
   opacity: 1 !important;
 }
+
+
+/* Widescreen catalog shelves: reclaim empty side gutters. */
+@media (min-width: 1200px) and (min-aspect-ratio: 16/9) {
+  html.xe-device-pc .carousel-section,
+  html.xe-device-tv .carousel-section {
+    left: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding-left: clamp(22px, 3vw, 52px) !important;
+    padding-right: clamp(18px, 2.4vw, 42px) !important;
+    box-sizing: border-box !important;
+  }
+  html.xe-device-pc .carousel-section .carousel-track,
+  html.xe-device-tv .carousel-section .carousel-track {
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: clamp(14px, 1.35vw, 26px) !important;
+  }
+}
