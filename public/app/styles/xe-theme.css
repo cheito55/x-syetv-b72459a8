@@ -11268,8 +11268,8 @@ lovable-badge,
 .splash-brand-art {
   display: block !important;
   flex: 0 1 auto !important;
-  width: min(82vw, 760px) !important;
-  max-height: 52vh !important;
+  width: min(92vw, 980px) !important;
+  max-height: 62vh !important;
   height: auto !important;
   margin: 0 auto !important;
   object-fit: contain !important;
@@ -11282,8 +11282,8 @@ lovable-badge,
 }
 @media (max-width: 700px) {
   .splash-brand-art {
-    width: 90vw !important;
-    max-height: 46vh !important;
+    width: 96vw !important;
+    max-height: 56vh !important;
     -webkit-mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 14%, rgba(0,0,0,.70) 34%, rgba(0,0,0,.28) 57%, rgba(0,0,0,.05) 78%, transparent 100%) !important;
     mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 14%, rgba(0,0,0,.70) 34%, rgba(0,0,0,.28) 57%, rgba(0,0,0,.05) 78%, transparent 100%) !important;
   }
@@ -11314,73 +11314,33 @@ lovable-badge,
 }
 
 
-/* Startup logo: make the Xuper artwork more prominent without changing
-   its centered position, background, or feathered transparent edges. */
-.splash-brand-art {
-  width: min(92vw, 980px) !important;
-  max-height: 62vh !important;
-}
-@media (max-width: 700px) {
-  .splash-brand-art {
-    width: 96vw !important;
-    max-height: 56vh !important;
-  }
-}
-
-
-/* Main home logo: enlarge it without moving its anchor or changing its feathered edges. */
+/* Final logo sizing: one consolidated override, preserving position and fade. */
 .home-brand-logo {
-  height: 98px !important;
+  height: 116px !important;
 }
 .home-brand-logo img {
-  height: 94px !important;
-  max-width: 300px !important;
+  height: 112px !important;
+  max-width: 360px !important;
   width: auto !important;
 }
 html.xe-device-pc .home-brand-logo,
 html.xe-device-tv .home-brand-logo {
   left: 42px !important;
   top: 25px !important;
-  height: 96px !important;
+  height: 116px !important;
 }
 html.xe-device-pc .home-brand-logo img,
 html.xe-device-tv .home-brand-logo img {
-  height: 90px !important;
-  max-width: 300px !important;
-  width: auto !important;
-}
-html.xe-mobile .mob-brand {
-  height: 48px !important;
-  min-width: 92px !important;
-}
-html.xe-mobile .mob-brand img {
-  height: 38px !important;
-  max-width: 150px !important;
-  width: auto !important;
-}
-
-
-/* Second size increase requested for the main brand mark. */
-.home-brand-logo {
-  height: 114px !important;
-}
-.home-brand-logo img {
-  height: 108px !important;
-  max-width: 350px !important;
-}
-html.xe-device-pc .home-brand-logo,
-html.xe-device-tv .home-brand-logo {
   height: 112px !important;
-}
-html.xe-device-pc .home-brand-logo img,
-html.xe-device-tv .home-brand-logo img {
-  height: 106px !important;
-  max-width: 350px !important;
+  max-width: 360px !important;
+  width: auto !important;
 }
 html.xe-mobile .mob-brand {
   height: 52px !important;
+  min-width: 92px !important;
 }
 html.xe-mobile .mob-brand img {
-  height: 44px !important;
-  max-width: 170px !important;
+  height: 46px !important;
+  max-width: 180px !important;
+  width: auto !important;
 }
