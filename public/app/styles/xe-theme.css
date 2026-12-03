@@ -11326,3 +11326,35 @@ lovable-badge,
     max-height: 56vh !important;
   }
 }
+
+
+/* Main home logo: enlarge it without moving its anchor or changing its feathered edges. */
+.home-brand-logo {
+  height: 98px !important;
+}
+.home-brand-logo img {
+  height: 94px !important;
+  max-width: 300px !important;
+  width: auto !important;
+}
+html.xe-device-pc .home-brand-logo,
+html.xe-device-tv .home-brand-logo {
+  left: 42px !important;
+  top: 25px !important;
+  height: 96px !important;
+}
+html.xe-device-pc .home-brand-logo img,
+html.xe-device-tv .home-brand-logo img {
+  height: 90px !important;
+  max-width: 300px !important;
+  width: auto !important;
+}
+html.xe-mobile .mob-brand {
+  height: 48px !important;
+  min-width: 92px !important;
+}
+html.xe-mobile .mob-brand img {
+  height: 38px !important;
+  max-width: 150px !important;
+  width: auto !important;
+}
