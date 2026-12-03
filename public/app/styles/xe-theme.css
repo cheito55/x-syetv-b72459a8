@@ -11188,3 +11188,32 @@ lovable-badge,
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+
+/* Requested home artwork: soft feathered edges, confined to the home screen. */
+#screen-home { position: relative; isolation: isolate; }
+#screen-home .home-intro-art {
+  position: absolute;
+  z-index: 0;
+  top: 74px;
+  left: 50%;
+  width: min(86vw, 820px);
+  height: clamp(170px, 29vh, 310px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: url("/app/media/ui/home/1796272946288.jpg") center center / contain no-repeat;
+  opacity: .9;
+  -webkit-mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 48%, rgba(0,0,0,.82) 66%, transparent 100%);
+  mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 48%, rgba(0,0,0,.82) 66%, transparent 100%);
+}
+#screen-home > .home-pages { z-index: 1; }
+@media (max-width: 700px) {
+  html.xe-mobile #screen-home .home-intro-art {
+    top: 66px;
+    width: 94vw;
+    height: clamp(155px, 25vh, 230px);
+    opacity: .88;
+    -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, #000 42%, rgba(0,0,0,.78) 64%, transparent 100%);
+    mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, #000 42%, rgba(0,0,0,.78) 64%, transparent 100%);
+  }
+}
