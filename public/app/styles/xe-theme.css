@@ -11217,3 +11217,20 @@ lovable-badge,
     mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, #000 42%, rgba(0,0,0,.78) 64%, transparent 100%);
   }
 }
+
+
+/* Official Xuper artwork: softly feather every edge so it blends into the
+   surrounding dark surfaces instead of reading as a hard rectangular image. */
+.home-brand-logo img,
+.mob-brand img {
+  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 56%, rgba(0,0,0,.92) 72%, rgba(0,0,0,.48) 88%, transparent 100%) !important;
+  mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 56%, rgba(0,0,0,.92) 72%, rgba(0,0,0,.48) 88%, transparent 100%) !important;
+}
+
+/* Player and live-preview artwork fades gradually into the black player
+   canvas; keep the existing opacity, sizing, blur and playback layers intact. */
+#screen-player .player-frame,
+.live-main .live-frame {
+  -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 54%, rgba(0,0,0,.94) 72%, rgba(0,0,0,.55) 89%, transparent 100%) !important;
+  mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 54%, rgba(0,0,0,.94) 72%, rgba(0,0,0,.55) 89%, transparent 100%) !important;
+}
