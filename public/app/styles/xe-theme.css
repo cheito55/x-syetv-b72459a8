@@ -45,7 +45,7 @@ div, section, span { outline: none; }
   position: fixed;
   left: 0; top: 0;
   width: 100vw; height: 100vh;
-  background: #050811 url(../media/ui/welcome/eclex_bg.jpg) center center / cover no-repeat !important;
+  background: #050811 url(../media/ui/welcome/xuper-official-brand.jpg) center center / cover no-repeat !important;
   z-index: 9999 !important;
   display: -webkit-box;
   display: -ms-flexbox;
@@ -127,7 +127,7 @@ div, section, span { outline: none; }
    ============================================================================= */
 #screen-welcome {
   display: none !important;
-  background: #000 url(../media/ui/welcome/eclex_bg.jpg) center center / cover no-repeat;
+  background: #000 url(../media/ui/welcome/xuper-official-brand.jpg) center center / cover no-repeat;
 }
 .welcome-name {
   position: absolute;
@@ -519,7 +519,7 @@ div, section, span { outline: none; }
   z-index: 1;
   left: 0; top: 0;
   width: 1280px; height: 720px;
-  background: url(../media/ui/common/eclex_bg_blurred.jpg) center center no-repeat;
+  background: url(../media/ui/common/xuper-official-brand.jpg) center center no-repeat;
   background-size: cover;
   opacity: .95;
   filter: blur(6px);
@@ -2479,7 +2479,7 @@ body.cactus-av-active #player-stage,
   position: absolute;
   left: 0; top: 0;
   width: 1920px; height: 1080px;
-  background: url(../media/ui/common/eclex_bg_blurred.jpg) center center no-repeat;
+  background: url(../media/ui/common/xuper-official-brand.jpg) center center no-repeat;
   background-size: cover;
   opacity: .5;
 }
