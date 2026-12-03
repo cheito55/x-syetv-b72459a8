@@ -11312,3 +11312,17 @@ lovable-badge,
   pointer-events: auto !important;
   z-index: 20 !important;
 }
+
+
+/* Startup logo: make the Xuper artwork more prominent without changing
+   its centered position, background, or feathered transparent edges. */
+.splash-brand-art {
+  width: min(92vw, 980px) !important;
+  max-height: 62vh !important;
+}
+@media (max-width: 700px) {
+  .splash-brand-art {
+    width: 96vw !important;
+    max-height: 56vh !important;
+  }
+}
