@@ -11231,8 +11231,8 @@ lovable-badge,
    startup artwork, so the logo melts into the existing background tone. */
 .home-brand-logo img,
 .mob-brand img {
-  -webkit-mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 18%, rgba(0,0,0,.88) 42%, rgba(0,0,0,.52) 65%, rgba(0,0,0,.18) 84%, transparent 100%) !important;
-  mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 18%, rgba(0,0,0,.88) 42%, rgba(0,0,0,.52) 65%, rgba(0,0,0,.18) 84%, transparent 100%) !important;
+  -webkit-mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 12%, rgba(0,0,0,.72) 34%, rgba(0,0,0,.30) 58%, rgba(0,0,0,.06) 80%, transparent 100%) !important;
+  mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 12%, rgba(0,0,0,.72) 34%, rgba(0,0,0,.30) 58%, rgba(0,0,0,.06) 80%, transparent 100%) !important;
 }
 
 /* Player and live-preview artwork fades gradually into the black player
@@ -11274,8 +11274,8 @@ lovable-badge,
   margin: 0 auto !important;
   object-fit: contain !important;
   object-position: center center !important;
-  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 24%, rgba(0,0,0,.88) 45%, rgba(0,0,0,.54) 66%, rgba(0,0,0,.20) 84%, transparent 100%) !important;
-  mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 24%, rgba(0,0,0,.88) 45%, rgba(0,0,0,.54) 66%, rgba(0,0,0,.20) 84%, transparent 100%) !important;
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 16%, rgba(0,0,0,.72) 36%, rgba(0,0,0,.30) 59%, rgba(0,0,0,.06) 80%, transparent 100%) !important;
+  mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 16%, rgba(0,0,0,.72) 36%, rgba(0,0,0,.30) 59%, rgba(0,0,0,.06) 80%, transparent 100%) !important;
 }
 .splash-spinner {
   margin: 0 auto !important;
@@ -11284,7 +11284,7 @@ lovable-badge,
   .splash-brand-art {
     width: 90vw !important;
     max-height: 46vh !important;
-    -webkit-mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 20%, rgba(0,0,0,.86) 42%, rgba(0,0,0,.48) 64%, rgba(0,0,0,.16) 82%, transparent 100%) !important;
-    mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 20%, rgba(0,0,0,.86) 42%, rgba(0,0,0,.48) 64%, rgba(0,0,0,.16) 82%, transparent 100%) !important;
+    -webkit-mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 14%, rgba(0,0,0,.70) 34%, rgba(0,0,0,.28) 57%, rgba(0,0,0,.05) 78%, transparent 100%) !important;
+    mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 14%, rgba(0,0,0,.70) 34%, rgba(0,0,0,.28) 57%, rgba(0,0,0,.05) 78%, transparent 100%) !important;
   }
 }
