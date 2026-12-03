@@ -11358,3 +11358,29 @@ html.xe-mobile .mob-brand img {
   max-width: 150px !important;
   width: auto !important;
 }
+
+
+/* Second size increase requested for the main brand mark. */
+.home-brand-logo {
+  height: 114px !important;
+}
+.home-brand-logo img {
+  height: 108px !important;
+  max-width: 350px !important;
+}
+html.xe-device-pc .home-brand-logo,
+html.xe-device-tv .home-brand-logo {
+  height: 112px !important;
+}
+html.xe-device-pc .home-brand-logo img,
+html.xe-device-tv .home-brand-logo img {
+  height: 106px !important;
+  max-width: 350px !important;
+}
+html.xe-mobile .mob-brand {
+  height: 52px !important;
+}
+html.xe-mobile .mob-brand img {
+  height: 44px !important;
+  max-width: 170px !important;
+}
