@@ -11234,3 +11234,42 @@ lovable-badge,
   -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 54%, rgba(0,0,0,.94) 72%, rgba(0,0,0,.55) 89%, transparent 100%) !important;
   mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 54%, rgba(0,0,0,.94) 72%, rgba(0,0,0,.55) 89%, transparent 100%) !important;
 }
+
+
+/* Startup splash: show the requested home artwork instead of the old
+   "Xuper Eclectic" text, with feathered edges that merge into the backdrop. */
+.splash-screen {
+  background: #050811 !important;
+}
+.splash-content {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 20px !important;
+  padding: 22px !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.splash-brand-art {
+  display: block !important;
+  width: min(82vw, 760px) !important;
+  max-height: 52vh !important;
+  height: auto !important;
+  object-fit: contain !important;
+  -webkit-mask-image: radial-gradient(ellipse 84% 78% at 50% 50%, #000 48%, rgba(0,0,0,.9) 67%, rgba(0,0,0,.45) 86%, transparent 100%) !important;
+  mask-image: radial-gradient(ellipse 84% 78% at 50% 50%, #000 48%, rgba(0,0,0,.9) 67%, rgba(0,0,0,.45) 86%, transparent 100%) !important;
+}
+.splash-spinner {
+  margin: 0 auto !important;
+}
+@media (max-width: 700px) {
+  .splash-brand-art {
+    width: 90vw !important;
+    max-height: 46vh !important;
+    -webkit-mask-image: radial-gradient(ellipse 82% 76% at 50% 50%, #000 42%, rgba(0,0,0,.86) 64%, rgba(0,0,0,.42) 84%, transparent 100%) !important;
+    mask-image: radial-gradient(ellipse 82% 76% at 50% 50%, #000 42%, rgba(0,0,0,.86) 64%, rgba(0,0,0,.42) 84%, transparent 100%) !important;
+  }
+}
