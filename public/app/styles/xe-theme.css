@@ -11227,12 +11227,12 @@ lovable-badge,
 }
 
 
-/* Official Xuper artwork: softly feather every edge so it blends into the
-   surrounding dark surfaces instead of reading as a hard rectangular image. */
+/* Top-left Xuper logo: use the same long transparent feather as the
+   startup artwork, so the logo melts into the existing background tone. */
 .home-brand-logo img,
 .mob-brand img {
-  -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 56%, rgba(0,0,0,.92) 72%, rgba(0,0,0,.48) 88%, transparent 100%) !important;
-  mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 56%, rgba(0,0,0,.92) 72%, rgba(0,0,0,.48) 88%, transparent 100%) !important;
+  -webkit-mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 18%, rgba(0,0,0,.88) 42%, rgba(0,0,0,.52) 65%, rgba(0,0,0,.18) 84%, transparent 100%) !important;
+  mask-image: radial-gradient(ellipse 76% 72% at 50% 50%, #000 18%, rgba(0,0,0,.88) 42%, rgba(0,0,0,.52) 65%, rgba(0,0,0,.18) 84%, transparent 100%) !important;
 }
 
 /* Player and live-preview artwork fades gradually into the black player
