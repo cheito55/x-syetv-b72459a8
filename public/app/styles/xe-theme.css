@@ -11288,3 +11288,27 @@ lovable-badge,
     mask-image: radial-gradient(ellipse 74% 70% at 50% 50%, #000 14%, rgba(0,0,0,.70) 34%, rgba(0,0,0,.28) 57%, rgba(0,0,0,.05) 78%, transparent 100%) !important;
   }
 }
+
+
+/* Mini-player controls: fade the timeline and buttons after the same 7s
+   inactivity window used by the landscape player. Tapping the video restores them. */
+#screen-player.is-mini.mini-controls-hidden .player-vod-infobar,
+#screen-player.is-mini.mini-controls-hidden .player-touch-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .22s ease, visibility .22s ease !important;
+}
+#screen-player.is-mini:not(.mini-controls-hidden) .player-vod-infobar,
+#screen-player.is-mini:not(.mini-controls-hidden) .player-touch-bar {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .22s ease, visibility .22s ease !important;
+}
+
+/* The lower-right action is a direct return-to-mini action when maximized
+   from the detail/mini-player screen, avoiding the intermittent toggle path. */
+#screen-player.is-maximized .player-vod-infobar .vod-ctrl-max {
+  pointer-events: auto !important;
+  z-index: 20 !important;
+}
