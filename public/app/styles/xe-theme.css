@@ -11396,3 +11396,288 @@ html.xe-mobile .mob-brand img {
   pointer-events: auto !important;
   cursor: pointer;
 }
+
+
+/* =============================================================================
+   PC / TV — CAPA UNIFICADA CON EL MÓVIL (dic. 2026)
+   -----------------------------------------------------------------------------
+   Misma paleta, íconos y estados que la versión móvil, y reescalado correcto en
+   pantallas 16:9, 4:3/5:4, ultrawide y TV. Todas las reglas van bajo
+   html:not(.xe-mobile), así que el móvil no recibe ninguna.
+   Coordenadas en px del lienzo (1920×1080 en PC, 1872×1053 en TV), que
+   xe-bridge.js escala al tamaño real de la pantalla.
+   ============================================================================= */
+html:not(.xe-mobile) {
+  --xe-m-bg: #101522;
+  --xe-m-bar: #111726;
+  --xe-m-panel: #171e2e;
+  --xe-m-card: #1d2435;
+  --xe-m-poster: #202a3d;
+  --xe-m-btn: #252e43;
+  --xe-m-btn-2: #273451;
+  --xe-m-btn-3: #202a3e;
+  --xe-m-line: rgba(141,168,255,.16);
+  --xe-m-accent: #3a66fe;
+  --xe-m-accent-hi: #8da8ff;
+  --xe-m-active: #f5a623;
+  --xe-m-text: #f7f8fc;
+  --xe-m-soft: #b8c7e5;
+  --xe-m-muted: #7c8596;
+  --xe-ico-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E");
+  --xe-ico-history: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z'/%3E%3C/svg%3E");
+  --xe-ico-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z'/%3E%3C/svg%3E");
+  --xe-ico-account: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M4.5 20c.6-3.4 3.3-5.2 7.5-5.2s6.9 1.8 7.5 5.2'/%3E%3C/svg%3E");
+  --xe-ico-refresh: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z'/%3E%3C/svg%3E");
+}
+
+/* ---- 1. Fondo y superficies con la paleta móvil ---------------------------- */
+html:not(.xe-mobile), html:not(.xe-mobile) body, html:not(.xe-mobile) #app,
+html:not(.xe-mobile) #screen-home,
+html:not(.xe-mobile) #screen-detail,
+html:not(.xe-mobile) #screen-search,
+html:not(.xe-mobile) #screen-settings,
+html:not(.xe-mobile) #screen-history-manager,
+html:not(.xe-mobile) #screen-filter {
+  background-color: var(--xe-m-bg) !important;
+  color: var(--xe-m-text);
+}
+html:not(.xe-mobile) .home-sidebar-bg {
+  background: linear-gradient(90deg, rgba(17,23,38,.98) 0%, rgba(17,23,38,.86) 70%, rgba(17,23,38,0) 100%) !important;
+}
+html:not(.xe-mobile) .settings-menu,
+html:not(.xe-mobile) .search-keyboard,
+html:not(.xe-mobile) .hm-sidebar {
+  background: var(--xe-m-panel) !important;
+  border-right: 1px solid var(--xe-m-line) !important;
+}
+html:not(.xe-mobile) .settings-right .settings-panel { background: transparent !important; }
+html:not(.xe-mobile) .bento { background-color: #242c40 !important; }
+html:not(.xe-mobile) .poster,
+html:not(.xe-mobile) .poster .p-img { background-color: var(--xe-m-poster) !important; }
+
+/* ---- 2. Las pantallas llenan todo el lienzo (monitores 4:3/5:4, ultrawide) -- */
+html:not(.xe-mobile) #app > .screen { height: 100% !important; }
+html:not(.xe-mobile) #screen-filter .filter-layout,
+html:not(.xe-mobile) #screen-history-manager .hm-layout,
+html:not(.xe-mobile) .settings-menu,
+html:not(.xe-mobile) .settings-right,
+html:not(.xe-mobile) .settings-right .settings-panel,
+html:not(.xe-mobile) .search-keyboard,
+html:not(.xe-mobile) .search-hot,
+html:not(.xe-mobile) .search-results { height: 100% !important; }
+html:not(.xe-mobile) .settings-right .history-grid { height: auto !important; bottom: 40px !important; }
+html:not(.xe-mobile) .detail-bottom { height: auto !important; bottom: 0 !important; }
+
+/* ---- 3. Encabezado: mismos íconos y botones que la barra superior móvil ---- */
+html:not(.xe-mobile) #home-notify .notify-item {
+  width: 60px !important;
+  height: 60px !important;
+  border-radius: 16px !important;
+  background: var(--xe-m-btn) !important;
+  border: 1px solid var(--xe-m-line) !important;
+  display: inline-block !important;
+  vertical-align: top !important;
+  color: #eaf0ff !important;
+}
+html:not(.xe-mobile) #home-notify .notify-item.search { background: var(--xe-m-accent) !important; border-color: #7895ff !important; }
+html:not(.xe-mobile) #home-notify .notify-item.rec { background: var(--xe-m-btn-2) !important; }
+html:not(.xe-mobile) #home-notify .notify-item.filter { background: var(--xe-m-btn-3) !important; }
+html:not(.xe-mobile) #home-notify .notify-item .n-normal {
+  width: 30px !important;
+  height: 30px !important;
+  background-image: none !important;
+  background-color: currentColor !important;
+  -webkit-mask: var(--xe-ico-search) center / contain no-repeat;
+  mask: var(--xe-ico-search) center / contain no-repeat;
+}
+html:not(.xe-mobile) #home-notify .notify-item.rec .n-normal { -webkit-mask-image: var(--xe-ico-history); mask-image: var(--xe-ico-history); }
+html:not(.xe-mobile) #home-notify .notify-item.filter .n-normal { -webkit-mask-image: var(--xe-ico-filter); mask-image: var(--xe-ico-filter); }
+html:not(.xe-mobile) #home-notify .notify-item.personal .n-normal { -webkit-mask-image: var(--xe-ico-account); mask-image: var(--xe-ico-account); }
+html:not(.xe-mobile) #home-notify .notify-item.msg .n-normal { -webkit-mask-image: var(--xe-ico-refresh); mask-image: var(--xe-ico-refresh); }
+html:not(.xe-mobile) #home-notify .notify-item.is-focused {
+  background: var(--xe-m-accent) !important;
+  border-color: var(--xe-m-accent-hi) !important;
+  color: #fff !important;
+  outline: 3px solid var(--xe-m-accent-hi) !important;
+  outline-offset: 3px !important;
+  transform: none !important;
+}
+
+/* ---- 4. Menú lateral: estado activo como las pestañas del móvil ------------ */
+html:not(.xe-mobile) .home-tabs .tab-item { position: relative; isolation: isolate; }
+html:not(.xe-mobile) .home-tabs .tab-item::before {
+  content: "";
+  position: absolute;
+  left: 8px; top: 8px; bottom: 8px;
+  width: 222px;
+  border-radius: 14px;
+  background: transparent;
+  border: 1px solid transparent;
+  z-index: -1;
+  transition: background .16s ease, border-color .16s ease;
+}
+html:not(.xe-mobile) .home-tabs .tab-item .tab-title { color: var(--xe-m-soft) !important; }
+html:not(.xe-mobile) .home-tabs .tab-item .tab-icon { color: var(--xe-m-soft) !important; }
+html:not(.xe-mobile) .home-tabs .tab-item.is-selected::before {
+  background: rgba(58,102,254,.24);
+  border-color: rgba(58,102,254,.55);
+}
+html:not(.xe-mobile) .home-tabs .tab-item.is-selected .tab-title,
+html:not(.xe-mobile) .home-tabs .tab-item.is-selected .tab-icon { color: var(--xe-m-active) !important; }
+html:not(.xe-mobile) .home-tabs .tab-item.is-focused::before {
+  background: var(--xe-m-accent);
+  border-color: var(--xe-m-accent-hi);
+  box-shadow: 0 6px 18px rgba(58,102,254,.32);
+}
+html:not(.xe-mobile) .home-tabs .tab-item.is-focused .tab-title,
+html:not(.xe-mobile) .home-tabs .tab-item.is-focused .tab-icon { color: #fff !important; }
+html:not(.xe-mobile) .home-tabs .tab-item.is-focused {
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* ---- 5. Foco azul único (sin el halo verde heredado) ----------------------- */
+html:not(.xe-mobile) .bento.is-focused,
+html:not(.xe-mobile) .bento:focus {
+  box-shadow: 0 10px 30px rgba(58,102,254,.40), 0 0 0 3px var(--xe-m-accent) !important;
+  outline: none !important;
+}
+html:not(.xe-mobile) .bento.is-focused::after { border-color: var(--xe-m-accent-hi) !important; border-width: 3px !important; }
+html:not(.xe-mobile) .bento-dot.is-active { background: var(--xe-m-accent) !important; }
+html:not(.xe-mobile) .filter-title-icon,
+html:not(.xe-mobile) .hm-header-icon { color: var(--xe-m-accent-hi) !important; }
+
+/* ---- 6. Ficha (detalle) --------------------------------------------------- */
+/* "Volver" arriba con aire propio; título y reproductor bajan para no pisarse. */
+html:not(.xe-mobile) #detail-touch-back { top: 24px !important; left: 80px !important; }
+html:not(.xe-mobile) .detail-left { top: 92px !important; }
+html:not(.xe-mobile) .detail-player { top: 92px !important; right: 80px !important; }
+/* El mini reproductor sigue al recuadro de la ficha también en lienzos anchos
+   (antes quedaba fijo en x=1075 y la barra de tiempo se salía 52 px). */
+html:not(.xe-mobile) #screen-player.is-mini .player-stage {
+  left: auto !important;
+  right: 80px !important;
+  top: 92px !important;
+  width: 765px !important;
+  height: 430px !important;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar,
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active {
+  left: auto !important;
+  right: 80px !important;
+  top: 412px !important;
+  width: 765px !important;
+  max-width: 765px !important;
+}
+/* La barra táctil a pantalla completa (Menú / Pausa / Ajustes) no pertenece al
+   mini reproductor: en el móvil ya está oculta; en PC/TV tapaba el título. */
+html:not(.xe-mobile) #screen-player.is-mini .player-touch-bar { display: none !important; }
+/* Botones de acción: el texto entra completo ("Pantalla completa"). */
+html:not(.xe-mobile) #detail-buttons .detail-btn {
+  width: auto !important;
+  min-width: 250px !important;
+  padding: 0 28px !important;
+  border-radius: 14px !important;
+  background: var(--xe-m-btn) !important;
+  border: 1px solid var(--xe-m-line) !important;
+}
+html:not(.xe-mobile) #detail-buttons .detail-btn span {
+  width: auto !important;
+  max-width: none !important;
+  overflow: visible !important;
+  white-space: nowrap !important;
+  text-overflow: clip !important;
+}
+html:not(.xe-mobile) #detail-buttons .detail-btn.is-focused {
+  background: var(--xe-m-accent) !important;
+  border-color: var(--xe-m-accent-hi) !important;
+}
+html:not(.xe-mobile) .detail-more { background: transparent !important; color: var(--xe-m-accent-hi) !important; }
+
+/* ---- 7. Mi Espacio: azul como en el móvil -------------------------------- */
+html:not(.xe-mobile) #screen-history-manager .hm-tab-item.is-selected {
+  color: var(--xe-m-active) !important;
+  background: rgba(58,102,254,.18) !important;
+  border-left: 4px solid var(--xe-m-accent) !important;
+  border-color: rgba(58,102,254,.30) !important;
+  box-shadow: none !important;
+}
+html:not(.xe-mobile) #screen-history-manager .hm-tab-item.is-focused {
+  color: #fff !important;
+  background: linear-gradient(90deg, #315be8 0%, #3a66fe 60%, #6689ff 100%) !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 14px rgba(58,102,254,.30) !important;
+  transform: none !important;
+}
+html:not(.xe-mobile) #screen-history-manager .hm-tab-item.is-focused .hm-tab-icon,
+html:not(.xe-mobile) #screen-history-manager .hm-tab-item.is-selected .hm-tab-icon { color: inherit !important; }
+html:not(.xe-mobile) .hm-tool-btn {
+  background: var(--xe-m-btn) !important;
+  border: 1px solid var(--xe-m-line) !important;
+  border-radius: 12px !important;
+}
+
+/* ---- 8. Filtros: tamaño legible a distancia y colores del móvil ---------- */
+html:not(.xe-mobile) .filter-header { height: 72px !important; align-items: center !important; }
+html:not(.xe-mobile) .filter-header-right {
+  display: flex !important;
+  flex-direction: row !important;
+  gap: 14px !important;
+  align-items: center !important;
+}
+html:not(.xe-mobile) .filter-reset-btn {
+  height: 52px !important;
+  padding: 0 22px !important;
+  font-size: 22px !important;
+  border-radius: 14px !important;
+  background: var(--xe-m-btn) !important;
+  border: 1px solid var(--xe-m-line) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+html:not(.xe-mobile) .filter-reset-btn svg { width: 24px !important; height: 24px !important; }
+html:not(.xe-mobile) .filter-reset-btn.is-focused {
+  background: var(--xe-m-accent) !important;
+  border-color: var(--xe-m-accent-hi) !important;
+  color: #fff !important;
+}
+html:not(.xe-mobile) .filter-rows-container {
+  background: var(--xe-m-card) !important;
+  border: 1px solid var(--xe-m-line) !important;
+  border-radius: 16px !important;
+  padding: 12px 22px !important;
+}
+html:not(.xe-mobile) .filter-row { min-height: 54px !important; height: auto !important; align-items: center !important; }
+html:not(.xe-mobile) .filter-row-label { font-size: 21px !important; min-width: 110px !important; color: var(--xe-m-soft) !important; }
+html:not(.xe-mobile) .filter-pills { min-height: 54px !important; height: auto !important; align-items: center !important; }
+html:not(.xe-mobile) .filter-pill {
+  font-size: 20px !important;
+  padding: 8px 20px !important;
+  border-radius: 999px !important;
+  background: rgba(58,102,254,.07) !important;
+  border: 1px solid var(--xe-m-line) !important;
+  color: var(--xe-m-soft) !important;
+  box-shadow: none !important;
+}
+html:not(.xe-mobile) .filter-pill.is-selected {
+  background: rgba(58,102,254,.24) !important;
+  border-color: rgba(58,102,254,.75) !important;
+  color: var(--xe-m-active) !important;
+}
+html:not(.xe-mobile) .filter-pill.is-focused,
+html:not(.xe-mobile) .filter-pill.is-selected.is-focused {
+  background: var(--xe-m-accent) !important;
+  border-color: var(--xe-m-accent-hi) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgba(58,102,254,.35) !important;
+  transform: none !important;
+}
+
+/* ---- 9. Búsqueda --------------------------------------------------------- */
+html:not(.xe-mobile) .kb-action.go { width: auto !important; min-width: 120px !important; padding: 0 14px !important; white-space: nowrap !important; overflow: visible !important; }
+
+/* ---- 10. TV en vivo: los controles de la vista previa quedan dentro del ----
+   recuadro en TV (antes top:600px recortaba play, volumen y nombre). */
+html:not(.xe-mobile) .live-main .live-info { top: auto !important; bottom: 0 !important; }
