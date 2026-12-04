@@ -11353,3 +11353,25 @@ html.xe-mobile .mob-brand img {
   border-left-color: #ffffff !important;
   box-shadow: 0 4px 24px rgba(14, 165, 233, 0.35) !important;
 }
+
+/* Selección de capítulos / temporadas / rangos: azul de la app (--xe-accent) en lugar del verde. */
+.detail-episode.is-playing {
+  background: var(--xe-accent) !important;
+  color: #ffffff !important;
+}
+.detail-episode.is-focused,
+.detail-episode.is-focused.is-playing {
+  background: var(--xe-accent) !important;
+  color: #ffffff !important;
+  border-color: var(--xe-accent-hi) !important;
+  outline: 3px solid var(--xe-accent-hi) !important;
+  outline-offset: -3px;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.55) !important;
+}
+.season-popup-item.is-focused,
+.detail-season.is-focused,
+.detail-range.is-focused {
+  border-color: var(--xe-accent-hi) !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.55) !important;
+}
+.detail-range.is-selected { color: var(--xe-accent-hi) !important; }
