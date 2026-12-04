@@ -3088,21 +3088,33 @@ function updateVisibleChannelLogos(targetEl,immediate){
   if(!ce)return;
   var p=ce.querySelector(".pc-list");
   if(!p||!De||!De.length)return;
-  var curIdx=-1;
-  if(targetEl&&void 0!==targetEl._channel){
-    curIdx=targetEl._channel;
-  }else if(ke.focus&&void 0!==ke.focus._channel){
-    curIdx=ke.focus._channel;
-  }
   var startIdx=0,endIdx=Math.min(De.length-1,25);
-  if(curIdx>=0){
+  if(targetEl&&void 0!==targetEl._channel){
+    var curIdx=targetEl._channel;
     startIdx=Math.max(0,curIdx-12);
     endIdx=Math.min(De.length-1,curIdx+16);
   }else{
-    var rowH=95;
-    var top=p.scrollTop||0;
-    startIdx=Math.max(0,Math.floor(top/rowH)-6);
-    endIdx=Math.min(De.length-1,Math.ceil((top+(p.clientHeight||750))/rowH)+14);
+    // Durante el desplazamiento usar la posición real de la lista,
+    // no el canal enfocado, que puede haber quedado en otro bloque.
+    var listRect=p.getBoundingClientRect();
+    var firstVisible=-1,lastVisible=-1;
+    for(var vi=0;vi<De.length;vi++){
+      var visibleRow=De[vi];
+      if(!visibleRow)continue;
+      var rowRect=visibleRow.getBoundingClientRect();
+      if(rowRect.bottom>listRect.top&&rowRect.top<listRect.bottom){
+        if(firstVisible<0)firstVisible=vi;
+        lastVisible=vi;
+      }
+    }
+    if(firstVisible>=0){
+      startIdx=Math.max(0,firstVisible-10);
+      endIdx=Math.min(De.length-1,lastVisible+12);
+    }else{
+      var rowH=95,top=p.scrollTop||0;
+      startIdx=Math.max(0,Math.floor(top/rowH)-6);
+      endIdx=Math.min(De.length-1,Math.ceil((top+(p.clientHeight||750))/rowH)+14);
+    }
   }
   for(var i=startIdx;i<=endIdx;i++){
     var row=De[i];
