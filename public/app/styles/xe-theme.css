@@ -12361,3 +12361,104 @@ html.xe-device-tv .carousel-title {
     border-top-color: rgba(255,255,255,.16) !important;
   }
 }
+
+
+/* =============================================================================
+   AJUSTE DE ALINEACIÓN PC / TV + SELECTOR MÓVIL (04/12/2026)
+   ============================================================================= */
+
+/* PC: el inicio de las portadas sigue la misma sangría visual que las
+   recomendaciones de TV, sin alterar títulos ni dimensiones de las tarjetas. */
+html.xe-device-pc .carousel-section .carousel-track {
+  padding-left: 18px !important;
+}
+
+/* PC: agrandar ligeramente el vídeo y correrlo a la izquierda. */
+html.xe-device-pc .live-main,
+html.xe-device-pc .live-focus {
+  left: 320px !important;
+  top: 52px !important;
+  width: 1160px !important;
+  height: 653px !important;
+  right: auto !important;
+  aspect-ratio: auto !important;
+  max-height: none !important;
+}
+html.xe-device-pc .live-bottom-bar,
+html.xe-device-pc .live-cats-drawer {
+  left: 320px !important;
+  width: 1160px !important;
+  right: auto !important;
+}
+
+/* TV: mover el vídeo a la izquierda y reducir apenas el ancho para dejar
+   separación real respecto de la columna de canales. */
+html.xe-device-tv .live-main,
+html.xe-device-tv .live-focus {
+  left: 330px !important;
+  top: 52px !important;
+  width: 1080px !important;
+  height: 608px !important;
+  right: auto !important;
+  aspect-ratio: auto !important;
+  max-height: none !important;
+}
+html.xe-device-tv .live-bottom-bar,
+html.xe-device-tv .live-cats-drawer {
+  left: 330px !important;
+  width: 1080px !important;
+  right: auto !important;
+}
+
+/* Móvil: selector algo más estrecho y translúcido, centrado sobre el vídeo. */
+html.xe-mobile #screen-player .player-episodes {
+  left: 4% !important;
+  right: 4% !important;
+  width: 92% !important;
+  box-sizing: border-box !important;
+  background: rgba(13,16,23,.84) !important;
+  -webkit-backdrop-filter: blur(7px) !important;
+  backdrop-filter: blur(7px) !important;
+}
+
+/* El icono sobre las miniaturas no se repite en todos los episodios.
+   El capítulo que está sonando se identifica con un único ▶ a la derecha. */
+html.xe-mobile #screen-player .pe-ep .pe-thumb-play {
+  display: none !important;
+}
+html.xe-mobile #screen-player .pe-ep .pe-badge {
+  display: none !important;
+}
+html.xe-mobile #screen-player .pe-ep.is-current .pe-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 22px !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  margin-left: 8px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(14,165,233,.92) !important;
+  color: #fff !important;
+  font-size: 0 !important;
+  line-height: 1 !important;
+  letter-spacing: 0 !important;
+}
+html.xe-mobile #screen-player .pe-ep.is-current .pe-badge::after {
+  content: "▶";
+  font-size: 10px;
+  line-height: 1;
+}
+
+@media screen and (orientation: landscape) and (max-height: 720px) {
+  html.xe-mobile #screen-player .player-episodes {
+    left: 6% !important;
+    right: 6% !important;
+    width: 88% !important;
+    background: rgba(12,16,24,.82) !important;
+    -webkit-backdrop-filter: blur(7px) !important;
+    backdrop-filter: blur(7px) !important;
+  }
+}
