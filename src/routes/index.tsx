@@ -3,16 +3,27 @@ import { useEffect, useRef } from "react";
 
 // Mismos patrones que usa public/app/core/shell/xe-bridge.js para detectar TV.
 const TV_UA =
-  /SMART-TV|SmartTV|Tizen|Maple|SmartHub|Web0S|webOS|NetCast|HbbTV|BRAVIA|SonyCEBrowser|SonyDTV|KDL-\d+|XBR-\d+|AFT[A-Z0-9]+|Fire\s?TV|FireTV|Google\s?TV|GoogleTV|Android\s?TV|AndroidTV|Chromecast|CrKey|Sabrina|Boreal|ADT-\d|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|Mi\s?Box|Mi\s?TV|MiTV|Mi\s?Stick|MiStick|TV\s?Stick|TVStick|Aquaman|MDZ-\d+|TV\s?Box|TVBox|OTT\s?Box|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|MECOOL|Homatics|Beelink|Ugoos|Tanix|Zidoo|Minix|Vontar|X96\w*|H96\w*|HK1\w*|MXQ\w*|MX10\w*|TX[369]\w*|T95\w*|Onn[\s_-]*(?:4K|FHD|HD|TV|Box|Stick)|Realme.*(?:TV|Stick)|TV\s?Bro|TVBro|PuffinTV|JioPagesTV|\bTV\b/i;
+  /SMART-TV|SmartTV|Tizen|Maple|SmartHub|Web0S|webOS|NetCast|HbbTV|BRAVIA|SonyCEBrowser|SonyDTV|KDL-\d+|XBR-\d+|AFT[A-Z0-9]+|Fire\s?TV|FireTV|Google\s?TV|GoogleTV|Android\s?TV|AndroidTV|Chromecast|CrKey|Sabrina|Boreal|ADT-\d|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|Mi\s?Box|Mi\s?TV|MiTV|Mi\s?Stick|MiStick|TV\s?Stick|TVStick|Aquaman|MDZ-\d+|TV\s?Box|TVBox|OTT\s?Box|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|MECOOL|Homatics|Beelink|Ugoos|Tanix|Zidoo|Minix|Vontar|X96\w*|H96\w*|HK1\w*|MXQ\w*|MX10\w*|TX[369]\w*|T95\w*|Onn[\s_-]*(?:4K|FHD|HD|TV|Box|Stick)|Realme.*(?:TV|Stick)|BrowseHere|Odin|Zeus|TV\s?Bro|TVBro|PuffinTV|JioPagesTV|\bTV\b/i;
 
 function isTvDevice(): boolean {
+  try {
+    const m = /[?&]layout=(tv|pc|mobile|auto)\b/i.exec(window.location.search || "");
+    if (m && m[1].toLowerCase() === "tv") return true;
+    if (!m && window.localStorage.getItem("xuper.layout_mode") === "tv") return true;
+  } catch {
+    /* ignore */
+  }
   const ua = navigator.userAgent || "";
   if (TV_UA.test(ua)) return true;
-  const isAndroidNonMobile = /Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua);
   const w = Math.max(window.innerWidth, window.screen?.width || 0);
   const h = Math.max(window.innerHeight, window.screen?.height || 0);
   const landscape = w >= h;
-  return isAndroidNonMobile && landscape && (window.innerWidth >= 960 || navigator.maxTouchPoints === 0);
+  const noTouch = navigator.maxTouchPoints === 0;
+  // Navegadores en TV Box/Stick (Chrome, Samsung Internet, Firefox, Opera) suelen incluir "Mobile" en el UA pero no tienen pantalla táctil.
+  if (/Android/i.test(ua) && noTouch && landscape) return true;
+  if (/SamsungBrowser/i.test(ua) && /Linux/i.test(ua) && noTouch && landscape) return true;
+  const isAndroidNonMobile = /Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua);
+  return isAndroidNonMobile && landscape && (window.innerWidth >= 960 || noTouch);
 }
 
 export const Route = createFileRoute("/")({
@@ -21,7 +32,10 @@ export const Route = createFileRoute("/")({
       { title: "X-SyEtv" },
       { name: "description", content: "TV en vivo, películas y series con reproductor integrado." },
       { property: "og:title", content: "X-SyEtv" },
-      { property: "og:description", content: "TV en vivo, películas y series con reproductor integrado." },
+      {
+        property: "og:description",
+        content: "TV en vivo, películas y series con reproductor integrado.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -37,13 +51,14 @@ function Index() {
     // las teclas del D-pad se quedaban en esta página y la app nunca las recibía.
     // En TV abrimos la app directamente, sin iframe.
     if (isTvDevice()) {
-      window.location.replace("/app/index.html" + window.location.search);
+      window.location.replace("/app/index.html" + window.location.search + window.location.hash);
       return () => {};
     }
 
     const frame = frameRef.current;
     const focusApp = () => {
       try {
+        frame?.focus();
         frame?.contentWindow?.focus();
       } catch {
         /* sin acceso al iframe */
@@ -73,22 +88,27 @@ function Index() {
       Object.defineProperty(copy, "keyCode", { get: () => ev.keyCode });
       Object.defineProperty(copy, "which", { get: () => ev.which || ev.keyCode });
       focusApp();
-      const target = doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc;
+      const target =
+        doc.activeElement && doc.activeElement !== doc.body ? doc.activeElement : doc.body || doc;
       if (!target.dispatchEvent(copy)) ev.preventDefault();
     };
 
     const onVisibility = () => {
       if (!document.hidden) focusApp();
     };
+
     frame?.addEventListener("load", focusApp);
     window.addEventListener("focus", focusApp);
+    window.addEventListener("pointerdown", focusApp, true);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("keydown", forwardKey, true);
     window.addEventListener("keyup", forwardKey, true);
     focusApp();
+
     return () => {
       frame?.removeEventListener("load", focusApp);
       window.removeEventListener("focus", focusApp);
+      window.removeEventListener("pointerdown", focusApp, true);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("keydown", forwardKey, true);
       window.removeEventListener("keyup", forwardKey, true);
