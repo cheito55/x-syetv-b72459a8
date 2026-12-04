@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "X-SyeTV",
-  "short_name": "X-SyeTV",
+  "name": "X-SyEtv",
+  "short_name": "X-SyEtv",
   "description": "Televisión en vivo, películas y series.",
   "lang": "es",
   "start_url": "./index.html?source=pwa",
