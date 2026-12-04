@@ -11781,3 +11781,44 @@ html:not(.xe-mobile) #screen-player .player-touch-bar .ptb-btn.ptb-max svg {
   flex-shrink: 0 !important;
   overflow: visible !important;
 }
+
+
+/* =============================================================================
+   AJUSTE PUNTUAL LIVE TV — PC y TV (04/12/2026)
+   No afecta al móvil ni modifica las funciones del reproductor.
+   ============================================================================= */
+
+/* PC: ampliar el vídeo y ocupar mejor el espacio entre el menú lateral y
+   la lista de canales. La lista conserva su sitio, pero usa un ancho razonable. */
+@media (min-width: 1200px) {
+  html.xe-device-pc .live-main {
+    left: clamp(150px, 8vw, 190px) !important;
+    right: clamp(350px, 26vw, 500px) !important;
+    width: auto !important;
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+    max-height: min(76vh, calc(100% - 130px)) !important;
+  }
+  html.xe-device-pc .live-main .live-preview-video,
+  html.xe-device-pc .live-main .live-frame {
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+  }
+  html.xe-device-pc .live-list {
+    right: clamp(14px, 2vw, 34px) !important;
+    width: clamp(320px, 24vw, 460px) !important;
+  }
+}
+
+/* TV: el vídeo termina en torno a y=712; dejar 18 px libres antes
+   de la fila de Favoritos, Buscar y Categorías. */
+html.xe-device-tv .live-bottom-bar {
+  top: 730px !important;
+  height: 52px !important;
+}
+html.xe-device-tv .live-cats-drawer {
+  top: 792px !important;
+}
