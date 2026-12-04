@@ -11375,3 +11375,24 @@ html.xe-mobile .mob-brand img {
   box-shadow: 0 0 16px rgba(58, 102, 254, 0.55) !important;
 }
 .detail-range.is-selected { color: var(--xe-accent-hi) !important; }
+
+/* Barra táctil del reproductor: su contenedor ocupa todo el ancho (z-index 900) y tapaba los
+   botones del infobar (minimizar, ±10s). Ahora solo sus propios botones reciben toques; el resto
+   deja pasar el toque a lo que hay debajo. */
+#screen-player .player-touch-bar {
+  pointer-events: none !important;
+}
+#screen-player .player-touch-bar .ptb-btn,
+#screen-player .player-touch-bar .pc-header-btn {
+  pointer-events: auto !important;
+}
+#screen-player .player-touch-bar.is-hidden-bar .ptb-btn,
+#screen-player .player-touch-bar.is-hidden-bar .pc-header-btn {
+  pointer-events: none !important;
+}
+
+/* Icono central de pausa: tocarlo reanuda; con la reproducción en curso no captura toques. */
+.player-osd-icon.is-pause-osd.is-active {
+  pointer-events: auto !important;
+  cursor: pointer;
+}
