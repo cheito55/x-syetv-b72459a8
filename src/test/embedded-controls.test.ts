@@ -13,8 +13,18 @@ function pinPanels() {
     if (text) el.textContent = text;
     return el;
   };
-  const source = controller.slice(controller.indexOf("function xePinGet()"), controller.indexOf('window.addEventListener("keydown",function(ev)'));
-  return new Function("n", "ke", "localStorage", "showPlayerToast", "Fe", `${source}; return { parent: xeBuildParentPanel(), adult: xeBuildAdultPanel(), get: xePinGet };`)(create, state, localStorage, vi.fn(), vi.fn()) as {
+  const source = controller.slice(
+    controller.indexOf("function xePinGet()"),
+    controller.indexOf('window.addEventListener("keydown",function(ev)'),
+  );
+  return new Function(
+    "n",
+    "ke",
+    "localStorage",
+    "showPlayerToast",
+    "Fe",
+    `${source}; return { parent: xeBuildParentPanel(), adult: xeBuildAdultPanel(), get: xePinGet };`,
+  )(create, state, localStorage, vi.fn(), vi.fn()) as {
     parent: HTMLElement;
     adult: HTMLElement;
     get: () => string;
@@ -22,7 +32,9 @@ function pinPanels() {
 }
 
 function press(panel: HTMLElement, label: string) {
-  const key = panel.querySelector<HTMLElement & { _activate: () => void }>(`[aria-label="${label}"]`);
+  const key = panel.querySelector<HTMLElement & { _activate: () => void }>(
+    `[aria-label="${label}"]`,
+  );
   if (!key) throw new Error(`Missing keypad key ${label}`);
   key._activate();
 }
@@ -75,33 +87,73 @@ describe("Embedded parental controls", () => {
 
 describe("Embedded device detection", () => {
   function detect(ua: string, width: number, height: number, maxTouchPoints = 0) {
-    const source = bridge.slice(bridge.indexOf("function detectDeviceKind"), bridge.indexOf("function fitResolution"));
+    const source = bridge.slice(
+      bridge.indexOf("function detectDeviceKind"),
+      bridge.indexOf("function fitResolution"),
+    );
     return new Function("w", `${source}; return detectDeviceKind(${width}, ${height});`)({
-      navigator: { userAgent: ua, maxTouchPoints }, location: { search: "" }, localStorage: { getItem: () => null },
+      navigator: { userAgent: ua, maxTouchPoints },
+      location: { search: "" },
+      localStorage: { getItem: () => null },
     });
   }
   it("keeps the TV distribution even on a narrow Smart TV viewport", () => {
     expect(detect("SMART-TV; Tizen 6.0 Mobile Safari", 656, 603)).toBe("tv");
   });
   it("keeps the phone distribution in landscape", () => {
-    expect(detect("Android Mobile Safari", 1080, 720)).toBe("mobile");
+    expect(detect("Android Mobile Safari", 1080, 720, 5)).toBe("mobile");
   });
   it("uses the PC distribution on a desktop screen", () => {
     expect(detect("Windows Chrome", 1366, 768)).toBe("pc");
   });
 
   it("detects an Android TV box without touch as TV even at 960x540", () => {
-    expect(detect("Mozilla/5.0 (Linux; Android 11; TVBOX) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540, 0)).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 11; TVBOX) AppleWebKit/537.36 Chrome/110.0 Safari/537.36",
+        960,
+        540,
+        0,
+      ),
+    ).toBe("tv");
   });
 });
 
 describe("Embedded resolution selection", () => {
   it("persists 720p and applies the best stream level at or below 720p", () => {
     localStorage.clear();
-    const hls = { levels: [{ height: 1080 }, { height: 480 }, { height: 720 }], currentLevel: -1, autoLevelCapping: -1 };
+    const hls = {
+      levels: [{ height: 1080 }, { height: 480 }, { height: 720 }],
+      currentLevel: -1,
+      autoLevelCapping: -1,
+    };
     const state = { playback: { resolution: 0 } };
-    const source = controller.slice(controller.indexOf("function saveGlobalPlaybackPrefs"), controller.indexOf("var xuperLocalKey"));
-    const set = new Function("ke", "window", "localStorage", "r", "K", "Oe", "pe", "VOD_RES_KEYS", "showPlayerToast", `${source}; return setVodResolution;`)(state, {}, localStorage, () => null, null, null, { _hls: hls }, ["auto", "1080", "720", "480"], vi.fn()) as (value: string, live: boolean) => void;
+    const source = controller.slice(
+      controller.indexOf("function saveGlobalPlaybackPrefs"),
+      controller.indexOf("var xuperLocalKey"),
+    );
+    const set = new Function(
+      "ke",
+      "window",
+      "localStorage",
+      "r",
+      "K",
+      "Oe",
+      "pe",
+      "VOD_RES_KEYS",
+      "showPlayerToast",
+      `${source}; return setVodResolution;`,
+    )(
+      state,
+      {},
+      localStorage,
+      () => null,
+      null,
+      null,
+      { _hls: hls },
+      ["auto", "1080", "720", "480"],
+      vi.fn(),
+    ) as (value: string, live: boolean) => void;
     set("720", true);
     expect(localStorage.getItem("xuper_vod_resolution")).toBe("720");
     expect(hls.currentLevel).toBe(2);
@@ -122,7 +174,10 @@ describe("Adult channel visibility wiring", () => {
       storage.set("xuper_adult_on", "1");
       storage.set("xuper_parental_pin", "1357");
     }
-    return new Function("localStorage", `${source}; return { enabled: isAdultContentEnabled, adult: isAdultChannel, hidden: shouldHideAdultChannel };`)({
+    return new Function(
+      "localStorage",
+      `${source}; return { enabled: isAdultContentEnabled, adult: isAdultChannel, hidden: shouldHideAdultChannel };`,
+    )({
       getItem: (key: string) => storage.get(key) ?? null,
     }) as {
       enabled: () => boolean;
@@ -148,7 +203,9 @@ describe("Adult channel visibility wiring", () => {
   });
 
   it("does not hardcode the adult category as an empty result", () => {
-    expect(bridge).not.toMatch(/if \(Number\(colId\) === 76208\) \{\s*return setTimeout\(function\(\) \{\s*callback\(null, \{ returnValue: true, channels: \[\] \}\);/);
+    expect(bridge).not.toMatch(
+      /if \(Number\(colId\) === 76208\) \{\s*return setTimeout\(function\(\) \{\s*callback\(null, \{ returnValue: true, channels: \[\] \}\);/,
+    );
     expect(bridge).toContain("Number(colId) === 76208 && !isAdultContentEnabled()");
   });
 });
@@ -176,41 +233,189 @@ describe("PC, TV and Mobile layout alignments", () => {
 });
 describe("TV Stick, Fire TV, Chromecast and Generic TV Box detection", () => {
   function detect(ua: string, width: number, height: number, maxTouchPoints = 0) {
-    const source = bridge.slice(bridge.indexOf("function detectDeviceKind"), bridge.indexOf("function fitResolution"));
+    const source = bridge.slice(
+      bridge.indexOf("function detectDeviceKind"),
+      bridge.indexOf("function fitResolution"),
+    );
     return new Function("w", `${source}; return detectDeviceKind(${width}, ${height});`)({
-      navigator: { userAgent: ua, maxTouchPoints }, location: { search: "" }, localStorage: { getItem: () => null },
+      navigator: { userAgent: ua, maxTouchPoints },
+      location: { search: "" },
+      localStorage: { getItem: () => null },
     });
   }
 
   it("detects Xiaomi Mi TV Stick models even with low CSS width", () => {
-    expect(detect("Mozilla/5.0 (Linux; Android 11; MDZ-24-AA) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 640, 360)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 9; Aquaman) AppleWebKit/537.36 Chrome/96.0 Safari/537.36", 854, 480)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 11; MiTV-AESP0) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 11; MDZ-24-AA) AppleWebKit/537.36 Chrome/110.0 Safari/537.36",
+        640,
+        360,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 9; Aquaman) AppleWebKit/537.36 Chrome/96.0 Safari/537.36",
+        854,
+        480,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 11; MiTV-AESP0) AppleWebKit/537.36 Chrome/110.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
   });
 
   it("detects Amazon Fire TV sticks, Chromecast with Google TV, and generic TV boxes", () => {
-    expect(detect("Mozilla/5.0 (Linux; Android 9; AFTMM) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 12; Sabrina) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 10; X96Max_Plus) AppleWebKit/537.36 Chrome/100.0 Safari/537.36", 960, 540)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 11; MECOOL KM2) AppleWebKit/537.36 Chrome/108.0 Safari/537.36", 960, 540)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 12; Onn 4K Streaming Box) AppleWebKit/537.36 Chrome/112.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 9; AFTMM) AppleWebKit/537.36 Chrome/110.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 12; Sabrina) AppleWebKit/537.36 Chrome/110.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 10; X96Max_Plus) AppleWebKit/537.36 Chrome/100.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 11; MECOOL KM2) AppleWebKit/537.36 Chrome/108.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 12; Onn 4K Streaming Box) AppleWebKit/537.36 Chrome/112.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
   });
 
   it("detects Samsung, LG and Sony Smart TV browsers (modern and legacy)", () => {
-    expect(detect("Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.5) AppleWebKit/537.36 85.0/6.5 TV Safari/537.36", 1280, 720)).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.5) AppleWebKit/537.36 85.0/6.5 TV Safari/537.36",
+        1280,
+        720,
+      ),
+    ).toBe("tv");
     expect(detect("Mozilla/5.0 (SMART-TV; Linux; Maple) AppleWebKit/537.36", 1280, 720)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/87.0 Safari/537.36", 1280, 720)).toBe("tv");
-    expect(detect("Mozilla/5.0 (DirectFB; Linux armv7l) AppleWebKit/534.26+ LG NetCast.TV-2013", 1280, 720)).toBe("tv");
-    expect(detect("Mozilla/5.0 (Linux; Android 10; BRAVIA 4K UR3) AppleWebKit/537.36 Chrome/90.0 Safari/537.36", 960, 540)).toBe("tv");
-    expect(detect("Opera/9.80 (Linux mips; U; SonyCEBrowser/1.0; KDL-42W705B) Presto/2.12", 1280, 720)).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/87.0 Safari/537.36",
+        1280,
+        720,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (DirectFB; Linux armv7l) AppleWebKit/534.26+ LG NetCast.TV-2013",
+        1280,
+        720,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 10; BRAVIA 4K UR3) AppleWebKit/537.36 Chrome/90.0 Safari/537.36",
+        960,
+        540,
+      ),
+    ).toBe("tv");
+    expect(
+      detect("Opera/9.80 (Linux mips; U; SonyCEBrowser/1.0; KDL-42W705B) Presto/2.12", 1280, 720),
+    ).toBe("tv");
   });
   it("detects unlabeled Android TV boxes with no touchscreen at scaled resolutions", () => {
-    expect(detect("Mozilla/5.0 (Linux; Android 11; Generic Build/RD2A) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 640, 360, 0)).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 11; Generic Build/RD2A) AppleWebKit/537.36 Chrome/110.0 Safari/537.36",
+        640,
+        360,
+        0,
+      ),
+    ).toBe("tv");
   });
 
   it("maps Android D-pad keyCodes and e.key / e.code fallbacks in controller without requiring prior click", () => {
     expect(controller).toContain("19===t&&!_isPause");
     expect(controller).toContain("23===t||66===t||160===t");
     expect(controller).toContain("NumpadEnter");
+  });
+});
+
+describe("TV browser Mobile-UA & Samsung Internet D-pad compatibility", () => {
+  function detect(ua: string, width: number, height: number, maxTouchPoints = 0) {
+    const source = bridge.slice(
+      bridge.indexOf("function detectDeviceKind"),
+      bridge.indexOf("function fitResolution"),
+    );
+    return new Function("w", `${source}; return detectDeviceKind(${width}, ${height});`)({
+      navigator: { userAgent: ua, maxTouchPoints },
+      location: { search: "" },
+      localStorage: { getItem: () => null },
+    });
+  }
+
+  it("detects Chrome and Samsung Internet on non-touch Android TV boxes even with Mobile in UA", () => {
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36",
+        1280,
+        720,
+        0,
+      ),
+    ).toBe("tv");
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36",
+        1280,
+        720,
+        0,
+      ),
+    ).toBe("tv");
+  });
+
+  it("detects Samsung Internet in Linux desktop mode on non-touch TV displays", () => {
+    expect(
+      detect(
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Safari/537.36",
+        1280,
+        720,
+        0,
+      ),
+    ).toBe("tv");
+  });
+
+  it("keeps touchscreen phones in mobile mode even in landscape", () => {
+    expect(
+      detect(
+        "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/121.0.0.0 Mobile Safari/537.36",
+        915,
+        412,
+        5,
+      ),
+    ).toBe("mobile");
+  });
+
+  it("syncs native tabindex and DOM focus in controller while listening on both window and document", () => {
+    expect(controller).toContain("function syncNativeFocus(");
+    expect(controller).toContain('window.addEventListener("keydown",$e,!0)');
+    expect(controller).toContain('document.addEventListener("keydown",$e,!0)');
+    expect(controller).toContain("GamepadDPadUp");
   });
 });
