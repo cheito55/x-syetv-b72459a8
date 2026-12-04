@@ -174,3 +174,43 @@ describe("PC, TV and Mobile layout alignments", () => {
     expect(theme).toContain("background: transparent !important;");
   });
 });
+describe("TV Stick, Fire TV, Chromecast and Generic TV Box detection", () => {
+  function detect(ua: string, width: number, height: number, maxTouchPoints = 0) {
+    const source = bridge.slice(bridge.indexOf("function detectDeviceKind"), bridge.indexOf("function fitResolution"));
+    return new Function("w", `${source}; return detectDeviceKind(${width}, ${height});`)({
+      navigator: { userAgent: ua, maxTouchPoints }, location: { search: "" }, localStorage: { getItem: () => null },
+    });
+  }
+
+  it("detects Xiaomi Mi TV Stick models even with low CSS width", () => {
+    expect(detect("Mozilla/5.0 (Linux; Android 11; MDZ-24-AA) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 640, 360)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 9; Aquaman) AppleWebKit/537.36 Chrome/96.0 Safari/537.36", 854, 480)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 11; MiTV-AESP0) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540)).toBe("tv");
+  });
+
+  it("detects Amazon Fire TV sticks, Chromecast with Google TV, and generic TV boxes", () => {
+    expect(detect("Mozilla/5.0 (Linux; Android 9; AFTMM) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 12; Sabrina) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 10; X96Max_Plus) AppleWebKit/537.36 Chrome/100.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 11; MECOOL KM2) AppleWebKit/537.36 Chrome/108.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 12; Onn 4K Streaming Box) AppleWebKit/537.36 Chrome/112.0 Safari/537.36", 960, 540)).toBe("tv");
+  });
+
+  it("detects Samsung, LG and Sony Smart TV browsers (modern and legacy)", () => {
+    expect(detect("Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.5) AppleWebKit/537.36 85.0/6.5 TV Safari/537.36", 1280, 720)).toBe("tv");
+    expect(detect("Mozilla/5.0 (SMART-TV; Linux; Maple) AppleWebKit/537.36", 1280, 720)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 Chrome/87.0 Safari/537.36", 1280, 720)).toBe("tv");
+    expect(detect("Mozilla/5.0 (DirectFB; Linux armv7l) AppleWebKit/534.26+ LG NetCast.TV-2013", 1280, 720)).toBe("tv");
+    expect(detect("Mozilla/5.0 (Linux; Android 10; BRAVIA 4K UR3) AppleWebKit/537.36 Chrome/90.0 Safari/537.36", 960, 540)).toBe("tv");
+    expect(detect("Opera/9.80 (Linux mips; U; SonyCEBrowser/1.0; KDL-42W705B) Presto/2.12", 1280, 720)).toBe("tv");
+  });
+  it("detects unlabeled Android TV boxes with no touchscreen at scaled resolutions", () => {
+    expect(detect("Mozilla/5.0 (Linux; Android 11; Generic Build/RD2A) AppleWebKit/537.36 Chrome/110.0 Safari/537.36", 640, 360, 0)).toBe("tv");
+  });
+
+  it("maps Android D-pad keyCodes and e.key / e.code fallbacks in controller without requiring prior click", () => {
+    expect(controller).toContain("19===t&&!_isPause");
+    expect(controller).toContain("23===t||66===t||160===t");
+    expect(controller).toContain("NumpadEnter");
+  });
+});
