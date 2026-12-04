@@ -1,14 +1,5 @@
 # Tasks
-- [x] Save pending second "Idioma" button fix and add bottom spacing on detail/channel list.
-- [x] Desktop: enlarge the browsing menu and stretch the home viewport to the PC screen.
-- [x] Desktop: hide mobile-only detail buttons behind "Volver".
-- [x] Verify parental PIN creation, change, and adult-content unlock.
-- [x] Verify resolution selection and stream-level application; actual playback still depends on the content server.
-- [x] Verify phone, PC, and simulated TV distributions; physical TV verification is unavailable here.
-- [ ] Repair activation fallback, expired-session rotation and DRM synchronization from the uploaded review.
-- [ ] Repair and test HLS Range preservation, native fallback and bounded expired-link recovery.
-- [ ] Verify the app playback flow and save the repairs; identify any external playback blocker.
-- [ ] Prevent first-load artwork failures and retain image queue slots during relay retries.
-- [ ] Preserve pool timestamps, renew after five hours, and use six-hour storage plus two-hour memory grace.
-- [ ] Disable nonexistent local relay endpoints, preserve HLS signatures and unify player instances.
-- [ ] Select available quality variants without requiring a transcoder and route blocked subtitles through the relay.
+- [x] PC: corregir la proporción de carátulas y alinear la barra del mini reproductor con el borde inferior del video.
+- [x] TV: bajar la vista de canales, mantener la lista dentro de la pantalla y dejar visible Maximizar.
+- [x] Verificar PC 720p, PC panorámica, TV 720p/1080p y móvil; ejecutar las 35 pruebas existentes.
+- [ ] Verificar reproducción real en el TV físico; el entorno de pruebas no tiene acceso al TV y el servicio de respaldo rechaza la sesión aquí.

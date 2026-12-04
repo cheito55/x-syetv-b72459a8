@@ -11681,3 +11681,103 @@ html:not(.xe-mobile) .kb-action.go { width: auto !important; min-width: 120px !i
 /* ---- 10. TV en vivo: los controles de la vista previa quedan dentro del ----
    recuadro en TV (antes top:600px recortaba play, volumen y nombre). */
 html:not(.xe-mobile) .live-main .live-info { top: auto !important; bottom: 0 !important; }
+
+/* =============================================================================
+   PC / TV — ajuste final de geometría (sin modificar el diseño móvil)
+   Las medidas están en el lienzo lógico que xe-bridge.js escala a cada pantalla.
+   ============================================================================= */
+
+/* Carátulas de catálogo: conservar siempre su proporción vertical 2:3. */
+html:not(.xe-mobile) .carousel-item {
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: 2 / 3 !important;
+}
+html:not(.xe-mobile) .carousel-item .p-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+/* La imagen y sus controles deben seguir el ancho real del recuadro, incluso
+   en monitores 16:10 donde no se activan las reglas para pantallas anchas. */
+html:not(.xe-mobile) .live-main .live-preview-video,
+html:not(.xe-mobile) .live-main .live-frame {
+  width: 100% !important;
+  height: 100% !important;
+}
+html:not(.xe-mobile) .live-main .live-info {
+  left: 0 !important;
+  right: 0 !important;
+  top: auto !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 88px !important;
+  overflow: visible !important;
+}
+html:not(.xe-mobile) .live-info .live-play-btn,
+html:not(.xe-mobile) .live-info .live-mute-btn {
+  top: auto !important;
+  bottom: 10px !important;
+  width: 44px !important;
+  height: 44px !important;
+}
+html:not(.xe-mobile) .live-info .live-channel {
+  top: auto !important;
+  bottom: 22px !important;
+  right: 122px !important;
+}
+html:not(.xe-mobile) .live-info .live-fullscreen {
+  top: auto !important;
+  right: 58px !important;
+  bottom: 10px !important;
+  width: 44px !important;
+  height: 44px !important;
+  padding: 5px !important;
+  box-sizing: border-box !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  background-size: 34px 34px !important;
+}
+
+/* En TV, bajar ligeramente toda la zona de reproducción y el listado para
+   separarlos del encabezado y mantenerlos dentro del área visible. */
+html.xe-device-tv .live-main,
+html.xe-device-tv .live-focus {
+  top: 28px !important;
+}
+html.xe-device-tv .live-list {
+  top: 28px !important;
+}
+
+/* El panel usaba 1080 px fijos dentro de un lienzo TV de 1053 px: al escalar,
+   sus últimos 28 px quedaban fuera. Ahora ocupa exactamente el alto disponible. */
+html:not(.xe-mobile) #screen-player .player-channels {
+  top: 0 !important;
+  bottom: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+html:not(.xe-mobile) #screen-player .player-channels .pc-list {
+  bottom: 96px !important;
+}
+
+/* El mini reproductor está en top:92px y mide 430px; su barra de 48px debe
+   terminar en 522px, no quedar flotando 62px por encima del borde inferior. */
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar,
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active {
+  top: 474px !important;
+  bottom: auto !important;
+}
+
+/* Maximizar conserva todo su icono y un margen seguro en el borde derecho. */
+html:not(.xe-mobile) #screen-player .player-touch-bar .ptb-btn.ptb-max {
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
+html:not(.xe-mobile) #screen-player .player-touch-bar .ptb-btn.ptb-max svg {
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+}
