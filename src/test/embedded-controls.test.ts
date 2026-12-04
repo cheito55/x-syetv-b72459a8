@@ -152,3 +152,25 @@ describe("Adult channel visibility wiring", () => {
     expect(bridge).toContain("Number(colId) === 76208 && !isAdultContentEnabled()");
   });
 });
+describe("PC, TV and Mobile layout alignments", () => {
+  const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+
+  it("aligns PC recommendation shelves with top bento cards (192px offset)", () => {
+    expect(theme).toContain("margin-left: 178px !important;");
+    expect(theme).toContain("width: calc(100% - 178px) !important;");
+  });
+
+  it("positions PC and TV Live TV players without overlapping the channel column", () => {
+    expect(theme).toContain("left: 212px !important;");
+    expect(theme).toContain("width: 1184px !important;");
+    expect(theme).toContain("left: 272px !important;");
+    expect(theme).toContain("width: 1024px !important;");
+  });
+
+  it("makes mobile episode chooser narrower, more translucent, and play-icon-only", () => {
+    expect(theme).toContain("width: min(76%, 320px) !important;");
+    expect(theme).toContain("width: min(58%, 410px) !important;");
+    expect(theme).toContain("background: rgba(10,14,22,.56) !important;");
+    expect(theme).toContain("background: transparent !important;");
+  });
+});
