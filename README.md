@@ -1,26 +1,28 @@
-# x-syerom
+# X-SyEtv
 
-quiero mi webapp, ahi esta el codigo
+Aplicación web para ver canales en vivo, películas y series.
 
-This project was built with [Lovable](https://lovable.dev).
+## Estructura
 
-**Live app**: https://x-syetv.lovable.app
+- `public/app/index.html`: entrada de la aplicación principal.
+- `public/app/core/`: módulos de reproducción, navegación y lógica de la app.
+- `public/app/styles/`: estilos de la interfaz.
+- `public/app/media/`: imágenes e iconos utilizados por la aplicación.
+- `src/routes/`: aplicación contenedora que integra la webapp.
 
-## Build with Lovable
+## Desarrollo
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a52c0359-637a-4a46-b824-c903343d3dc4).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Se utiliza Bun para instalar dependencias y ejecutar los scripts:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
+```
+
+## Verificación
+
+```sh
+bun run build
+bun run test
+bun run lint
 ```
