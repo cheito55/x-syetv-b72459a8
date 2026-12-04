@@ -12153,3 +12153,211 @@ html.xe-mobile-landscape-rot #screen-player .pc-menu .l2 {
   font-size: 10px !important;
   line-height: 14px !important;
 }
+
+
+/* =============================================================================
+   AJUSTES FINOS PC / TV + MÓVIL APAISADO (04/12/2026)
+   ============================================================================= */
+
+/* PC: las estanterías arrancan alineadas con las recomendaciones superiores,
+   sin el desplazamiento adicional que las llevaba demasiado a la derecha. */
+html.xe-device-pc .carousel-section {
+  left: 0 !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: clamp(22px, 3vw, 52px) !important;
+  padding-right: clamp(18px, 2.4vw, 42px) !important;
+  box-sizing: border-box !important;
+}
+
+/* PC: vídeo algo mayor y centrado en el espacio entre ambas columnas.
+   Los controles inferiores comparten exactamente su eje y su ancho. */
+html.xe-device-pc .live-main,
+html.xe-device-pc .live-focus {
+  left: 340px !important;
+  top: 52px !important;
+  width: 1140px !important;
+  height: 641px !important;
+  right: auto !important;
+  aspect-ratio: auto !important;
+  max-height: none !important;
+}
+html.xe-device-pc .live-bottom-bar,
+html.xe-device-pc .live-cats-drawer {
+  left: 340px !important;
+  width: 1140px !important;
+  right: auto !important;
+}
+html.xe-device-pc .live-bottom-bar { top: 710px !important; }
+html.xe-device-pc .live-cats-drawer { top: 772px !important; }
+
+/* TV: agrandar un poco el reproductor, manteniéndolo centrado entre menú
+   y listado. Botones inferiores alineados con el ancho real del vídeo. */
+html.xe-device-tv .live-main,
+html.xe-device-tv .live-focus {
+  left: 350px !important;
+  top: 52px !important;
+  width: 1120px !important;
+  height: 630px !important;
+  right: auto !important;
+  aspect-ratio: auto !important;
+  max-height: none !important;
+}
+html.xe-device-tv .live-bottom-bar,
+html.xe-device-tv .live-cats-drawer {
+  left: 350px !important;
+  width: 1120px !important;
+  right: auto !important;
+}
+html.xe-device-tv .live-bottom-bar { top: 700px !important; height: 52px !important; }
+html.xe-device-tv .live-cats-drawer { top: 762px !important; }
+
+/* TV: reservar altura real para cada título de sección y separar estanterías;
+   evita que los encabezados largos se monten unos sobre otros. */
+html.xe-device-tv .carousel-section {
+  margin-bottom: 62px !important;
+}
+html.xe-device-tv .carousel-title {
+  display: block !important;
+  position: relative !important;
+  z-index: 2 !important;
+  min-height: 46px !important;
+  height: auto !important;
+  margin: 0 0 24px !important;
+  line-height: 1.28 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+}
+
+/* MÓVIL: usar el modo móvil + orientación real, no una clase temporal de
+   rotación que el navegador quita después de bloquear la pantalla horizontal. */
+@media screen and (orientation: landscape) and (max-height: 720px) {
+  html.xe-mobile #screen-player .player-episodes {
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 78% !important;
+    max-height: 78% !important;
+    padding: 9px 3% 8px !important;
+    border: 0 !important;
+    border-top: 1px solid rgba(255,255,255,.10) !important;
+    border-radius: 10px 10px 0 0 !important;
+    box-shadow: 0 -8px 24px rgba(0,0,0,.25) !important;
+    background: rgba(12,16,24,.94) !important;
+    -webkit-backdrop-filter: blur(6px) !important;
+    backdrop-filter: blur(6px) !important;
+  }
+  html.xe-mobile #screen-player .pe-title {
+    font-size: 18px !important;
+    line-height: 22px !important;
+  }
+  html.xe-mobile #screen-player .pe-sub {
+    font-size: 10px !important;
+    line-height: 13px !important;
+  }
+  html.xe-mobile #screen-player .pe-head { margin: 0 0 5px !important; }
+  html.xe-mobile #screen-player .pe-seasons-col {
+    height: 36px !important;
+    min-height: 36px !important;
+    margin: 0 0 5px !important;
+  }
+  html.xe-mobile #screen-player .pe-seasons {
+    height: 36px !important;
+    min-height: 36px !important;
+    gap: 5px !important;
+  }
+  html.xe-mobile #screen-player .pe-season {
+    min-width: 84px !important;
+    height: 30px !important;
+    margin: 0 !important;
+    padding: 0 8px !important;
+    border: 1px solid rgba(255,255,255,.10) !important;
+    border-radius: 6px !important;
+    background: rgba(255,255,255,.045) !important;
+    box-shadow: none !important;
+    font-size: 11px !important;
+  }
+  html.xe-mobile #screen-player .pe-season.is-focused {
+    border-color: rgba(56,189,248,.6) !important;
+    background: rgba(37,99,235,.25) !important;
+    box-shadow: none !important;
+  }
+  html.xe-mobile #screen-player .pe-col-label,
+  html.xe-mobile #screen-player .pe-hint { display: none !important; }
+  html.xe-mobile #screen-player .pe-ep {
+    min-height: 54px !important;
+    margin: 0 0 4px !important;
+    padding: 5px 8px !important;
+    border: 1px solid rgba(255,255,255,.06) !important;
+    border-radius: 6px !important;
+    background: rgba(255,255,255,.045) !important;
+    box-shadow: none !important;
+  }
+  html.xe-mobile #screen-player .pe-ep.is-focused,
+  html.xe-mobile #screen-player .pe-ep.is-selected {
+    border-color: rgba(56,189,248,.32) !important;
+    border-left: 2px solid #38bdf8 !important;
+    background: rgba(37,99,235,.22) !important;
+    box-shadow: none !important;
+  }
+  html.xe-mobile #screen-player .pe-ep .pe-num {
+    width: 22px !important;
+    min-width: 22px !important;
+    margin-right: 6px !important;
+    font-size: 14px !important;
+    line-height: 18px !important;
+  }
+  html.xe-mobile #screen-player .pe-ep .pe-thumb {
+    width: 64px !important;
+    min-width: 64px !important;
+    height: 36px !important;
+    margin-right: 8px !important;
+  }
+  html.xe-mobile #screen-player .pe-ep .pe-name {
+    font-size: 12px !important;
+    line-height: 15px !important;
+  }
+  html.xe-mobile #screen-player .pe-ep .pe-meta {
+    font-size: 9px !important;
+    line-height: 12px !important;
+  }
+  html.xe-mobile #screen-player .pe-ep .pe-desc { display: none !important; }
+
+  /* Fondo real detrás de títulos y canales: más opaco que el vídeo para
+     mantener la lectura, pero todavía deja entrever la imagen. */
+  html.xe-mobile #screen-player .player-channels {
+    background: rgba(10,14,23,.74) !important;
+    -webkit-backdrop-filter: blur(5px) !important;
+    backdrop-filter: blur(5px) !important;
+    box-shadow: 3px 0 18px rgba(0,0,0,.20) !important;
+  }
+  html.xe-mobile #screen-player .pc-title {
+    background: rgba(10,14,23,.38) !important;
+    font-size: 16px !important;
+    line-height: 40px !important;
+    height: 40px !important;
+  }
+  html.xe-mobile #screen-player .pc-div {
+    top: 40px !important;
+    background: rgba(255,255,255,.15) !important;
+  }
+  html.xe-mobile #screen-player .pc-list {
+    top: 41px !important;
+    background: rgba(10,14,23,.24) !important;
+  }
+  html.xe-mobile #screen-player .pc-row {
+    background: rgba(10,14,23,.22) !important;
+    border-bottom-color: rgba(255,255,255,.10) !important;
+  }
+  html.xe-mobile #screen-player .pc-row.is-focused {
+    background: rgba(37,99,235,.38) !important;
+  }
+  html.xe-mobile #screen-player .pc-menu {
+    background: rgba(10,14,23,.42) !important;
+    border-top-color: rgba(255,255,255,.16) !important;
+  }
+}
