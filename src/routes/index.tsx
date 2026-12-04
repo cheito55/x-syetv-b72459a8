@@ -3,9 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Xuper Eclectic" },
+      { title: "X-SyEtv" },
       { name: "description", content: "TV en vivo, películas y series con reproductor integrado." },
-      { property: "og:title", content: "Xuper Eclectic" },
+      { property: "og:title", content: "X-SyEtv" },
       { property: "og:description", content: "TV en vivo, películas y series con reproductor integrado." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -27,7 +27,7 @@ function Index() {
     >
       <iframe
         src="/app/index.html"
-        title="Xuper Eclectic"
+        title="X-SyEtv"
         allow="autoplay; fullscreen; encrypted-media"
         allowFullScreen
         className="block h-full w-full border-0"
