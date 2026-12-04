@@ -11822,3 +11822,111 @@ html.xe-device-tv .live-bottom-bar {
 html.xe-device-tv .live-cats-drawer {
   top: 792px !important;
 }
+
+
+/* =============================================================================
+   GEOMETRÍA LIVE TV — PC Y TV (04/12/2026) — SEGUNDA CORRECCIÓN
+   Reubica las tres columnas y baja el inicio de la interfaz de escritorio.
+   Las reglas se limitan a PC/TV; el diseño móvil queda intacto.
+   ============================================================================= */
+
+/* En ambas pantallas, bajar el menú de funciones para que no arranque pegado
+   al borde superior. */
+html.xe-device-pc .home-tabs,
+html.xe-device-tv .home-tabs {
+  top: 166px !important;
+}
+
+/* PC: vídeo amplio, desplazado a la derecha del menú; lista de canales más
+   cerca del borde seguro y con ancho suficiente para leer sus nombres. */
+html.xe-device-pc .live-main,
+html.xe-device-pc .live-focus {
+  left: 360px !important;
+  right: 440px !important;
+  top: 52px !important;
+  width: auto !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+  max-height: 630px !important;
+}
+html.xe-device-pc .live-list {
+  top: 52px !important;
+  right: 24px !important;
+  width: 416px !important;
+  height: 820px !important;
+}
+html.xe-device-pc .live-row .row-name {
+  font-size: 26px !important;
+  line-height: 32px !important;
+  white-space: normal !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+}
+html.xe-device-pc .live-bottom-bar {
+  left: 360px !important;
+  right: 440px !important;
+  width: auto !important;
+  top: 690px !important;
+}
+html.xe-device-pc .live-cats-drawer {
+  left: 360px !important;
+  right: 440px !important;
+  width: auto !important;
+  top: 752px !important;
+}
+
+/* PC: las portadas comienzan después de la columna lateral; ningún título
+   del menú queda por encima de las carátulas. */
+html.xe-device-pc .carousel-section {
+  width: calc(100% - 360px) !important;
+  margin-left: 360px !important;
+  margin-right: 0 !important;
+  padding-left: 24px !important;
+  padding-right: 30px !important;
+  box-sizing: border-box !important;
+}
+
+/* TV: conservar un vídeo apenas más pequeño que el anterior, pero correrlo
+   a la derecha para despejar el menú y el selector lateral. */
+html.xe-device-tv .live-main,
+html.xe-device-tv .live-focus {
+  left: 370px !important;
+  right: 460px !important;
+  top: 52px !important;
+  width: auto !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+  max-height: 615px !important;
+}
+html.xe-device-tv .live-list {
+  top: 52px !important;
+  right: 24px !important;
+  width: 440px !important;
+  height: 820px !important;
+}
+html.xe-device-tv .live-row .row-name {
+  font-size: 27px !important;
+  line-height: 33px !important;
+  white-space: normal !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+}
+html.xe-device-tv .live-bottom-bar {
+  left: 370px !important;
+  right: 460px !important;
+  width: auto !important;
+  top: 684px !important;
+  height: 52px !important;
+}
+html.xe-device-tv .live-cats-drawer {
+  left: 370px !important;
+  right: 460px !important;
+  width: auto !important;
+  top: 746px !important;
+}
