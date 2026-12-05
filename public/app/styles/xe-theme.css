@@ -12543,140 +12543,313 @@ html.xe-mobile-landscape-rot #screen-player .player-episodes {
 }
 
 
-/* TV: panel de ajustes compacto y navegación remota estable en pantalla completa. */
+/* TV: panel de ajustes compacto, menú lateral limpio y barra VOD inferior con D-pad. */
 html.xe-device-tv .dialog-playsettings-box {
-  top: 170px !important;
-  width: 1000px !important;
-  height: 740px !important;
-  margin-left: -500px !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: min(1020px, 90vw) !important;
+  height: auto !important;
+  max-height: 86vh !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
   border-radius: 14px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
 }
 html.xe-device-tv .dps-header {
-  height: 66px !important;
-  line-height: 66px !important;
-  font-size: 24px !important;
+  height: 54px !important;
+  line-height: 54px !important;
+  font-size: 21px !important;
+  flex-shrink: 0 !important;
 }
 html.xe-device-tv .dps-body {
-  padding: 26px 28px 18px !important;
+  padding: 18px 26px 14px !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  box-sizing: border-box !important;
+  scrollbar-width: none !important;
+}
+html.xe-device-tv #dialog-playsettings .dps-body::-webkit-scrollbar,
+html.xe-device-tv #dialog-playsettings .dps-options::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+html.xe-device-tv .dps-row {
+  height: auto !important;
+  min-height: 44px !important;
+  margin-bottom: 12px !important;
+  align-items: center !important;
 }
 html.xe-device-tv #dps-row-audio,
+html.xe-device-tv #dps-row-quality,
 html.xe-device-tv #dps-row-lang,
 html.xe-device-tv #dps-row-size {
-  height: 52px !important;
-  margin-bottom: 22px !important;
+  height: auto !important;
+  min-height: 44px !important;
+  margin-bottom: 12px !important;
 }
 html.xe-device-tv #dps-row-switch {
-  height: 40px !important;
-  margin-bottom: 18px !important;
+  height: auto !important;
+  min-height: 36px !important;
+  margin-bottom: 12px !important;
 }
 html.xe-device-tv #dps-row-style {
-  height: 52px !important;
+  height: auto !important;
+  min-height: 44px !important;
+  margin-bottom: 0 !important;
 }
 html.xe-device-tv .dps-label {
-  width: 132px !important;
-  min-width: 132px !important;
-  font-size: 19px !important;
+  width: 124px !important;
+  min-width: 124px !important;
+  font-size: 16px !important;
+  line-height: 1.2 !important;
+}
+html.xe-device-tv .dps-options {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  overflow: visible !important;
+  padding: 2px 0 !important;
+  scrollbar-width: none !important;
 }
 html.xe-device-tv .dps-btn {
-  width: 190px !important;
-  min-width: 190px !important;
-  height: 46px !important;
-  margin-right: 14px !important;
-  padding: 0 18px !important;
+  width: auto !important;
+  min-width: 146px !important;
+  max-width: 240px !important;
+  height: 40px !important;
+  margin-right: 0 !important;
+  padding: 0 20px !important;
   border-radius: 9px !important;
-  font-size: 18px !important;
+  font-size: 15px !important;
+  line-height: 1.1 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+html.xe-device-tv .dps-btn.is-selected {
+  padding: 0 36px 0 18px !important;
 }
 html.xe-device-tv .dps-btn.is-selected::after {
-  right: 8px !important;
-  width: 20px !important;
-  height: 20px !important;
-  margin-top: -10px !important;
-  font-size: 12px !important;
-  line-height: 20px !important;
+  right: 10px !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin-top: -9px !important;
+  font-size: 11px !important;
+  line-height: 18px !important;
 }
 html.xe-device-tv .dps-switch {
-  width: 78px !important;
-  height: 36px !important;
-  margin-left: 12px !important;
+  width: 72px !important;
+  height: 34px !important;
+  margin-left: 0 !important;
 }
 html.xe-device-tv .dps-switch .dps-switch-dot {
-  width: 28px !important;
-  height: 28px !important;
+  width: 26px !important;
+  height: 26px !important;
 }
 html.xe-device-tv .dps-switch .dps-switch-text {
-  font-size: 14px !important;
-  line-height: 36px !important;
+  font-size: 13px !important;
+  line-height: 34px !important;
 }
 html.xe-device-tv .dps-footer {
-  height: 58px !important;
-  margin-bottom: 8px !important;
+  height: 62px !important;
+  margin: 0 !important;
+  padding: 8px 0 12px !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
 }
 html.xe-device-tv .dps-exit-btn {
-  width: 280px !important;
+  width: 230px !important;
+  height: 42px !important;
+  font-size: 17px !important;
+}
+html.xe-device-tv .psv-title {
+  font-size: 16px !important;
+  margin-bottom: 10px !important;
+}
+html.xe-device-tv .psv-btn {
+  width: auto !important;
+  min-width: 156px !important;
   height: 48px !important;
-  font-size: 20px !important;
+  padding: 0 20px !important;
+  font-size: 16px !important;
+  border-radius: 8px !important;
+}
+html.xe-device-tv #psv-btn-p1,
+html.xe-device-tv #psv-btn-p2 {
+  min-width: 190px !important;
+  padding: 0 20px !important;
+  font-size: 16px !important;
 }
 
-/* TV: un solo resaltado visible en el elemento enfocado del menú lateral. */
-html.xe-device-tv .tab-item.is-selected:not(.is-focused) .tab-pill {
+/* TV: un único selector en el menú lateral sin encimarse sobre las tarjetas bento. */
+html.xe-device-tv .home-sidebar-bg {
+  width: 256px !important;
+}
+html.xe-device-tv .home-tabs,
+html.xe-device-tv .home-tabs.is-collapsed,
+html.xe-device-tv .home-tabs.is-expanded {
+  left: 0 !important;
+  top: 162px !important;
+  width: 224px !important;
+}
+html.xe-device-tv .home-tabs .tab-item,
+html.xe-device-tv .home-tabs.is-collapsed .tab-item,
+html.xe-device-tv .home-tabs.is-expanded .tab-item {
+  width: 224px !important;
+  height: 68px !important;
+}
+html.xe-device-tv .home-tabs .tab-item .tab-pill {
   display: none !important;
 }
-html.xe-device-tv .tab-item.is-focused .tab-pill {
-  left: 40px !important;
-  width: 250px !important;
-  height: 66px !important;
-  top: 1px !important;
+html.xe-device-tv .home-tabs .tab-item::before {
+  left: 14px !important;
+  top: 6px !important;
+  bottom: 6px !important;
+  width: 196px !important;
   border-radius: 12px !important;
-  box-shadow: 0 3px 14px rgba(0,230,118,.28) !important;
 }
-html.xe-device-tv .tab-item.is-focused .tab-icon,
-html.xe-device-tv .tab-item.is-focused .tab-title {
+html.xe-device-tv .home-tabs .tab-item .tab-icon,
+html.xe-device-tv .home-tabs.is-collapsed .tab-item .tab-icon {
+  left: 28px !important;
+  top: 19px !important;
+  width: 30px !important;
+  height: 30px !important;
+  z-index: 3 !important;
+}
+html.xe-device-tv .home-tabs .tab-item .tab-icon svg,
+html.xe-device-tv .home-tabs.is-collapsed .tab-item .tab-icon svg {
+  width: 30px !important;
+  height: 30px !important;
+}
+html.xe-device-tv .home-tabs .tab-item .tab-title,
+html.xe-device-tv .home-tabs.is-collapsed .tab-item .tab-title {
+  left: 68px !important;
+  top: 0 !important;
+  width: 134px !important;
+  height: 68px !important;
+  line-height: 68px !important;
+  font-size: 21px !important;
   z-index: 3 !important;
 }
 
-/* TV: dejar únicamente Volver, Ajustes y Maximizar bajo la barra de tiempo.
-   El botón de maximizar conserva el SVG compacto que alterna en móvil. */
-html.xe-device-tv #screen-player .player-touch-bar {
-  top: auto !important;
-  left: 50% !important;
-  right: auto !important;
-  bottom: 112px !important;
-  width: min(760px, 72%) !important;
-  transform: translateX(-50%) !important;
-  justify-content: center !important;
-  gap: 18px !important;
-  z-index: 640 !important;
-}
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-playpause,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-channels,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-prev,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-next,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fav,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-episodes {
-  display: none !important;
-}
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-back,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-settings,
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen {
+/* Detalle VOD: ícono Maximizar del móvil en Pantalla completa y aire para "Más". */
+html:not(.xe-mobile) #detail-buttons .detail-btn {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  min-width: 150px !important;
-  height: 48px !important;
-  padding: 0 20px !important;
-  font-size: 18px !important;
-  line-height: 1 !important;
+  gap: 10px !important;
+  padding: 0 24px !important;
 }
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen {
-  min-width: 58px !important;
-  width: 58px !important;
-  padding: 0 !important;
-  margin-left: 0 !important;
+html:not(.xe-mobile) #detail-buttons .detail-btn img {
+  margin: 0 !important;
+  height: 30px !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
 }
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen svg {
-  width: 25px !important;
-  height: 25px !important;
+html:not(.xe-mobile) #detail-buttons .detail-btn .detail-btn-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 26px !important;
+  height: 26px !important;
+  flex: 0 0 26px !important;
+  color: #ffffff !important;
 }
-html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen span {
+html:not(.xe-mobile) #detail-buttons .detail-btn .detail-btn-icon svg {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+html:not(.xe-mobile) .detail-synopsis .text {
+  padding-right: 76px !important;
+  box-sizing: border-box !important;
+}
+html:not(.xe-mobile) .detail-more {
+  background: rgba(16, 21, 34, 0.94) !important;
+  color: var(--xe-m-accent-hi) !important;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+}
+
+/* Reproductor VOD en TV: ocultar barra superior duplicada y ubicar Volver + Ajustes bajo la seekbar. */
+html:not(.xe-device-tv) #vod-btn-back,
+html:not(.xe-device-tv) #vod-btn-settings,
+html:not(.xe-device-tv) #vod-btn-episodes,
+#screen-player.is-mini #vod-btn-back,
+#screen-player.is-mini #vod-btn-settings,
+#screen-player.is-mini #vod-btn-episodes,
+#screen-player.is-vod:not(.is-series) #vod-btn-episodes {
   display: none !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-touch-bar {
+  display: none !important;
+  pointer-events: none !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar {
+  height: 170px !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-infobar-content {
+  left: 44px !important;
+  right: 44px !important;
+  bottom: 22px !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar.is-active .vod-bottom-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 14px !important;
+  min-height: 46px !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-web-controls,
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-right-controls {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex: 0 0 auto !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-ctrl-btn {
+  width: auto !important;
+  min-width: 48px !important;
+  height: 44px !important;
+  padding: 0 15px !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  border-radius: 10px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-ctrl-btn.vod-ctrl-pp,
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-ctrl-btn.vod-ctrl-max {
+  width: 48px !important;
+  min-width: 48px !important;
+  padding: 0 !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-ctrl-btn.vod-ctrl-max svg {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  max-height: 22px !important;
+  flex: 0 0 22px !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-ctrl-btn.is-focused {
+  background: #3a66fe !important;
+  border-color: #8da8ff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(141,168,255,.35), 0 6px 18px rgba(58,102,254,.4) !important;
+  transform: scale(1.05) !important;
+}
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-infobar-title {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  font-size: 22px !important;
+  line-height: 28px !important;
+  text-align: center !important;
+  padding: 0 10px !important;
 }
