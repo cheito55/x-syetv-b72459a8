@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261205d">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261205e">
 <script>
   window.__xuperErrors = [];
   window.onerror = function(msg, url, line, col, err) {
@@ -153,6 +153,7 @@
           </div>
           <div class="hm-header-title">Mi Espacio</div>
         </div>
+        <button type="button" class="hm-tool-btn hm-back-btn hm-sidebar-back focusable" id="hm-touch-back" aria-label="Volver">← Volver</button>
         <nav class="hm-menu" id="hm-menu">
           <div class="hm-tab-item focusable is-selected" data-tab="history" id="hm-tab-history">
             <span class="hm-tab-icon">
@@ -202,7 +203,7 @@
           </div>
           <div class="hm-tools-right">
             <span class="hm-total-count" id="hm-total-count">Total 0</span>
-            <button type="button" class="hm-tool-btn hm-back-btn focusable" id="hm-touch-back" aria-label="Volver">← Volver</button>
+            
           </div>
         </header>
 
@@ -588,8 +589,8 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 <script src="store/xe-runtime-cfg.js"></script>
 
 <!-- Shell Bridge & Controller -->
-<script src="core/shell/xe-bridge.js?v=20261205d"></script>
-<script src="core/shell/xe-controller.js?v=20261205d"></script>
+<script src="core/shell/xe-bridge.js?v=20261205e"></script>
+<script src="core/shell/xe-controller.js?v=20261205e"></script>
 <script src="core/shell/xe-tv-pwa.js?v=20261205a"></script>
 </body>
 </html>
