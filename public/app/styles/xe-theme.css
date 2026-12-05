@@ -12541,3 +12541,142 @@ html.xe-mobile-landscape-rot #screen-player .player-episodes {
   -webkit-backdrop-filter: blur(5px) !important;
   backdrop-filter: blur(5px) !important;
 }
+
+
+/* TV: panel de ajustes compacto y navegación remota estable en pantalla completa. */
+html.xe-device-tv .dialog-playsettings-box {
+  top: 170px !important;
+  width: 1000px !important;
+  height: 740px !important;
+  margin-left: -500px !important;
+  border-radius: 14px !important;
+}
+html.xe-device-tv .dps-header {
+  height: 66px !important;
+  line-height: 66px !important;
+  font-size: 24px !important;
+}
+html.xe-device-tv .dps-body {
+  padding: 26px 28px 18px !important;
+}
+html.xe-device-tv #dps-row-audio,
+html.xe-device-tv #dps-row-lang,
+html.xe-device-tv #dps-row-size {
+  height: 52px !important;
+  margin-bottom: 22px !important;
+}
+html.xe-device-tv #dps-row-switch {
+  height: 40px !important;
+  margin-bottom: 18px !important;
+}
+html.xe-device-tv #dps-row-style {
+  height: 52px !important;
+}
+html.xe-device-tv .dps-label {
+  width: 132px !important;
+  min-width: 132px !important;
+  font-size: 19px !important;
+}
+html.xe-device-tv .dps-btn {
+  width: 190px !important;
+  min-width: 190px !important;
+  height: 46px !important;
+  margin-right: 14px !important;
+  padding: 0 18px !important;
+  border-radius: 9px !important;
+  font-size: 18px !important;
+}
+html.xe-device-tv .dps-btn.is-selected::after {
+  right: 8px !important;
+  width: 20px !important;
+  height: 20px !important;
+  margin-top: -10px !important;
+  font-size: 12px !important;
+  line-height: 20px !important;
+}
+html.xe-device-tv .dps-switch {
+  width: 78px !important;
+  height: 36px !important;
+  margin-left: 12px !important;
+}
+html.xe-device-tv .dps-switch .dps-switch-dot {
+  width: 28px !important;
+  height: 28px !important;
+}
+html.xe-device-tv .dps-switch .dps-switch-text {
+  font-size: 14px !important;
+  line-height: 36px !important;
+}
+html.xe-device-tv .dps-footer {
+  height: 58px !important;
+  margin-bottom: 8px !important;
+}
+html.xe-device-tv .dps-exit-btn {
+  width: 280px !important;
+  height: 48px !important;
+  font-size: 20px !important;
+}
+
+/* TV: un solo resaltado visible en el elemento enfocado del menú lateral. */
+html.xe-device-tv .tab-item.is-selected:not(.is-focused) .tab-pill {
+  display: none !important;
+}
+html.xe-device-tv .tab-item.is-focused .tab-pill {
+  left: 40px !important;
+  width: 250px !important;
+  height: 66px !important;
+  top: 1px !important;
+  border-radius: 12px !important;
+  box-shadow: 0 3px 14px rgba(0,230,118,.28) !important;
+}
+html.xe-device-tv .tab-item.is-focused .tab-icon,
+html.xe-device-tv .tab-item.is-focused .tab-title {
+  z-index: 3 !important;
+}
+
+/* TV: dejar únicamente Volver, Ajustes y Maximizar bajo la barra de tiempo.
+   El botón de maximizar conserva el SVG compacto que alterna en móvil. */
+html.xe-device-tv #screen-player .player-touch-bar {
+  top: auto !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 112px !important;
+  width: min(760px, 72%) !important;
+  transform: translateX(-50%) !important;
+  justify-content: center !important;
+  gap: 18px !important;
+  z-index: 640 !important;
+}
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-playpause,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-channels,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-prev,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-next,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fav,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-episodes {
+  display: none !important;
+}
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-back,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-settings,
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 150px !important;
+  height: 48px !important;
+  padding: 0 20px !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+}
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen {
+  min-width: 58px !important;
+  width: 58px !important;
+  padding: 0 !important;
+  margin-left: 0 !important;
+}
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen svg {
+  width: 25px !important;
+  height: 25px !important;
+}
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen span {
+  display: none !important;
+}
