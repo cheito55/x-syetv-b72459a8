@@ -13270,3 +13270,11 @@ html.xe-device-tv .lcs-input-box.has-native.is-typing {
   box-shadow: 0 0 16px rgba(14,165,233,.32) !important;
 }
 .kb-back { left: 60.75px; right: auto; width: 478.5px; text-align: center; }
+
+.hm-sidebar .hm-sidebar-back {
+  align-self: flex-start;
+  width: 100%;
+  min-height: 58px;
+  margin: -24px 0 22px;
+  justify-content: center;
+}
