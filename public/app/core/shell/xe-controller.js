@@ -4234,7 +4234,7 @@ function initRemoteDpadAuthorization(){
   var samsungLinuxBox=/SamsungBrowser/i.test(ua)&&/Linux/i.test(ua)&&noTouch&&landscape;
   var nonMobileAndroid=/Android/i.test(ua)&&!/Android.*Mobile|Mobi/i.test(ua)&&landscape&&(wide||noTouch);
   var tvCandidate=explicitTV||androidBox||samsungLinuxBox||nonMobileAndroid||(document.documentElement&&document.documentElement.classList.contains("xe-device-tv"));
-  window.__xsyetvDpadAvailable=!!tvCandidate;
+  window.__xsyetvDpadAvailable=!!tvCandidate;document.documentElement.classList.toggle("xe-device-tv",!!tvCandidate);
   var oldBtn=document.getElementById("xsyetv-dpad-authorize");
   if(oldBtn)oldBtn.remove();
   var saved=null;try{saved=localStorage.getItem("xuper.dpad_enabled");}catch(_){}
