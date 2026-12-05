@@ -1987,7 +1987,7 @@ function ejecutarBusqueda() {
         return scB - scA;
       });
       Xt(combined);
-      if (combined.length > 0) {
+      if (combined.length > 0 && !document.documentElement.classList.contains("xe-device-tv")) {
         var first = Be(ne);
         if (first && !xeNativeSearchActive()) Fe(first);
       }
@@ -1999,7 +1999,7 @@ function ejecutarBusqueda() {
       return scoreSearchMatch(b, qNorm, qStrip) - scoreSearchMatch(a, qNorm, qStrip);
     });
     Xt(localResults);
-    if (localResults.length > 0) {
+    if (localResults.length > 0 && !document.documentElement.classList.contains("xe-device-tv")) {
       var first = Be(ne);
       if (first && !xeNativeSearchActive()) Fe(first);
     }
@@ -3594,7 +3594,7 @@ function setupLiveTvExternalBottomBar(container){
     if("right" === dir) return liveBtnSearch && Fe(liveBtnSearch), !0;
     if("up" === dir) return X && Fe(X), !0;
     if("down" === dir){
-      if(isLiveCatsOpen && liveCatsDrawer && liveCatsDrawer.firstChild) return Fe(liveCatsDrawer.firstChild), !0;
+      if(liveCatsDrawer && liveCatsDrawer.firstChild) return Fe(liveCatsDrawer.firstChild), !0;
       return !0;
     }
     return !1;
@@ -3650,22 +3650,35 @@ function setupLiveTvExternalBottomBar(container){
   var drawer = n("div", "live-cats-drawer scrollable");
   container.appendChild(drawer);
   liveCatsDrawer = drawer;
-}
-
-function toggleLiveCategoriesDrawer(){
-  isLiveCatsOpen = !isLiveCatsOpen;
-  if(!liveCatsDrawer) return;
-  liveCatsDrawer.classList.toggle("is-active", isLiveCatsOpen);
-  if(isLiveCatsOpen){
+  if(document.documentElement.classList.contains("xe-device-tv")){
+    isLiveCatsOpen = !0;
+    liveCatsDrawer.classList.add("is-active");
     renderLiveCategoriesDrawerPills();
   }
 }
 
-function closeLiveCategoriesBar(){
-  isLiveCatsOpen = !1;
-  if(liveCatsDrawer){
-    liveCatsDrawer.classList.remove("is-active");
+function toggleLiveCategoriesDrawer(){
+  if(!liveCatsDrawer) return;
+  if(document.documentElement.classList.contains("xe-device-tv")){
+    isLiveCatsOpen = !0;
+    liveCatsDrawer.classList.add("is-active");
+    renderLiveCategoriesDrawerPills();
+    if(liveCatsDrawer.firstChild) Fe(liveCatsDrawer.firstChild);
+    return;
   }
+  isLiveCatsOpen = !isLiveCatsOpen;
+  liveCatsDrawer.classList.toggle("is-active", isLiveCatsOpen);
+  if(isLiveCatsOpen) renderLiveCategoriesDrawerPills();
+}
+
+function closeLiveCategoriesBar(){
+  if(document.documentElement.classList.contains("xe-device-tv")){
+    isLiveCatsOpen = !0;
+    if(liveCatsDrawer) liveCatsDrawer.classList.add("is-active");
+    return;
+  }
+  isLiveCatsOpen = !1;
+  if(liveCatsDrawer) liveCatsDrawer.classList.remove("is-active");
   if(liveBtnCats) Fe(liveBtnCats);
 }
 
@@ -3711,7 +3724,7 @@ function renderLiveCategoriesDrawerPills(){
       pill._cat = cat;
       pill._activate = function(){
         rt = cat;
-        closeLiveCategoriesBar();
+        if(!document.documentElement.classList.contains("xe-device-tv")) closeLiveCategoriesBar();
         gt(cat, function(){
           Ct(!1);
           if(z.length) St(0, !0);
@@ -3729,6 +3742,11 @@ function renderLiveCategoriesDrawerPills(){
         }
         if("up" === dir){
           return liveBtnCats && Fe(liveBtnCats), !0;
+        }
+        if("down" === dir){
+          var firstChannel = Me && Me.length ? (Me.filter(function(x){return x._channel===ke.channel;})[0] || Me[0]) : null;
+          if(firstChannel) Fe(firstChannel);
+          return !0;
         }
         return !1;
       };
