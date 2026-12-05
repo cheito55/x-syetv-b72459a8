@@ -1832,13 +1832,13 @@ div, section, span { outline: none; }
 .pb-opt.is-checked .radio { display: block; }
 
 .sp-subtitle-h {
-  position: absolute; left: 52px; top: 490px;
+  position: absolute; left: 52px; top: 588px;
   width: 212px; height: 51px;
   font-size: 36px; line-height: 51px; font-weight: 700; color: #f8fafc;
 }
 .sp-switch {
   position: absolute;
-  left: 264px; top: 490px;
+  left: 264px; top: 588px;
   width: 106px; height: 51px;
   background-position: center center;
   background-repeat: no-repeat;
@@ -13269,14 +13269,25 @@ html.xe-device-tv .lcs-input-box.has-native.is-typing {
   border-color: #38bdf8 !important;
   box-shadow: 0 0 16px rgba(14,165,233,.32) !important;
 }
-.kb-back { left: 60.75px; right: auto; width: 478.5px; text-align: center; }
+html.xe-device-tv .kb-back { left: 60.75px; right: auto; width: 478.5px; text-align: center; }
 
-.hm-sidebar .hm-sidebar-back {
+html.xe-device-tv .hm-sidebar .hm-sidebar-back {
   align-self: flex-start;
   width: 100%;
   min-height: 58px;
   margin: -24px 0 22px;
   justify-content: center;
+}
+html.xe-device-tv .sp-subtitle-h { top:490px !important; }
+html.xe-device-tv .sp-switch { top:490px !important; }
+html:not(.xe-device-tv) .hm-sidebar .hm-sidebar-header { order:0; }
+html:not(.xe-device-tv) .hm-sidebar .hm-menu { order:1; }
+html:not(.xe-device-tv) .hm-sidebar .hm-sidebar-back {
+  order:2;
+  margin: auto 0 0;
+  width:100%;
+  min-height:58px;
+  justify-content:center;
 }
 
 /* TV-only refinements: persistent live categories, player layout and a single blue focus language. */
