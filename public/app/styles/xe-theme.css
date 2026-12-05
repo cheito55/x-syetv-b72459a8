@@ -13305,3 +13305,36 @@ html.xe-device-tv .dps-switch.is-focused { outline:3px solid #3a66fe!important; 
 html.xe-device-tv .sp-switch.is-focused { outline:3px solid #3a66fe!important; outline-offset:3px!important; box-shadow:none!important; }
 html.xe-device-tv .lcs-kb-key.is-focused,
 html.xe-device-tv .kb-key.is-focused { background-color:#2f55e0!important; color:#fff!important; border-color:#8da8ff!important; box-shadow:0 0 12px rgba(58,102,254,.38)!important; }
+
+/* TV: eliminate the last legacy green tint in selected/focused category selectors. */
+html.xe-device-tv .tab-item .tab-pill,
+html.xe-device-tv .hm-tab-item.is-focused {
+  background: linear-gradient(90deg,#2f55e0 0%,#3a66fe 100%) !important;
+}
+html.xe-device-tv .live-cat-pill.is-selected,
+html.xe-device-tv .pc-cat-pill.is-selected,
+html.xe-device-tv .psv-btn.is-selected,
+html.xe-device-tv .psv-season-btn.is-selected,
+html.xe-device-tv .psv-group-btn.is-selected {
+  border-color: rgba(58,102,254,.72) !important;
+  box-shadow: 0 0 10px rgba(58,102,254,.18) !important;
+}
+html.xe-device-tv .live-cat-pill.is-selected,
+html.xe-device-tv .pc-cat-pill.is-selected {
+  color: #dbeafe !important;
+  background: rgba(58,102,254,.20) !important;
+}
+html.xe-device-tv .live-row.is-focused,
+html.xe-device-tv .pc-row.is-focused {
+  background: linear-gradient(90deg,rgba(58,102,254,.82),rgba(58,102,254,.14)) !important;
+  box-shadow: inset 4px 0 0 #3a66fe !important;
+}
+html.xe-device-tv .psv-btn.is-focused,
+html.xe-device-tv .psv-season-btn.is-focused,
+html.xe-device-tv .psv-group-btn.is-focused,
+html.xe-device-tv .dps-btn.is-focused {
+  background: linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%) !important;
+  color: #fff !important;
+  border-color: #8da8ff !important;
+  box-shadow: 0 0 0 2px rgba(141,168,255,.25),0 6px 18px rgba(58,102,254,.32) !important;
+}
