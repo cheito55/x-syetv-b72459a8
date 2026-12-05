@@ -12547,9 +12547,10 @@ html.xe-mobile-landscape-rot #screen-player .player-episodes {
 html.xe-device-tv .dialog-playsettings-box {
   top: 50% !important;
   left: 50% !important;
-  width: min(1020px, 90vw) !important;
+  /* px del lienzo escalado (#app); vw/vh medían el viewport real y encogían el panel. */
+  width: 1020px !important;
   height: auto !important;
-  max-height: 86vh !important;
+  max-height: 900px !important;
   margin: 0 !important;
   transform: translate(-50%, -50%) !important;
   border-radius: 14px !important;
@@ -12853,3 +12854,98 @@ html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-vod-infobar .vod-i
   text-align: center !important;
   padding: 0 10px !important;
 }
+
+/* ===== TV: correcciones (selector único, controles VOD, episodios) ===== */
+
+/* Menú lateral: la píldora (::before) es el único selector. Sin el contorno
+   rectangular del foco, que se dibujaba encima/desfasado de la píldora. */
+html.xe-device-tv .home-tabs .tab-item,
+html.xe-device-tv .home-tabs .tab-item.is-focused,
+html.xe-device-tv .home-tabs .tab-item:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+/* El foco nativo del navegador no debe pintar un segundo selector: solo
+   .is-focused (el foco del mando que maneja la app) muestra el contorno. */
+html.xe-device-tv .focusable:focus:not(.is-focused) {
+  outline: none !important;
+}
+
+/* Diálogo de ajustes: separar la muestra "Aa" del texto en "Fondo negro". */
+html.xe-device-tv .dps-btn .dps-color-preview {
+  margin-right: 8px !important;
+}
+
+/* Reproductor VOD maximizado: debajo de la barra solo Volver, Episodios (series) y Ajustes.
+   Pausa / ±10 s siguen en el mando (OK, izquierda/derecha). */
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) #vod-btn-playpause,
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) #vod-btn-rw,
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) #vod-btn-ff,
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) #vod-btn-fullscreen,
+html.xe-device-tv #screen-player.is-vod:not(.is-mini) .vod-infobar-tips {
+  display: none !important;
+}
+
+/* Selector de episodios en TV: panel angosto, centrado y translúcido sobre el vídeo. */
+html.xe-device-tv #screen-player .player-episodes {
+  left: 0 !important;
+  right: 0 !important;
+  width: 780px !important;
+  height: 640px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding: 26px 34px 20px !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(255,255,255,.14) !important;
+  border-bottom: 0 !important;
+  border-radius: 18px 18px 0 0 !important;
+  background: rgba(10,14,22,.58) !important;
+  box-shadow: 0 -12px 40px rgba(0,0,0,.45) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  backdrop-filter: blur(6px) !important;
+}
+html.xe-device-tv #screen-player .pe-head { margin-bottom: 10px !important; }
+html.xe-device-tv #screen-player .pe-title { font-size: 30px !important; line-height: 36px !important; }
+html.xe-device-tv #screen-player .pe-sub { font-size: 17px !important; line-height: 22px !important; }
+html.xe-device-tv #screen-player .pe-seasons-col,
+html.xe-device-tv #screen-player .pe-seasons {
+  height: 62px !important;
+  min-height: 62px !important;
+  margin-bottom: 10px !important;
+}
+html.xe-device-tv #screen-player .pe-season {
+  height: 48px !important;
+  padding: 0 22px !important;
+  font-size: 19px !important;
+}
+html.xe-device-tv #screen-player .pe-col-label { font-size: 14px !important; margin-bottom: 8px !important; }
+html.xe-device-tv #screen-player .pe-episodes { padding-right: 6px !important; }
+html.xe-device-tv #screen-player .pe-ep {
+  min-height: 72px !important;
+  padding: 8px 14px !important;
+  margin-bottom: 6px !important;
+  background: rgba(255,255,255,.05) !important;
+  border-bottom-color: rgba(255,255,255,.06) !important;
+}
+html.xe-device-tv #screen-player .pe-ep.is-current {
+  background: rgba(56,189,248,.16) !important;
+}
+html.xe-device-tv #screen-player .pe-ep.is-focused {
+  background: linear-gradient(135deg, rgba(14,165,233,.88) 0%, rgba(37,99,235,.88) 100%) !important;
+  border-left-color: #ffffff !important;
+}
+html.xe-device-tv #screen-player .pe-ep .pe-num {
+  width: 40px !important;
+  min-width: 40px !important;
+  font-size: 22px !important;
+}
+html.xe-device-tv #screen-player .pe-ep .pe-thumb {
+  width: 96px !important;
+  min-width: 96px !important;
+  height: 54px !important;
+  margin-right: 14px !important;
+}
+html.xe-device-tv #screen-player .pe-ep .pe-name { font-size: 19px !important; line-height: 24px !important; }
+html.xe-device-tv #screen-player .pe-ep .pe-meta { font-size: 14px !important; line-height: 18px !important; }
+html.xe-device-tv #screen-player .pe-ep .pe-desc { display: none !important; }
+html.xe-device-tv #screen-player .pe-hint { margin-top: 8px !important; font-size: 14px !important; }

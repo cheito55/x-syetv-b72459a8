@@ -5,7 +5,12 @@
   var landscape = (window.innerWidth || screen.width || 0) >= (window.innerHeight || screen.height || 0);
   var noTouch = navigator.maxTouchPoints === 0;
   var androidTvLike = (/Android/i.test(ua) || (/SamsungBrowser/i.test(ua) && /Linux/i.test(ua))) && noTouch && landscape;
-  if (tvUa || androidTvLike) {
+  var bridgeTv = false;
+  try {
+    bridgeTv = typeof window.__xeDetectDeviceKind === 'function' &&
+      window.__xeDetectDeviceKind(window.innerWidth || screen.width || 0, window.innerHeight || screen.height || 0) === 'tv';
+  } catch (_) {}
+  if (tvUa || androidTvLike || bridgeTv) {
     document.documentElement.classList.add('xe-tv-mode');
     document.documentElement.setAttribute('data-xe-input-mode', 'remote');
   }
