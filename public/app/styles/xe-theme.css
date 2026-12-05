@@ -13039,3 +13039,38 @@ html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer.size-big .player-sub
   .xuper-resume-actions { flex-direction: column !important; }
   .xuper-resume-btn { width: 100% !important; }
 }
+
+/* =============================================================================
+   TV / PC · SUBTÍTULOS DEL MINI DENTRO DEL VIDEO (05/12/2026)
+   Debajo de la ventana (top:530px) tapaban "Favorito" / "Resolución". Ahora van
+   al pie del propio video (765x430 en right:80px, top:92px), justo encima de
+   la barra de tiempo cuando está visible.
+   ============================================================================= */
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer {
+  top: 92px !important;
+  height: 430px !important;
+  max-height: none !important;
+  bottom: auto !important;
+  z-index: 25;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer .player-subtitles-text {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94% !important;
+  box-sizing: border-box;
+  transition: bottom .2s ease;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active ~ .player-subtitles .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active ~ #subtitle-layer .player-subtitles-text {
+  bottom: 56px;
+}
+/* Maximizado (TV): sin barra, el texto baja al pie del video; con barra queda encima. */
+html.xe-device-tv #screen-player:not(.is-mini) .player-vod-infobar:not(.is-active) ~ .player-subtitles:not(.shift-up),
+html.xe-device-tv #screen-player:not(.is-mini) .player-vod-infobar:not(.is-active) ~ #subtitle-layer:not(.shift-up) {
+  bottom: 56px;
+}
