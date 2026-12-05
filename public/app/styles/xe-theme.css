@@ -13282,6 +13282,7 @@ html.xe-device-tv .lcs-input-box.has-native.is-typing {
 /* TV-only refinements: persistent live categories, player layout and a single blue focus language. */
 html.xe-device-tv #screen-home .live-cats-drawer { left:192px!important; top:12px!important; width:1687px!important; height:52px!important; display:flex!important; z-index:35!important; }
 html.xe-device-tv #screen-home .live-main { top:78px!important; }
+html.xe-device-tv #screen-home .live-focus { top:78px!important; }
 html.xe-device-tv #screen-home .live-list { top:78px!important; }
 html.xe-device-tv #screen-home .live-bottom-bar { top:815px!important; }
 html.xe-device-tv .live-cat-pill.is-selected { color:#dbeafe!important; background:rgba(58,102,254,.22)!important; border-color:rgba(58,102,254,.72)!important; box-shadow:0 0 12px rgba(58,102,254,.18)!important; }
