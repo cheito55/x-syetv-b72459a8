@@ -2807,8 +2807,12 @@ function updatePsvAudio(){var row=r("psv-audio-row");if(!row)return;var wasInRow
     if(/es|spa|castell|latino/.test(normL))hasSpanish=true;
     if(/en|eng|ingl/.test(normL))hasEnglish=true;
   }
-  if(!hasSpanish)add({lang:"es-lat",label:"Español Latino",url:"media/subs/es.vtt",format:"vtt"});
-  if(!hasEnglish)add({lang:"en",label:"Inglés",url:"media/subs/en.vtt",format:"vtt"});
+  /* En TV no ofrecer pistas de demostración como si fueran subtítulos reales
+     de la película: es.vtt/en.vtt contienen texto genérico y desincronizado. */
+  if(!document.documentElement.classList.contains("xe-device-tv")){
+    if(!hasSpanish)add({lang:"es-lat",label:"Español Latino",url:"media/subs/es.vtt",format:"vtt"});
+    if(!hasEnglish)add({lang:"en",label:"Inglés",url:"media/subs/en.vtt",format:"vtt"});
+  }
   return list;
 }
 function toggleSubtitles(){
