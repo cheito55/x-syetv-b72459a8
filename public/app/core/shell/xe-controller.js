@@ -3685,6 +3685,8 @@ function closeLiveCategoriesBar(){
 
 function renderLiveCategoriesDrawerPills(){
   if(!liveCatsDrawer) return;
+  var hadDrawerFocus=!!(ke.focus&&s(ke.focus,".live-cats-drawer"));
+  var oldFocusCat=hadDrawerFocus&&ke.focus._cat?ke.focus._cat.id:null;
   o(liveCatsDrawer);
   var raw = (nt && nt.length) ? nt : [{id:"favorites",name:"Favoritos",isFavorite:true},{id:76182,name:"Todos"},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"}];
   var cats = [];
@@ -3757,11 +3759,13 @@ function renderLiveCategoriesDrawerPills(){
   }
   if(pills.length){
     var sel = pills.filter(function(p){ return p.classList.contains("is-selected"); })[0] || pills[0];
-    /* Solo con el cajón abierto: al cargar las categorías en segundo plano el foco
-       quedaba en una pastilla oculta y no se veía nada seleccionado en la TV. */
-    if(sel && isLiveCatsOpen){
-      Fe(sel);
-      Ga(liveCatsDrawer, sel);
+    if(sel){
+      var keep=null;
+      if(hadDrawerFocus&&oldFocusCat!==null){
+        for(var pi=0;pi<pills.length;pi++)if(pills[pi]._cat&&pills[pi]._cat.id===oldFocusCat){keep=pills[pi];break;}
+      }
+      Ga(liveCatsDrawer, keep||sel);
+      if(hadDrawerFocus) Fe(keep||sel);
     }
   }
 }
