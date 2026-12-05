@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261204f">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261204g">
 <script>
   window.__xuperErrors = [];
   window.onerror = function(msg, url, line, col, err) {
@@ -340,12 +340,15 @@
         </div>
         <div class="vod-bottom-row">
           <div class="vod-web-controls" id="vod-web-controls">
+            <button type="button" class="vod-ctrl-btn vod-ctrl-back focusable" id="vod-btn-back" aria-label="Volver">← Volver</button>
             <button type="button" class="vod-ctrl-btn vod-ctrl-pp focusable" id="vod-btn-playpause" aria-label="Pausa o Reanudar">⏸</button>
             <button type="button" class="vod-ctrl-btn vod-ctrl-rw focusable" id="vod-btn-rw" aria-label="Retroceder 10 segundos">↺ 10s</button>
             <button type="button" class="vod-ctrl-btn vod-ctrl-ff focusable" id="vod-btn-ff" aria-label="Adelantar 10 segundos">10s ↻</button>
           </div>
           <div class="vod-infobar-title" id="vod-infobar-title"></div>
           <div class="vod-right-controls">
+            <button type="button" class="vod-ctrl-btn vod-ctrl-episodes vod-series-only focusable" id="vod-btn-episodes" aria-label="Episodios">Episodios</button>
+            <button type="button" class="vod-ctrl-btn vod-ctrl-settings focusable" id="vod-btn-settings" aria-label="Ajustes">⚙ Ajustes</button>
             <button type="button" class="vod-ctrl-btn vod-ctrl-max focusable" id="vod-btn-fullscreen" aria-label="Maximizar reproductor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           </div>
           <div class="vod-infobar-tips">
@@ -594,8 +597,8 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 <script src="store/xe-runtime-cfg.js"></script>
 
 <!-- Shell Bridge & Controller -->
-<script src="core/shell/xe-bridge.js?v=20261204f"></script>
-<script src="core/shell/xe-controller.js?v=20261204f"></script>
-<script src="core/shell/xe-tv-pwa.js?v=20261204e"></script>
+<script src="core/shell/xe-bridge.js?v=20261204g"></script>
+<script src="core/shell/xe-controller.js?v=20261204g"></script>
+<script src="core/shell/xe-tv-pwa.js?v=20261204g"></script>
 </body>
 </html>
