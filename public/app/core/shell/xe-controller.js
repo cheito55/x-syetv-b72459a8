@@ -2818,14 +2818,14 @@ function toggleSubtitles(){
     Gi=false;Ji=true;window.__subtitlesEnabled=false;
     try{localStorage.setItem('xuper_subtitles_enabled','false');}catch(err){}
     if(ke.playback)ke.playback.subtitle=false;
-    if(Di){Di.classList.remove("is-on");var diTxt=Di.querySelector(".dps-switch-text");if(diTxt)diTxt.textContent="OFF";}
+    if(Di){Di.classList.remove("is-on");Di.setAttribute("aria-pressed","false");var diTxt=Di.querySelector(".dps-switch-text");if(diTxt)diTxt.textContent="OFF";}
     return;
   }
   Gi=!Gi;Ji=true;
   window.__subtitlesEnabled=Gi;
   try{localStorage.setItem('xuper_subtitles_enabled',Gi?'true':'false');}catch(err){}
   if(ke.playback)ke.playback.subtitle=Gi;
-  if(Di){Di.classList.toggle("is-on",Gi);var txt=Di.querySelector(".dps-switch-text");if(txt)txt.textContent=Gi?"ON":"OFF";}
+  if(Di){Di.classList.toggle("is-on",Gi);Di.setAttribute("aria-pressed",Gi?"true":"false");var txt=Di.querySelector(".dps-switch-text");if(txt)txt.textContent=Gi?"ON":"OFF";}
   cn("");
   showPlayerToast(Gi?"Subtítulos activados":"Subtítulos desactivados");
   if(!Gi){
@@ -2985,8 +2985,9 @@ function Va(){
   if(Di){
     var t=Di.parentNode;if(t)t.classList.remove("is-hidden");
     Di.classList.toggle("is-on",!!Gi);
+    Di.setAttribute("aria-pressed",Gi?"true":"false");
     var i=Di.querySelector(".dps-switch-text");if(i)i.textContent=Gi?"ON":"OFF";
-    Di._activate=function(){toggleSubtitles();};
+    Di._activate=function(){toggleSubtitles();};Di.onclick=function(ev){if(ev){ev.preventDefault();ev.stopPropagation();}toggleSubtitles();};
   }
   if(Pi)Pi.classList.toggle("is-visible",!!Gi);
   if(Ni)Ni.classList.toggle("is-visible",true);
