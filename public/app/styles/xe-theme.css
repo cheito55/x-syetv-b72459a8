@@ -13278,3 +13278,29 @@ html.xe-device-tv .lcs-input-box.has-native.is-typing {
   margin: -24px 0 22px;
   justify-content: center;
 }
+
+/* TV-only refinements: persistent live categories, player layout and a single blue focus language. */
+html.xe-device-tv #screen-home .live-cats-drawer { left:192px!important; top:12px!important; width:1687px!important; height:52px!important; display:flex!important; z-index:35!important; }
+html.xe-device-tv #screen-home .live-main { top:78px!important; }
+html.xe-device-tv #screen-home .live-list { top:78px!important; }
+html.xe-device-tv #screen-home .live-bottom-bar { top:815px!important; }
+html.xe-device-tv .live-cat-pill.is-selected { color:#dbeafe!important; background:rgba(58,102,254,.22)!important; border-color:rgba(58,102,254,.72)!important; box-shadow:0 0 12px rgba(58,102,254,.18)!important; }
+html.xe-device-tv .live-cat-pill.is-selected .pill-svg-icon,
+html.xe-device-tv .live-cat-pill.is-selected .pill-svg-icon.fav-star,
+html.xe-device-tv .live-cat-pill.is-selected .pill-svg-icon.all-dot { color:#93b4ff!important; }
+html.xe-device-tv .live-cat-pill.is-focused { color:#fff!important; background:linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%)!important; border-color:#8da8ff!important; box-shadow:0 0 0 2px rgba(141,168,255,.28),0 4px 16px rgba(58,102,254,.38)!important; transform:none!important; }
+html.xe-device-tv .live-cat-pill.is-focused * { color:#fff!important; fill:#fff!important; }
+html.xe-device-tv .live-bottom-btn.is-focused { color:#fff!important; background:linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%)!important; border-color:#8da8ff!important; transform:none!important; box-shadow:0 0 16px rgba(58,102,254,.38)!important; }
+html.xe-device-tv .live-bottom-btn.is-focused .live-btn-svg { fill:#fff!important; }
+html.xe-device-tv .lcs-kb-key.is-focused,
+html.xe-device-tv .lcs-kb-key.space.is-focused,
+html.xe-device-tv .lcs-action.is-focused,
+html.xe-device-tv .lcs-feedback.is-focused { color:#fff!important; background:#2f55e0!important; border-color:#8da8ff!important; box-shadow:0 0 12px rgba(58,102,254,.4)!important; }
+html.xe-device-tv .psv-btn.is-selected { color:#dbeafe!important; border-color:rgba(58,102,254,.65)!important; }
+html.xe-device-tv .psv-btn.is-focused,
+html.xe-device-tv .dps-btn.is-focused { color:#fff!important; background:linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%)!important; border-color:#8da8ff!important; box-shadow:0 0 0 2px rgba(141,168,255,.25),0 6px 18px rgba(58,102,254,.32)!important; }
+html.xe-device-tv .dps-switch { appearance:none!important; -webkit-appearance:none!important; font:inherit!important; }
+html.xe-device-tv .dps-switch.is-focused { outline:3px solid #3a66fe!important; outline-offset:3px!important; box-shadow:none!important; }
+html.xe-device-tv .sp-switch.is-focused { outline:3px solid #3a66fe!important; outline-offset:3px!important; box-shadow:none!important; }
+html.xe-device-tv .lcs-kb-key.is-focused,
+html.xe-device-tv .kb-key.is-focused { background-color:#2f55e0!important; color:#fff!important; border-color:#8da8ff!important; box-shadow:0 0 12px rgba(58,102,254,.38)!important; }
