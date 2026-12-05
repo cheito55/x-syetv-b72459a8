@@ -450,3 +450,50 @@ describe("TV sidebar, settings dialog, maximize icon, and VOD bottom bar D-pad",
     expect(controller).toContain('var vodBack=r("vod-btn-back")');
   });
 });
+describe("Blue TV focus consistency, Search focus guard, Subtitles D-pad, Top Live categories, and Mi Espacio back placement", () => {
+  const html = readFileSync("public/app/index.html", "utf8");
+  const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+
+  it("removes legacy green selection colors from CSS and uses blue switches", () => {
+    expect(theme).not.toMatch(/#00c853|#00e676|#69f0ae/i);
+    expect(theme).toContain("html:not(.xe-mobile) .sp-switch.on");
+    expect(theme).toContain("background: #3a66fe !important;");
+  });
+
+  it("keeps TV live categories bar visible above the player and channels list", () => {
+    expect(theme).toContain(
+      "html.xe-device-tv #screen-home .live-cats-drawer { left:272px!important; right:24px!important; width:auto!important; top:8px!important; height:52px!important; display:flex!important; z-index:35!important; }",
+    );
+    expect(theme).toContain(
+      "html.xe-device-tv #screen-home .live-bottom-bar { top:668px!important; left:272px!important; width:1024px!important; }",
+    );
+    expect(controller).toContain(
+      '!document.documentElement.classList.contains("xe-device-tv")&&(461===t',
+    );
+  });
+
+  it("keeps search typing focused on keyboard and Volver only under the sidebar", () => {
+    expect(theme).toContain(
+      "html:not(.xe-mobile) #search-touch-back { display: none !important; }",
+    );
+    expect(controller).toContain("function ejecutarBusqueda(focusResults)");
+    expect(controller).toContain("ejecutarBusqueda(!1)");
+    expect(controller).toContain('var uBtn=n("div","kb-feedback kb-back focusable","← Volver")');
+  });
+
+  it("places Mi Espacio Volver above Historia and separates Global Playback Subtítulos from Idioma", () => {
+    const hmAside = html.slice(html.indexOf('class="hm-sidebar"'), html.indexOf('id="hm-menu"'));
+    expect(hmAside).toContain('id="hm-touch-back"');
+    expect(theme).toContain("top: 494px;");
+    expect(theme).toContain("html.xe-device-tv .sp-subtitle-h { top:490px !important; }");
+    expect(controller).toContain('var hmBackBtn = r("hm-touch-back");');
+    expect(controller).toContain("function bindPlaybackNav()");
+  });
+
+  it("wires D-pad navigation through #dps-sub-switch without double toggling and removes Notifications icon", () => {
+    expect(controller).toContain("function bindDpsNavigation()");
+    expect(controller).toContain("Di._hasDirectClick=!0;");
+    expect(controller).toContain("pe&&pe.textTracks&&pe.textTracks.length");
+    expect(controller).not.toContain("icon_notify_message.png");
+  });
+});
