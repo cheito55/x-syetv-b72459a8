@@ -135,6 +135,7 @@
     }
    }
    function destroy(){
+    if(w.__xeActiveCaptions&&w.__xeActiveCaptions.destroy===destroy)w.__xeActiveCaptions=null;
     clearInterval(tickInterval);
     if(clockOrMedia&&clockOrMedia.removeEventListener){
      clockOrMedia.removeEventListener('timeupdate',onTimeUpdate);
@@ -144,7 +145,11 @@
     if(layer){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
     activeCue=null;selected=-1;
    }
-   return {tracks:tracks||[],_selected:-1,select:select,destroy:destroy,update:update};
+   var inst={tracks:tracks||[],_selected:-1,select:select,destroy:destroy,update:update};
+   /* una sola instancia sobre la capa de subtítulos: evita que un video anterior (mini/maximizado) siga escribiendo con otro reloj */
+   if(w.__xeActiveCaptions&&w.__xeActiveCaptions!==inst){try{w.__xeActiveCaptions.destroy();}catch(_e){}}
+   w.__xeActiveCaptions=inst;
+   return inst;
   }
  };
  function label(lang){if((lang!=null&&typeof lang!=='string')||(typeof lang==='string'&&lang.length>48))return 'Idioma no identificado';
