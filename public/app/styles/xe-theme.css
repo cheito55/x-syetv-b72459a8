@@ -12949,3 +12949,80 @@ html.xe-device-tv #screen-player .pe-ep .pe-name { font-size: 19px !important; l
 html.xe-device-tv #screen-player .pe-ep .pe-meta { font-size: 14px !important; line-height: 18px !important; }
 html.xe-device-tv #screen-player .pe-ep .pe-desc { display: none !important; }
 html.xe-device-tv #screen-player .pe-hint { margin-top: 8px !important; font-size: 14px !important; }
+
+/* =============================================================================
+   TV · BUSCADOR CON TECLADO NATIVO (Google / Gboard con micrófono)
+   El teclado propio queda oculto; "Teclado en pantalla" lo muestra como respaldo.
+   ============================================================================= */
+html.xe-device-tv .search-keyboard .kb-native-input {
+  position: absolute;
+  left: 60.75px; top: 60px;
+  width: 478.5px; height: 67.5px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  font-size: 36px; line-height: 67.5px;
+  text-align: center;
+  color: #ffffff;
+  background: #3b3b3b;
+  border: 3px solid #0ea5e9;
+  border-radius: 4.5px;
+  outline: none;
+  display: none;
+  z-index: 3;
+  -webkit-appearance: none; appearance: none;
+  caret-color: #0ea5e9;
+}
+html.xe-device-tv .search-keyboard .kb-native-input.is-active { display: block; }
+html.xe-device-tv .search-keyboard .kb-native-input::placeholder { color: #c4c4c4; }
+html.xe-device-tv .search-keyboard .kb-native-hint {
+  position: absolute;
+  left: 60.75px; top: 134px;
+  width: 478.5px; height: 36px;
+  line-height: 36px; font-size: 22px;
+  text-align: center; color: #c4c4c4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html.xe-device-tv .search-keyboard .kb-vkb-toggle {
+  position: absolute;
+  left: 60.75px; top: 190px;
+  width: 478.5px; height: 67.5px;
+  line-height: 67.5px; font-size: 28px;
+  text-align: center; color: #c4c4c4;
+  background: rgba(255,255,255,0.102);
+  border-radius: 4.5px;
+}
+html.xe-device-tv .search-keyboard .kb-vkb-toggle.is-focused { background: #0ea5e9; color: #ffffff; }
+html.xe-device-tv .search-keyboard.show-vkb .kb-vkb-toggle { top: 745px; }
+html.xe-device-tv .search-keyboard.show-vkb .kb-native-hint { display: none; }
+html.xe-device-tv .search-keyboard:not(.show-vkb) .kb-actions,
+html.xe-device-tv .search-keyboard:not(.show-vkb) .kb-row { display: none !important; }
+
+/* =============================================================================
+   TV / PC · SUBTÍTULOS DEL MINI REPRODUCTOR
+   El mini (765x430, right:80px, top:92px — ver sección "Ficha") dejaba la capa
+   de subtítulos pegada al borde inferior de la pantalla completa: ahora queda
+   justo debajo de la ventana (92 + 430 + 8 = 530px) y con su mismo ancho.
+   En maximizado se mantienen abajo del video (reglas base).
+   ============================================================================= */
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer {
+  left: auto; right: 80px;
+  width: 765px;
+  top: 530px; bottom: auto;
+  max-height: 150px;
+  overflow: hidden;
+  transition: none;
+  z-index: 25;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer .player-subtitles-text {
+  font-size: 24px !important;
+  line-height: 1.3 !important;
+  padding: 4px 12px !important;
+  max-width: 100% !important;
+  background: rgba(0,0,0,0.6) !important;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles.size-small .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer.size-small .player-subtitles-text { font-size: 20px !important; }
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles.size-big .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer.size-big .player-subtitles-text { font-size: 30px !important; }
