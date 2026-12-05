@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=overlays-content">
 <title>X-SyEtv</title>
 <meta name="application-name" content="X-SyEtv">
 <meta name="description" content="Aplicación web de TV en vivo, películas y series con reproductor integrado y catálogo bajo demanda.">
@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261205a">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261205b">
 <script>
   window.__xuperErrors = [];
   window.onerror = function(msg, url, line, col, err) {
@@ -583,7 +583,7 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 <script src="core/media/xe-byte-buffer.js"></script>
 <script src="core/media/xe-audio-clock.js"></script>
 <script src="core/media/xe-isobmff-mux.js"></script>
-<script src="core/media/xe-track-mgr.js"></script>
+<script src="core/media/xe-track-mgr.js?v=20261205b"></script>
 <script src="core/media/xe-hevc-engine.js"></script>
 <script src="core/media/xe-vod-engine.js"></script>
 <script src="core/media/xe-tizen-av.js"></script>
@@ -597,8 +597,8 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 <script src="store/xe-runtime-cfg.js"></script>
 
 <!-- Shell Bridge & Controller -->
-<script src="core/shell/xe-bridge.js?v=20261205a"></script>
-<script src="core/shell/xe-controller.js?v=20261205a"></script>
+<script src="core/shell/xe-bridge.js?v=20261205b"></script>
+<script src="core/shell/xe-controller.js?v=20261205b"></script>
 <script src="core/shell/xe-tv-pwa.js?v=20261205a"></script>
 </body>
 </html>
