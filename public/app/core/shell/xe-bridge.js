@@ -50,29 +50,28 @@
     return it;
   }
 
-  // Navegadores de TV (TV Bro, etc.) configurados con User-Agent de escritorio:
-  // el UA dice Windows/Linux de PC, pero el equipo sigue siendo un Android ARM
-  // sin pantalla táctil. navigator.platform / userAgentData no se falsean.
-  function isSpoofedAndroidTv(nav, ua, sw, sh) {
-    try {
-      if (nav.maxTouchPoints > 0 || !(sw > sh)) return false;
-      if (/Macintosh|Mac OS X|CrOS|iPhone|iPad/i.test(ua)) return false;
-      var platform = String(nav.platform || '');
-      var uad = nav.userAgentData;
-      if (uad && /android/i.test(String(uad.platform || ''))) return true;
-      var armLinux = /Linux\s*(arm|aarch)/i.test(platform);
-      if (!armLinux) return false;
-      // UA de Windows/Mac sobre un Linux ARM = UA falseado en Android.
-      if (/Windows NT|Macintosh/i.test(ua)) return true;
-      var finePointer = false;
-      try { finePointer = !!(w.matchMedia && w.matchMedia('(any-pointer: fine)').matches); } catch (_) {}
-      return !finePointer;
-    } catch (_) { return false; }
-  }
-
   // Tipo de dispositivo: 'tv' (navegadores de Smart TV), 'mobile' (celulares/tablets o ventanas angostas) o 'pc'.
   // Se puede forzar con ?layout=tv|pc|mobile (queda guardado) o ?layout=auto para volver a automático.
   function detectDeviceKind(sw, sh) {
+    // Navegadores de TV (TV Bro, etc.) configurados con User-Agent de escritorio:
+    // el UA dice Windows/Linux de PC, pero el equipo sigue siendo un Android ARM
+    // sin pantalla táctil. navigator.platform / userAgentData no se falsean.
+    function isSpoofedAndroidTv(nav, ua, wW, wH) {
+      try {
+        if (nav.maxTouchPoints > 0 || !(wW > wH)) return false;
+        if (/Macintosh|Mac OS X|CrOS|iPhone|iPad/i.test(ua)) return false;
+        var platform = String(nav.platform || '');
+        var uad = nav.userAgentData;
+        if (uad && /android/i.test(String(uad.platform || ''))) return true;
+        var armLinux = /Linux\s*(arm|aarch)/i.test(platform);
+        if (!armLinux) return false;
+        // UA de Windows/Mac sobre un Linux ARM = UA falseado en Android.
+        if (/Windows NT|Macintosh/i.test(ua)) return true;
+        var finePointer = false;
+        try { finePointer = !!(w.matchMedia && w.matchMedia('(any-pointer: fine)').matches); } catch (_) {}
+        return !finePointer;
+      } catch (_) { return false; }
+    }
     var forced = '';
     try {
       var m = /[?&]layout=(tv|pc|mobile|auto)\b/i.exec(w.location.search || '');
