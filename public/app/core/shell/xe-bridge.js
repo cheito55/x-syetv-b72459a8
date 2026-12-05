@@ -108,7 +108,7 @@
       // Con el teclado de Google abierto (buscador TV) algunos navegadores reducen innerHeight:
       // no se reescala la UI mientras el input esté enfocado (al cerrarse se recalcula).
       var _ae = d.activeElement;
-      if (_ae && _ae.id === 'tv-search-input' && d.documentElement && d.documentElement.classList.contains('xe-device-tv')) return;
+      if (_ae && (_ae.id === 'tv-search-input' || _ae.id === 'tv-lcs-input') && d.documentElement && d.documentElement.classList.contains('xe-device-tv')) return;
 
       var device = detectDeviceKind(sw, sh);
       var isMobile = device === 'mobile';

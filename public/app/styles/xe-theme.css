@@ -13074,3 +13074,183 @@ html.xe-device-tv #screen-player:not(.is-mini) .player-vod-infobar:not(.is-activ
 html.xe-device-tv #screen-player:not(.is-mini) .player-vod-infobar:not(.is-active) ~ #subtitle-layer:not(.shift-up) {
   bottom: 56px;
 }
+
+
+/* =============================================================================
+   TV · SIN VERDES: todo lo que se iluminaba en verde (teclados, buscador de
+   canales, interruptores, botones de TV en vivo…) usa el azul de la app #3a66fe.
+   Generado a partir de las reglas con #00e676 / #00c853.
+   ============================================================================= */
+html.xe-device-tv .tab-item .tab-pill {
+  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 55%, #69f0ae 100%) !important;
+  box-shadow: 0 4px 22px rgba(58, 102, 254, 0.45) !important;
+}
+html.xe-device-tv .tab-item.is-selected .tab-icon {
+  color: #3a66fe !important;
+}
+html.xe-device-tv .poster.is-focused,
+html.xe-device-tv .poster:focus {
+  box-shadow: 0 10px 30px rgba(58, 102, 254, 0.5), 0 0 0 3.5px #3a66fe !important;
+}
+html.xe-device-tv .live-loader-spinner {
+  border: 5px solid rgba(58, 102, 254, 0.15);
+  border-top-color: #3a66fe;
+  box-shadow: 0 0 25px rgba(58, 102, 254, 0.35);
+}
+html.xe-device-tv .hm-header-icon {
+  color: #3a66fe;
+}
+html.xe-device-tv .hm-tab-item.is-selected {
+  background: rgba(58, 102, 254, 0.12);
+  border-left: 5px solid #3a66fe;
+  color: #3a66fe;
+}
+html.xe-device-tv .hm-tab-item.is-focused {
+  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 60%, #69f0ae 100%) !important;
+  box-shadow: 0 6px 20px rgba(58, 102, 254, 0.45) !important;
+}
+html.xe-device-tv .hm-card-prog {
+  color: #3a66fe;
+}
+html.xe-device-tv .hm-card.is-checked .hm-card-check {
+  background: #3a66fe !important;
+  border-color: #3a66fe !important;
+}
+html.xe-device-tv .hm-card.is-focused {
+  box-shadow: 0 10px 30px rgba(58, 102, 254, 0.5), 0 0 0 3.5px #3a66fe !important;
+}
+html.xe-device-tv .dps-exit-btn.is-focused {
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.5) !important;
+}
+html.xe-device-tv .dps-switch.is-on {
+  background: #3a66fe !important;
+}
+html.xe-device-tv .dps-switch.is-focused {
+  box-shadow: 0 0 0 3.5px #3a66fe !important;
+}
+html.xe-device-tv .kb-key.is-focused,
+html.xe-device-tv .kb-action.is-focused,
+html.xe-device-tv .kb-action.go.is-focused {
+  background: #2f55e0 !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.5) !important;
+}
+html.xe-device-tv .section-preloader .sp-spinner {
+  border: 4px solid rgba(58, 102, 254, 0.2);
+  border-top-color: #3a66fe;
+}
+html.xe-device-tv .search-preloader .sp-spinner {
+  border: 4px solid rgba(58, 102, 254, 0.2);
+  border-top-color: #3a66fe;
+}
+html.xe-device-tv .filter-title-icon {
+  color: #3a66fe;
+}
+html.xe-device-tv .filter-reset-btn.is-focused {
+  background: #3a66fe !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.6);
+}
+html.xe-device-tv .filter-pill.is-selected {
+  background: rgba(58, 102, 254, 0.22);
+  border-color: #3a66fe;
+  color: #3a66fe;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.25);
+}
+html.xe-device-tv .filter-pill.is-focused {
+  background: #3a66fe !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 18px rgba(58, 102, 254, 0.7);
+}
+html.xe-device-tv .filter-pill.is-selected.is-focused {
+  background: #3a66fe !important;
+  box-shadow: 0 0 22px rgba(58, 102, 254, 0.9);
+}
+html.xe-device-tv .filter-spinner {
+  border-top-color: #3a66fe;
+}
+html.xe-device-tv .live-bottom-btn.is-focused {
+  background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 28px rgba(58, 102, 254, 0.65), 0 6px 20px rgba(0, 0, 0, 0.5) !important;
+}
+html.xe-device-tv .live-cat-pill .pill-svg-icon.all-dot {
+  color: #3a66fe;
+}
+html.xe-device-tv .live-cat-pill .pill-icon.dot {
+  color: #3a66fe;
+}
+html.xe-device-tv .live-cat-pill.is-selected {
+  background: linear-gradient(135deg, rgba(47, 85, 224, 0.22) 0%, rgba(58, 102, 254, 0.1) 100%) !important;
+  border-color: #3a66fe !important;
+  color: #3a66fe !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.35) !important;
+}
+html.xe-device-tv .live-cat-pill.is-selected .pill-svg-icon.fav-star {
+  color: #3a66fe;
+}
+html.xe-device-tv .live-cat-pill.is-focused {
+  background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 4px 25px rgba(58, 102, 254, 0.6), 0 0 12px rgba(58, 102, 254, 0.8) !important;
+}
+html.xe-device-tv .lcs-cursor {
+  color: #3a66fe;
+}
+html.xe-device-tv .lcs-action.go.is-focused {
+  background: #2f55e0 !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
+}
+html.xe-device-tv .lcs-action.is-focused {
+  background-color: #2f55e0 !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
+}
+html.xe-device-tv .lcs-kb-key.is-focused {
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
+}
+html.xe-device-tv .lcs-kb-key.space.is-focused {
+  background-color: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
+}
+html.xe-device-tv .lcs-feedback.is-focused {
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 12px rgba(58, 102, 254, 0.5) !important;
+}
+html.xe-device-tv .lcs-item.is-focused {
+  background: linear-gradient(90deg, rgba(47, 85, 224, 0.85) 0%, rgba(58, 102, 254, 0.25) 100%) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 20px rgba(58, 102, 254, 0.4) !important;
+}
+
+/* =============================================================================
+   TV · BUSCADOR DE CANALES CON TECLADO NATIVO (Google / Gboard con micrófono)
+   La caja de búsqueda pasa a ser un input real; el teclado propio queda debajo
+   como respaldo. Mismo comportamiento que el buscador de películas/series.
+   ============================================================================= */
+html.xe-device-tv .lcs-input-box.has-native { position: relative; }
+html.xe-device-tv .lcs-input-box.has-native .lcs-query-text,
+html.xe-device-tv .lcs-input-box.has-native .lcs-cursor { visibility: hidden; }
+html.xe-device-tv .lcs-native-input {
+  position: absolute;
+  left: 60px; right: 16px; top: 0; bottom: 0;
+  width: auto; height: 100%;
+  margin: 0; padding: 0;
+  border: 0; outline: none;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit; font-size: 30px; font-weight: 600; letter-spacing: 1px;
+  caret-color: #3a66fe;
+  -webkit-appearance: none; appearance: none;
+}
+html.xe-device-tv .lcs-native-input::placeholder { color: #94a3b8; font-weight: 600; }
+html.xe-device-tv .lcs-input-box.has-native.is-focused,
+html.xe-device-tv .lcs-input-box.has-native.is-typing {
+  border-color: #3a66fe !important;
+  background: rgba(58, 102, 254, 0.14) !important;
+  box-shadow: 0 0 0 3px rgba(58, 102, 254, 0.35) !important;
+}
