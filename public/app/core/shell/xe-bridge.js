@@ -50,6 +50,26 @@
     return it;
   }
 
+  // Navegadores de TV (TV Bro, etc.) configurados con User-Agent de escritorio:
+  // el UA dice Windows/Linux de PC, pero el equipo sigue siendo un Android ARM
+  // sin pantalla táctil. navigator.platform / userAgentData no se falsean.
+  function isSpoofedAndroidTv(nav, ua, sw, sh) {
+    try {
+      if (nav.maxTouchPoints > 0 || !(sw > sh)) return false;
+      if (/Macintosh|Mac OS X|CrOS|iPhone|iPad/i.test(ua)) return false;
+      var platform = String(nav.platform || '');
+      var uad = nav.userAgentData;
+      if (uad && /android/i.test(String(uad.platform || ''))) return true;
+      var armLinux = /Linux\s*(arm|aarch)/i.test(platform);
+      if (!armLinux) return false;
+      // UA de Windows/Mac sobre un Linux ARM = UA falseado en Android.
+      if (/Windows NT|Macintosh/i.test(ua)) return true;
+      var finePointer = false;
+      try { finePointer = !!(w.matchMedia && w.matchMedia('(any-pointer: fine)').matches); } catch (_) {}
+      return !finePointer;
+    } catch (_) { return false; }
+  }
+
   // Tipo de dispositivo: 'tv' (navegadores de Smart TV), 'mobile' (celulares/tablets o ventanas angostas) o 'pc'.
   // Se puede forzar con ?layout=tv|pc|mobile (queda guardado) o ?layout=auto para volver a automático.
   function detectDeviceKind(sw, sh) {
@@ -68,6 +88,7 @@
     if (/SMART-TV|SmartTV|Tizen|Maple|SmartHub|Web0S|webOS|NetCast|HbbTV|BRAVIA|SonyCEBrowser|SonyDTV|KDL-\d+|XBR-\d+|AFT[A-Z0-9]+|Fire\s?TV|FireTV|Google\s?TV|GoogleTV|Android\s?TV|AndroidTV|Chromecast|CrKey|Sabrina|Boreal|ADT-\d|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|Mi\s?Box|Mi\s?TV|MiTV|Mi\s?Stick|MiStick|TV\s?Stick|TVStick|Aquaman|MDZ-\d+|TV\s?Box|TVBox|OTT\s?Box|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|MECOOL|Homatics|Beelink|Ugoos|Tanix|Zidoo|Minix|Vontar|X96\w*|H96\w*|HK1\w*|MXQ\w*|MX10\w*|TX[369]\w*|T95\w*|Onn[\s_-]*(?:4K|FHD|HD|TV|Box|Stick)|Realme.*(?:TV|Stick)|BrowseHere|Odin|Zeus|TV\s?Bro|TVBro|PuffinTV|JioPagesTV|\bTV\b/i.test(ua)) return 'tv';
     if (/Android/i.test(ua) && nav.maxTouchPoints === 0 && sw > sh) return 'tv';
     if (/SamsungBrowser/i.test(ua) && /Linux/i.test(ua) && nav.maxTouchPoints === 0 && sw > sh) return 'tv';
+    if (isSpoofedAndroidTv(nav, ua, sw, sh)) return 'tv';
     if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobi/i.test(ua)) return 'mobile';
     if (/Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua) && sw >= 960 && sw > sh) return 'tv';
     var isTablet = /iPad|Tablet|Android/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
@@ -75,6 +96,7 @@
     if (sw <= 960) return 'mobile';
     return 'pc';
   }
+  w.__xeDetectDeviceKind = detectDeviceKind;
   // 1. Auto-escalador de resolución universal (móvil nativo <= 900px, TV/desktop 1366x768 hasta 4K)
   function fitResolution() {
     try {

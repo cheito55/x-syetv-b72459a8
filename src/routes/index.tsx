@@ -23,7 +23,25 @@ function isTvDevice(): boolean {
   if (/Android/i.test(ua) && noTouch && landscape) return true;
   if (/SamsungBrowser/i.test(ua) && /Linux/i.test(ua) && noTouch && landscape) return true;
   const isAndroidNonMobile = /Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua);
-  return isAndroidNonMobile && landscape && (window.innerWidth >= 960 || noTouch);
+  if (isAndroidNonMobile && landscape && (window.innerWidth >= 960 || noTouch)) return true;
+  // TV Bro y similares con User-Agent de escritorio: el UA se falsea, pero
+  // navigator.platform / userAgentData siguen delatando un Android ARM.
+  return isSpoofedAndroidTv(ua, noTouch, landscape);
+}
+
+function isSpoofedAndroidTv(ua: string, noTouch: boolean, landscape: boolean): boolean {
+  try {
+    if (!noTouch || !landscape) return false;
+    if (/Macintosh|Mac OS X|CrOS|iPhone|iPad/i.test(ua)) return false;
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    if (/android/i.test(String(nav.userAgentData?.platform || ""))) return true;
+    const armLinux = /Linux\s*(arm|aarch)/i.test(String(nav.platform || ""));
+    if (!armLinux) return false;
+    if (/Windows NT|Macintosh/i.test(ua)) return true;
+    return !window.matchMedia?.("(any-pointer: fine)").matches;
+  } catch {
+    return false;
+  }
 }
 
 export const Route = createFileRoute("/")({
