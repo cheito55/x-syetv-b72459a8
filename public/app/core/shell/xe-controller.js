@@ -2987,7 +2987,7 @@ function Va(){
     Di.classList.toggle("is-on",!!Gi);
     Di.setAttribute("aria-pressed",Gi?"true":"false");
     var i=Di.querySelector(".dps-switch-text");if(i)i.textContent=Gi?"ON":"OFF";
-    Di._activate=function(){toggleSubtitles();};Di.onclick=function(ev){if(ev){ev.preventDefault();ev.stopPropagation();}toggleSubtitles();};
+    Di._activate=function(){toggleSubtitles();};if(document.documentElement.classList.contains("xe-device-tv")){Di.setAttribute("role","switch");Di.setAttribute("tabindex","0");Di.setAttribute("aria-label","Activar o desactivar subtítulos");Di.onclick=function(ev){if(ev){ev.preventDefault();ev.stopPropagation();}toggleSubtitles();};}
   }
   if(Pi)Pi.classList.toggle("is-visible",!!Gi);
   if(Ni)Ni.classList.toggle("is-visible",true);
