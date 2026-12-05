@@ -1832,13 +1832,13 @@ div, section, span { outline: none; }
 .pb-opt.is-checked .radio { display: block; }
 
 .sp-subtitle-h {
-  position: absolute; left: 52px; top: 588px;
+  position: absolute; left: 52px; top: 490px;
   width: 212px; height: 51px;
   font-size: 36px; line-height: 51px; font-weight: 700; color: #f8fafc;
 }
 .sp-switch {
   position: absolute;
-  left: 264px; top: 588px;
+  left: 264px; top: 490px;
   width: 106px; height: 51px;
   background-position: center center;
   background-repeat: no-repeat;
@@ -13254,3 +13254,19 @@ html.xe-device-tv .lcs-input-box.has-native.is-typing {
   background: rgba(58, 102, 254, 0.14) !important;
   box-shadow: 0 0 0 3px rgba(58, 102, 254, 0.35) !important;
 }
+
+
+/* Ajustes de navegación solicitados: foco frío, sin resaltados verdes residuales. */
+.lcs-kb-key.is-focused,
+.lcs-kb-key.space.is-focused {
+  background-color: #0ea5e9 !important;
+  color: #fff !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56,189,248,.55), 0 0 12px rgba(14,165,233,.35) !important;
+}
+.lcs-item.is-focused {
+  background: linear-gradient(90deg, rgba(14,165,233,.82), rgba(37,99,235,.22)) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 16px rgba(14,165,233,.32) !important;
+}
+.kb-back { left: 60.75px; right: auto; width: 478.5px; text-align: center; }
