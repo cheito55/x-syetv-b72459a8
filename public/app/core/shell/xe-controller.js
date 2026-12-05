@@ -2822,6 +2822,7 @@ function toggleSubtitles(){
     Gi=false;Ji=true;window.__subtitlesEnabled=false;
     try{localStorage.setItem('xuper_subtitles_enabled','false');}catch(err){}
     if(ke.playback)ke.playback.subtitle=false;
+    saveGlobalPlaybackPrefs();
     if(Di){Di.classList.remove("is-on");Di.setAttribute("aria-pressed","false");var diTxt=Di.querySelector(".dps-switch-text");if(diTxt)diTxt.textContent="OFF";}
     return;
   }
@@ -2829,6 +2830,7 @@ function toggleSubtitles(){
   window.__subtitlesEnabled=Gi;
   try{localStorage.setItem('xuper_subtitles_enabled',Gi?'true':'false');}catch(err){}
   if(ke.playback)ke.playback.subtitle=Gi;
+  saveGlobalPlaybackPrefs();
   if(Di){Di.classList.toggle("is-on",Gi);Di.setAttribute("aria-pressed",Gi?"true":"false");var txt=Di.querySelector(".dps-switch-text");if(txt)txt.textContent=Gi?"ON":"OFF";}
   cn("");
   showPlayerToast(Gi?"Subtítulos activados":"Subtítulos desactivados");
@@ -2985,7 +2987,13 @@ function updatePsvSubtitles(){
 }
 function Va(){
   var e=getAvailableSubtitleTracks();
-  if(!e.length){Gi=false;if(ke.screen==="player"&&ke.playerItem)window.__subtitlesEnabled=false;}
+  if(!e.length&&ke.screen==="player"&&ke.playerItem){
+    Gi=false;
+    ke.playback.subtitle=false;
+    window.__subtitlesEnabled=false;
+    try{localStorage.setItem("xuper_subtitles_enabled","false");}catch(_){}
+    saveGlobalPlaybackPrefs();
+  }
   if(Di){
     var t=Di.parentNode;if(t)t.classList.remove("is-hidden");
     Di.classList.toggle("is-on",!!Gi);
