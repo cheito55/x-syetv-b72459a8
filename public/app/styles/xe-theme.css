@@ -209,8 +209,8 @@ div, section, span { outline: none; }
   left: 40px; top: -2px;
   width: 291px; height: 74px;
   border-radius: 12px;
-  background: linear-gradient(90deg, #00c853 0%, #00e676 55%, #69f0ae 100%) !important;
-  box-shadow: 0 4px 22px rgba(0, 230, 118, 0.45) !important;
+  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 55%, #8da8ff 100%) !important;
+  box-shadow: 0 4px 22px rgba(58, 102, 254, 0.45) !important;
   display: none;
 }
 .tab-item.is-focused .tab-pill { display: block !important; }
@@ -231,7 +231,7 @@ div, section, span { outline: none; }
   height: 28px;
 }
 .tab-item .tab-icon svg { width: 33px; height: 33px; display: block; }
-.tab-item.is-selected .tab-icon { color: #00e676 !important; }
+.tab-item.is-selected .tab-icon { color: #3a66fe !important; }
 .tab-item.is-focused .tab-icon { color: #ffffff !important; }
 .tab-item .tab-title {
   position: absolute;
@@ -403,7 +403,7 @@ div, section, span { outline: none; }
   -webkit-transform: scale(1.1) !important;
   transform: scale(1.1) !important;
   z-index: 50 !important;
-  box-shadow: 0 10px 30px rgba(0, 230, 118, 0.5), 0 0 0 3.5px #00e676 !important;
+  box-shadow: 0 10px 30px rgba(58, 102, 254, 0.5), 0 0 0 3.5px #3a66fe !important;
   border-radius: 8px !important;
 }
 .poster.is-focused .p-shade,
@@ -800,14 +800,14 @@ div, section, span { outline: none; }
   -webkit-transform: scale(1.04) !important;
   transform: scale(1.04) !important;
   z-index: 45 !important;
-  box-shadow: 0 10px 30px rgba(0, 230, 118, 0.5), 0 0 0 3.5px #00e676 !important;
+  box-shadow: 0 10px 30px rgba(58, 102, 254, 0.5), 0 0 0 3.5px #3a66fe !important;
   border-radius: 12px !important;
 }
 .bento.is-focused::after {
   content: '';
   position: absolute;
   left: 0; top: 0; right: 0; bottom: 0;
-  border: 3.5px solid #00e676 !important;
+  border: 3.5px solid #3a66fe !important;
   border-radius: 12px !important;
 }
 .bento-dots {
@@ -1832,13 +1832,13 @@ div, section, span { outline: none; }
 .pb-opt.is-checked .radio { display: block; }
 
 .sp-subtitle-h {
-  position: absolute; left: 52px; top: 588px;
+  position: absolute; left: 52px; top: 494px;
   width: 212px; height: 51px;
   font-size: 36px; line-height: 51px; font-weight: 700; color: #f8fafc;
 }
 .sp-switch {
   position: absolute;
-  left: 264px; top: 588px;
+  left: 264px; top: 494px;
   width: 106px; height: 51px;
   background-position: center center;
   background-repeat: no-repeat;
@@ -2495,13 +2495,13 @@ body.cactus-av-active #player-stage,
 .live-loader-spinner {
   width: 68px;
   height: 68px;
-  border: 5px solid rgba(0, 230, 118, 0.15);
-  border-top-color: #00e676;
+  border: 5px solid rgba(58, 102, 254, 0.15);
+  border-top-color: #3a66fe;
   border-radius: 50%;
   -webkit-animation: xuper-loading-spin 0.8s linear infinite;
   animation: xuper-loading-spin 0.8s linear infinite;
   margin-bottom: 24px;
-  box-shadow: 0 0 25px rgba(0, 230, 118, 0.35);
+  box-shadow: 0 0 25px rgba(58, 102, 254, 0.35);
 }
 .live-loader-channel {
   font-size: 36px;
@@ -4552,7 +4552,7 @@ body.cactus-av-active #player-stage,
 .hm-header-icon {
   width: 44px;
   height: 44px;
-  color: #00e676;
+  color: #3a66fe;
 }
 .hm-header-icon svg {
   width: 44px;
@@ -4597,15 +4597,15 @@ body.cactus-av-active #player-stage,
   height: 28px;
 }
 .hm-tab-item.is-selected {
-  background: rgba(0, 230, 118, 0.12);
-  border-left: 5px solid #00e676;
-  color: #00e676;
+  background: rgba(58, 102, 254, 0.12);
+  border-left: 5px solid #3a66fe;
+  color: #3a66fe;
 }
 .hm-tab-item.is-focused {
-  background: linear-gradient(90deg, #00c853 0%, #00e676 60%, #69f0ae 100%) !important;
+  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 60%, #8da8ff 100%) !important;
   color: #ffffff !important;
   transform: scale(1.03);
-  box-shadow: 0 6px 20px rgba(0, 230, 118, 0.45) !important;
+  box-shadow: 0 6px 20px rgba(58, 102, 254, 0.45) !important;
   border-color: transparent !important;
 }
 .hm-tab-item.is-focused .hm-tab-icon {
@@ -4654,15 +4654,15 @@ body.cactus-av-active #player-stage,
   height: 24px;
 }
 .hm-tool-btn.is-active {
-  background: rgba(0, 230, 118, 0.2) !important;
-  border-color: #00e676 !important;
-  color: #00e676 !important;
+  background: rgba(58, 102, 254, 0.2) !important;
+  border-color: #3a66fe !important;
+  color: #3a66fe !important;
 }
 .hm-tool-btn.is-focused {
-  background: #00c853 !important;
-  border-color: #00e676 !important;
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
   color: #ffffff !important;
-  box-shadow: 0 0 18px rgba(0, 230, 118, 0.5) !important;
+  box-shadow: 0 0 18px rgba(58, 102, 254, 0.5) !important;
   transform: scale(1.04);
 }
 .hm-total-count {
@@ -4723,7 +4723,7 @@ body.cactus-av-active #player-stage,
   left: 12px; right: 12px; bottom: 10px;
   font-size: 15px;
   font-weight: 500;
-  color: #00e676;
+  color: #3a66fe;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4748,14 +4748,14 @@ body.cactus-av-active #player-stage,
   display: flex !important;
 }
 .hm-card.is-checked .hm-card-check {
-  background: #00e676 !important;
-  border-color: #00e676 !important;
-  color: #000000 !important;
+  background: #3a66fe !important;
+  border-color: #3a66fe !important;
+  color: #ffffff !important;
 }
 .hm-card.is-focused {
   transform: scale(1.1) !important;
   z-index: 20 !important;
-  box-shadow: 0 10px 30px rgba(0, 230, 118, 0.5), 0 0 0 3.5px #00e676 !important;
+  box-shadow: 0 10px 30px rgba(58, 102, 254, 0.5), 0 0 0 3.5px #3a66fe !important;
   border-radius: 10px !important;
 }
 .hm-empty {
@@ -4771,75 +4771,75 @@ body.cactus-av-active #player-stage,
    ============================================================================= */
 .notify-item.rec.is-focused,
 .notify-item.is-focused {
-  background: rgba(0, 230, 118, 0.3) !important;
-  box-shadow: 0 0 18px rgba(0, 230, 118, 0.7), inset 0 0 0 2px #00e676 !important;
+  background: rgba(58, 102, 254, 0.3) !important;
+  box-shadow: 0 0 18px rgba(58, 102, 254, 0.7), inset 0 0 0 2px #3a66fe !important;
   border-radius: 50% !important;
 }
 .detail-btn.is-focused {
-  background: #00c853 !important;
-  border-color: #00e676 !important;
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
   color: #ffffff !important;
-  box-shadow: 0 6px 20px rgba(0, 230, 118, 0.5) !important;
+  box-shadow: 0 6px 20px rgba(58, 102, 254, 0.5) !important;
 }
 .detail-btn.is-resume.is-focused {
-  background: #00c853 !important;
-  border-color: #00e676 !important;
-  box-shadow: 0 6px 20px rgba(0, 230, 118, 0.5) !important;
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 6px 20px rgba(58, 102, 254, 0.5) !important;
 }
 .detail-btn.is-selected {
-  background: rgba(0, 230, 118, 0.2) !important;
-  border: 2px solid #00e676 !important;
-  color: #00e676 !important;
+  background: rgba(58, 102, 254, 0.2) !important;
+  border: 2px solid #3a66fe !important;
+  color: #3a66fe !important;
 }
 .detail-btn.is-selected.is-focused {
-  background: #00c853 !important;
-  border-color: #00e676 !important;
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
   color: #ffffff !important;
-  box-shadow: 0 6px 20px rgba(0, 230, 118, 0.5) !important;
+  box-shadow: 0 6px 20px rgba(58, 102, 254, 0.5) !important;
 }
 .dps-btn.is-focused,
 .dps-exit-btn.is-focused {
-  background: #00c853 !important;
-  border-color: #00e676 !important;
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.5) !important;
+  background: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.5) !important;
   color: #ffffff !important;
 }
 .dps-btn.is-selected {
-  background: #00e676 !important;
-  color: #000000 !important;
+  background: #3a66fe !important;
+  color: #ffffff !important;
   font-weight: 700 !important;
 }
 .dps-switch.is-on {
-  background: #00e676 !important;
+  background: #3a66fe !important;
 }
 .dps-switch.is-focused {
-  box-shadow: 0 0 0 3.5px #00e676 !important;
+  box-shadow: 0 0 0 3.5px #3a66fe !important;
 }
 .kb-key.is-focused,
 .kb-action.is-focused,
 .kb-action.go.is-focused {
-  background: #00c853 !important;
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.5) !important;
+  background: #2f55e0 !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.5) !important;
   color: #ffffff !important;
 }
 .live-row.is-focused,
 .pc-row.is-focused {
-  background: linear-gradient(90deg, rgba(0, 200, 83, 0.85) 0%, rgba(0, 230, 118, 0.2) 100%) !important;
-  box-shadow: inset 5px 0 0 0 #00e676 !important;
+  background: linear-gradient(90deg, rgba(47, 85, 224, 0.85) 0%, rgba(58, 102, 254, 0.2) 100%) !important;
+  box-shadow: inset 5px 0 0 0 #3a66fe !important;
 }
 .live-focus.is-focused::after {
-  border: 4px solid #00e676 !important;
-  box-shadow: 0 0 24px rgba(0, 230, 118, 0.45) !important;
+  border: 4px solid #3a66fe !important;
+  box-shadow: 0 0 24px rgba(58, 102, 254, 0.45) !important;
 }
 .season-popup-item.is-focused,
 .detail-season.is-focused,
 .detail-range.is-focused,
 .detail-episode.is-focused {
-  border-color: #00e676 !important;
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.45) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.45) !important;
 }
 .detail-episode.is-focused {
-  background: #00c853 !important;
+  background: #2f55e0 !important;
   color: #ffffff !important;
 }
 
@@ -4866,8 +4866,8 @@ body.cactus-av-active #player-stage,
 .section-preloader .sp-spinner {
   width: 54px;
   height: 54px;
-  border: 4px solid rgba(0, 230, 118, 0.2);
-  border-top-color: #00e676;
+  border: 4px solid rgba(58, 102, 254, 0.2);
+  border-top-color: #3a66fe;
   border-radius: 50%;
   animation: sp-spin 0.8s linear infinite;
   -webkit-animation: sp-spin 0.8s linear infinite;
@@ -4912,8 +4912,8 @@ body.cactus-av-active #player-stage,
 .search-preloader .sp-spinner {
   width: 58px;
   height: 58px;
-  border: 4px solid rgba(0, 230, 118, 0.2);
-  border-top-color: #00e676;
+  border: 4px solid rgba(58, 102, 254, 0.2);
+  border-top-color: #3a66fe;
   border-radius: 50%;
   animation: sp-spin 0.8s linear infinite;
   -webkit-animation: sp-spin 0.8s linear infinite;
@@ -4967,7 +4967,7 @@ body.cactus-av-active #player-stage,
 .filter-title-icon {
   width: 32px;
   height: 32px;
-  color: #00e676;
+  color: #3a66fe;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5008,11 +5008,11 @@ body.cactus-av-active #player-stage,
   height: 18px;
 }
 .filter-reset-btn.is-focused {
-  background: #00e676 !important;
-  color: #000000 !important;
-  border-color: #00e676 !important;
+  background: #3a66fe !important;
+  color: #ffffff !important;
+  border-color: #8da8ff !important;
   transform: scale(1.05);
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.6);
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.6);
 }
 .filter-rows-container {
   background: rgba(15, 23, 42, 0.72);
@@ -5068,26 +5068,26 @@ body.cactus-av-active #player-stage,
   flex-shrink: 0;
 }
 .filter-pill.is-selected {
-  background: rgba(0, 230, 118, 0.22);
-  border-color: #00e676;
-  color: #00e676;
+  background: rgba(58, 102, 254, 0.22);
+  border-color: #3a66fe;
+  color: #3a66fe;
   font-weight: 700;
-  box-shadow: 0 0 10px rgba(0, 230, 118, 0.25);
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.25);
 }
 .filter-pill.is-focused {
-  background: #00e676 !important;
-  color: #05130b !important;
-  border-color: #00e676 !important;
+  background: #3a66fe !important;
+  color: #ffffff !important;
+  border-color: #8da8ff !important;
   font-weight: 700 !important;
   transform: scale(1.08);
-  box-shadow: 0 0 18px rgba(0, 230, 118, 0.7);
+  box-shadow: 0 0 18px rgba(58, 102, 254, 0.7);
   z-index: 5;
 }
 .filter-pill.is-selected.is-focused {
-  background: #00e676 !important;
-  color: #05130b !important;
+  background: #3a66fe !important;
+  color: #ffffff !important;
   border-color: #ffffff !important;
-  box-shadow: 0 0 22px rgba(0, 230, 118, 0.9);
+  box-shadow: 0 0 22px rgba(58, 102, 254, 0.9);
 }
 .filter-results-container {
   flex: 1;
@@ -5115,7 +5115,7 @@ body.cactus-av-active #player-stage,
   width: 52px;
   height: 52px;
   border: 4px solid rgba(255, 255, 255, 0.15);
-  border-top-color: #00e676;
+  border-top-color: #3a66fe;
   border-radius: 50%;
   animation: filterSpin 0.85s linear infinite;
   margin-bottom: 16px;
@@ -5301,15 +5301,15 @@ body.cactus-av-active #player-stage,
   color: #c084fc;
 }
 .live-bottom-btn.is-focused {
-  background: linear-gradient(135deg, #00c853 0%, #00e676 100%) !important;
-  color: #021208 !important;
-  border-color: #00e676 !important;
+  background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
+  color: #ffffff !important;
+  border-color: #8da8ff !important;
   transform: scale(1.18);
-  box-shadow: 0 0 28px rgba(0, 230, 118, 0.65), 0 6px 20px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 0 28px rgba(58, 102, 254, 0.65), 0 6px 20px rgba(0, 0, 0, 0.5) !important;
 }
 .live-bottom-btn.is-focused .live-btn-svg {
   transform: scale(1.1);
-  fill: #021208 !important;
+  fill: #ffffff !important;
 }
 
 /* Horizontal Categories Drawer */
@@ -5393,7 +5393,7 @@ body.cactus-av-active #player-stage,
   color: #fbbf24;
 }
 .live-cat-pill .pill-svg-icon.all-dot {
-  color: #00e676;
+  color: #3a66fe;
 }
 .live-cat-pill .pill-title {
   display: inline-block;
@@ -5405,27 +5405,27 @@ body.cactus-av-active #player-stage,
   line-height: 1;
 }
 .live-cat-pill .pill-icon.dot {
-  color: #00e676;
+  color: #3a66fe;
   font-size: 14px;
   line-height: 1;
 }
 .live-cat-pill.is-selected {
-  background: linear-gradient(135deg, rgba(0, 200, 83, 0.22) 0%, rgba(0, 230, 118, 0.1) 100%) !important;
-  border-color: #00e676 !important;
-  color: #00e676 !important;
+  background: linear-gradient(135deg, rgba(47, 85, 224, 0.22) 0%, rgba(58, 102, 254, 0.1) 100%) !important;
+  border-color: #3a66fe !important;
+  color: #3a66fe !important;
   font-weight: 700;
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.35) !important;
+  box-shadow: 0 0 16px rgba(58, 102, 254, 0.35) !important;
 }
 .live-cat-pill.is-selected .pill-svg-icon.fav-star {
-  color: #00e676;
+  color: #3a66fe;
 }
 .live-cat-pill.is-focused {
-  background: linear-gradient(135deg, #00c853 0%, #00e676 100%) !important;
+  background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
   color: #021208 !important;
-  border-color: #00e676 !important;
+  border-color: #3a66fe !important;
   font-weight: 800;
   transform: scale(1.08);
-  box-shadow: 0 4px 25px rgba(0, 230, 118, 0.6), 0 0 12px rgba(0, 230, 118, 0.8) !important;
+  box-shadow: 0 4px 25px rgba(58, 102, 254, 0.6), 0 0 12px rgba(58, 102, 254, 0.8) !important;
   z-index: 5;
 }
 .live-cat-pill.is-focused .pill-svg-icon,
@@ -5570,7 +5570,7 @@ body.cactus-av-active #player-stage,
 .lcs-cursor {
   font-size: 32px;
   font-weight: bold;
-  color: #00e676;
+  color: #3a66fe;
   -webkit-animation: lcs-blink 1s infinite;
   animation: lcs-blink 1s infinite;
 }
@@ -5650,13 +5650,13 @@ body.cactus-av-active #player-stage,
   background: rgba(196, 196, 196, 0.102);
 }
 .lcs-action.go.is-focused {
-  background: #00c853 !important;
+  background: #2f55e0 !important;
   color: #ffffff !important;
-  box-shadow: 0 0 10px rgba(0, 230, 118, 0.45) !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
 }
 .lcs-action.is-focused {
-  background-color: #00c853 !important;
-  box-shadow: 0 0 10px rgba(0, 230, 118, 0.45) !important;
+  background-color: #2f55e0 !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
 }
 
 /* Keyboard rows & keys */
@@ -5687,10 +5687,10 @@ body.cactus-av-active #player-stage,
   transform: translateZ(0);
 }
 .lcs-kb-key.is-focused {
-  background: #00c853 !important;
+  background: #2f55e0 !important;
   color: #ffffff !important;
-  border-color: #00e676 !important;
-  box-shadow: 0 0 10px rgba(0, 230, 118, 0.45) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
 }
 .lcs-kb-key.space {
   background-image: url(../media/ui/search/ic_vod_search_space_default.png);
@@ -5699,9 +5699,9 @@ body.cactus-av-active #player-stage,
 }
 .lcs-kb-key.space.is-focused {
   background-image: url(../media/ui/search/ic_vod_search_space.png);
-  background-color: #00c853 !important;
-  border-color: #00e676 !important;
-  box-shadow: 0 0 10px rgba(0, 230, 118, 0.45) !important;
+  background-color: #2f55e0 !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 10px rgba(58, 102, 254, 0.45) !important;
 }
 .lcs-feedback {
   width: 482px;
@@ -5719,10 +5719,10 @@ body.cactus-av-active #player-stage,
   transform: translateZ(0);
 }
 .lcs-feedback.is-focused {
-  background: #00c853 !important;
+  background: #2f55e0 !important;
   color: #ffffff !important;
-  border-color: #00e676 !important;
-  box-shadow: 0 0 12px rgba(0, 230, 118, 0.5) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 12px rgba(58, 102, 254, 0.5) !important;
 }
 
 /* Right Panel: Covers right side with search results */
@@ -5829,9 +5829,9 @@ body.cactus-av-active #player-stage,
   flex-shrink: 0;
 }
 .lcs-item.is-focused {
-  background: linear-gradient(90deg, rgba(0, 200, 83, 0.85) 0%, rgba(0, 230, 118, 0.25) 100%) !important;
-  border-color: #00e676 !important;
-  box-shadow: 0 0 20px rgba(0, 230, 118, 0.4) !important;
+  background: linear-gradient(90deg, rgba(47, 85, 224, 0.85) 0%, rgba(58, 102, 254, 0.25) 100%) !important;
+  border-color: #3a66fe !important;
+  box-shadow: 0 0 20px rgba(58, 102, 254, 0.4) !important;
   transform: translateX(8px);
 }
 .lcs-empty-hint {
@@ -12608,17 +12608,28 @@ html.xe-device-tv .dps-btn.is-selected::after {
   line-height: 18px !important;
 }
 html.xe-device-tv .dps-switch {
-  width: 72px !important;
-  height: 34px !important;
+  width: 82px !important;
+  height: 36px !important;
   margin-left: 0 !important;
+  padding: 0 5px !important;
+  background: #334155 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
 }
 html.xe-device-tv .dps-switch .dps-switch-dot {
-  width: 26px !important;
-  height: 26px !important;
+  width: 24px !important;
+  height: 24px !important;
 }
 html.xe-device-tv .dps-switch .dps-switch-text {
+  right: 10px !important;
   font-size: 13px !important;
+  font-weight: 700 !important;
   line-height: 34px !important;
+  color: #e2e8f0 !important;
+}
+html.xe-device-tv .dps-switch.is-on .dps-switch-text {
+  left: 10px !important;
+  right: auto !important;
+  color: #ffffff !important;
 }
 html.xe-device-tv .dps-footer {
   height: 62px !important;
@@ -13079,10 +13090,10 @@ html.xe-device-tv #screen-player:not(.is-mini) .player-vod-infobar:not(.is-activ
 /* =============================================================================
    TV · SIN VERDES: todo lo que se iluminaba en verde (teclados, buscador de
    canales, interruptores, botones de TV en vivo…) usa el azul de la app #3a66fe.
-   Generado a partir de las reglas con #00e676 / #00c853.
+   Generado a partir de las reglas con #3a66fe / #2f55e0.
    ============================================================================= */
 html.xe-device-tv .tab-item .tab-pill {
-  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 55%, #69f0ae 100%) !important;
+  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 55%, #8da8ff 100%) !important;
   box-shadow: 0 4px 22px rgba(58, 102, 254, 0.45) !important;
 }
 html.xe-device-tv .tab-item.is-selected .tab-icon {
@@ -13106,7 +13117,7 @@ html.xe-device-tv .hm-tab-item.is-selected {
   color: #3a66fe;
 }
 html.xe-device-tv .hm-tab-item.is-focused {
-  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 60%, #69f0ae 100%) !important;
+  background: linear-gradient(90deg, #2f55e0 0%, #3a66fe 60%, #8da8ff 100%) !important;
   box-shadow: 0 6px 20px rgba(58, 102, 254, 0.45) !important;
 }
 html.xe-device-tv .hm-card-prog {
@@ -13280,22 +13291,28 @@ html.xe-device-tv .hm-sidebar .hm-sidebar-back {
 }
 html.xe-device-tv .sp-subtitle-h { top:490px !important; }
 html.xe-device-tv .sp-switch { top:490px !important; }
-html:not(.xe-device-tv) .hm-sidebar .hm-sidebar-header { order:0; }
-html:not(.xe-device-tv) .hm-sidebar .hm-menu { order:1; }
-html:not(.xe-device-tv) .hm-sidebar .hm-sidebar-back {
-  order:2;
-  margin: auto 0 0;
-  width:100%;
-  min-height:58px;
-  justify-content:center;
+html:not(.xe-mobile) .hm-sidebar .hm-sidebar-back {
+  align-self: flex-start;
+  width: 100%;
+  min-height: 58px;
+  margin: -24px 0 22px;
+  justify-content: center;
 }
+html:not(.xe-mobile) .hm-tool-btn.is-focused {
+  background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
+  border-color: #8da8ff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 18px rgba(58, 102, 254, 0.45) !important;
+}
+html:not(.xe-mobile) #search-touch-back { display: none !important; }
 
 /* TV-only refinements: persistent live categories, player layout and a single blue focus language. */
-html.xe-device-tv #screen-home .live-cats-drawer { left:192px!important; top:12px!important; width:1687px!important; height:52px!important; display:flex!important; z-index:35!important; }
-html.xe-device-tv #screen-home .live-main { top:78px!important; }
-html.xe-device-tv #screen-home .live-focus { top:78px!important; }
-html.xe-device-tv #screen-home .live-list { top:78px!important; }
-html.xe-device-tv #screen-home .live-bottom-bar { top:815px!important; }
+html.xe-device-tv #screen-home .live-cats-drawer { left:272px!important; right:24px!important; width:auto!important; top:8px!important; height:52px!important; display:flex!important; z-index:35!important; }
+html.xe-device-tv #screen-home .live-main,
+html.xe-device-tv #screen-home .live-focus { top:76px!important; }
+html.xe-device-tv #screen-home .live-list { top:76px!important; height:800px!important; }
+html.xe-device-tv #screen-home .live-bottom-bar { top:668px!important; left:272px!important; width:1024px!important; }
+html.xe-device-tv #screen-home .live-arrow-up { display:none!important; }
 html.xe-device-tv .live-cat-pill.is-selected { color:#dbeafe!important; background:rgba(58,102,254,.22)!important; border-color:rgba(58,102,254,.72)!important; box-shadow:0 0 12px rgba(58,102,254,.18)!important; }
 html.xe-device-tv .live-cat-pill.is-selected .pill-svg-icon,
 html.xe-device-tv .live-cat-pill.is-selected .pill-svg-icon.fav-star,
@@ -13310,12 +13327,18 @@ html.xe-device-tv .lcs-action.is-focused,
 html.xe-device-tv .lcs-feedback.is-focused { color:#fff!important; background:#2f55e0!important; border-color:#8da8ff!important; box-shadow:0 0 12px rgba(58,102,254,.4)!important; }
 html.xe-device-tv .psv-btn.is-selected { color:#dbeafe!important; border-color:rgba(58,102,254,.65)!important; }
 html.xe-device-tv .psv-btn.is-focused,
-html.xe-device-tv .dps-btn.is-focused { color:#fff!important; background:linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%)!important; border-color:#8da8ff!important; box-shadow:0 0 0 2px rgba(141,168,255,.25),0 6px 18px rgba(58,102,254,.32)!important; }
+html.xe-device-tv .dps-btn.is-focused,
+html.xe-device-tv .dps-exit-btn.is-focused { color:#fff!important; background:linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%)!important; border-color:#8da8ff!important; box-shadow:0 0 0 2px rgba(141,168,255,.25),0 6px 18px rgba(58,102,254,.32)!important; }
 html.xe-device-tv .dps-switch { appearance:none!important; -webkit-appearance:none!important; font:inherit!important; }
 html.xe-device-tv .dps-switch.is-focused { outline:3px solid #3a66fe!important; outline-offset:3px!important; box-shadow:none!important; }
 html.xe-device-tv .sp-switch.is-focused { outline:3px solid #3a66fe!important; outline-offset:3px!important; box-shadow:none!important; }
 html.xe-device-tv .lcs-kb-key.is-focused,
-html.xe-device-tv .kb-key.is-focused { background-color:#2f55e0!important; color:#fff!important; border-color:#8da8ff!important; box-shadow:0 0 12px rgba(58,102,254,.38)!important; }
+html.xe-device-tv .kb-key.is-focused,
+html.xe-device-tv .kb-action.is-focused,
+html.xe-device-tv .kb-action.go.is-focused,
+html.xe-device-tv .kb-feedback.is-focused,
+html.xe-device-tv .kb-back.is-focused,
+html.xe-device-tv .search-keyboard .kb-vkb-toggle.is-focused { background:#2f55e0!important; background-color:#2f55e0!important; color:#fff!important; border-color:#8da8ff!important; box-shadow:0 0 12px rgba(58,102,254,.38)!important; }
 
 /* TV: eliminate the last legacy green tint in selected/focused category selectors. */
 html.xe-device-tv .tab-item .tab-pill,
@@ -13348,4 +13371,79 @@ html.xe-device-tv .dps-btn.is-focused {
   color: #fff !important;
   border-color: #8da8ff !important;
   box-shadow: 0 0 0 2px rgba(141,168,255,.25),0 6px 18px rgba(58,102,254,.32) !important;
+}
+/* Hide TV-only native search helper nodes on PC/Desktop */
+html:not(.xe-device-tv) .search-keyboard .kb-native-input,
+html:not(.xe-device-tv) .search-keyboard .kb-native-hint,
+html:not(.xe-device-tv) .search-keyboard .kb-vkb-toggle {
+  display: none !important;
+}
+
+/* Pure CSS blue/slate switches on global Settings (.sp-switch & .cr-head .sw) - zero green PNG */
+html:not(.xe-mobile) .sp-switch,
+html:not(.xe-mobile) .cr-head .sw {
+  position: absolute;
+  background-image: none !important;
+  background: #334155 !important;
+  border: 2px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 999px !important;
+  box-sizing: border-box !important;
+  cursor: pointer;
+}
+html:not(.xe-mobile) .sp-switch.on,
+html:not(.xe-mobile) .cr-head .sw.on {
+  background-image: none !important;
+  background: #3a66fe !important;
+  border-color: #8da8ff !important;
+}
+html:not(.xe-mobile) .sp-switch::after,
+html:not(.xe-mobile) .cr-head .sw::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  transition: left 0.16s ease, background 0.16s ease;
+}
+html:not(.xe-mobile) .sp-switch.on::after,
+html:not(.xe-mobile) .cr-head .sw.on::after {
+  left: 62px;
+  background: #ffffff;
+}
+html.xe-mobile .sp-switch,
+html.xe-mobile .cr-head .sw {
+  position: relative !important;
+  background-image: none !important;
+  background: #334155 !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 999px !important;
+  box-sizing: border-box !important;
+}
+html.xe-mobile .sp-switch.on,
+html.xe-mobile .cr-head .sw.on {
+  background-image: none !important;
+  background: #3a66fe !important;
+  border-color: #8da8ff !important;
+}
+html.xe-mobile .sp-switch::after,
+html.xe-mobile .cr-head .sw::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: left 0.16s ease;
+}
+html.xe-mobile .sp-switch.on::after,
+html.xe-mobile .cr-head .sw.on::after {
+  left: 36px;
 }
