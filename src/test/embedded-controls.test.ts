@@ -419,3 +419,34 @@ describe("TV browser Mobile-UA & Samsung Internet D-pad compatibility", () => {
     expect(controller).toContain("GamepadDPadUp");
   });
 });
+
+describe("TV sidebar, settings dialog, maximize icon, and VOD bottom bar D-pad", () => {
+  const html = readFileSync("public/app/index.html", "utf8");
+  const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+
+  it("places Volver and Ajustes inside .vod-bottom-row below the seekbar", () => {
+    const bottomRow = html.slice(
+      html.indexOf('class="vod-bottom-row"'),
+      html.indexOf("<!-- VOD Subtitle Text Overlay -->"),
+    );
+    expect(bottomRow).toContain('id="vod-btn-back"');
+    expect(bottomRow).toContain('id="vod-btn-settings"');
+    expect(bottomRow).toContain('id="vod-btn-fullscreen"');
+  });
+
+  it("hides duplicated .tab-pill and top .player-touch-bar during TV fullscreen VOD", () => {
+    expect(theme).toContain("html.xe-device-tv .home-tabs .tab-item .tab-pill {");
+    expect(theme).toContain(
+      "html.xe-device-tv #screen-player.is-vod:not(.is-mini) .player-touch-bar {",
+    );
+    expect(theme).toContain("html.xe-device-tv .dps-btn.is-selected {");
+    expect(theme).toContain("padding: 0 36px 0 18px !important;");
+  });
+
+  it("uses the maximize SVG icon on detail Pantalla completa and supports VOD D-pad control focus", () => {
+    expect(controller).toContain('if("fullscreen"===x[_].kind){k=n("span","detail-btn-icon");');
+    expect(controller).toContain("function moveVodControlFocus(dir)");
+    expect(controller).toContain("function isVodControlFocused()");
+    expect(controller).toContain('var vodBack=r("vod-btn-back")');
+  });
+});
