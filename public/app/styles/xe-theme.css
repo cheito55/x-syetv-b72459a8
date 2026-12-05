@@ -122,42 +122,6 @@ div, section, span { outline: none; }
   pointer-events: none;
 }
 
-/* =============================================================================
-   WELCOME (Disabled - replaced with EcleX TV background)
-   ============================================================================= */
-#screen-welcome {
-  display: none !important;
-  background: #000 url(../media/ui/welcome/xuper-official-brand.jpg) center center / cover no-repeat;
-}
-.welcome-name {
-  position: absolute;
-  left: 0; right: 0;
-  top: 625.5px;                     /* 417dp */
-  height: 40px;
-  font-size: 40.5px;                /* 27sp */
-  line-height: 40px;
-  text-align: center;
-  color: #ffffff;
-}
-.welcome-version {
-  position: absolute;
-  left: 0; right: 0;
-  top: 692.5px;
-  height: 29px;
-  font-size: 28.5px;                /* 19sp */
-  line-height: 29px;
-  text-align: center;
-  color: #ffffff;
-  opacity: .7;
-}
-.welcome-loading {
-  position: absolute;
-  left: 793.5px;                    /* (1920-333)/2 */
-  top: 748.5px;
-  width: 333px;                     /* 222dp */
-  height: 30px;                     /* 20dp  */
-}
-.welcome-loading img { width: 333px; height: 30px; }
 
 /* =============================================================================
    HOME  (activity_home.xml)
