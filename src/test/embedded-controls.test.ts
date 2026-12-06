@@ -497,3 +497,43 @@ describe("Blue TV focus consistency, Search focus guard, Subtitles D-pad, Top Li
     expect(controller).not.toContain("icon_notify_message.png");
   });
 });
+
+
+describe("Live artwork opacity/contain, series detail scaling, playback stability, and PC TV-parity", () => {
+  const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+  const liveEngine = readFileSync("public/app/core/media/xe-live-engine.js", "utf8");
+  const vodEngine = readFileSync("public/app/core/media/xe-vod-engine.js", "utf8");
+
+  it("renders Live TV preview backdrop at contain scale and translucent without zoom clipping", () => {
+    expect(theme).toContain("html.xe-device-tv .live-main .live-frame,\nhtml.xe-device-pc .live-main .live-frame");
+    expect(theme).toContain("background-size: contain !important;");
+    expect(theme).toContain("opacity: 0.42 !important;");
+    expect(liveEngine).not.toContain("0,230,118");
+  });
+
+  it("scales series detail bottom so Quizás te guste posters and titles are not clipped", () => {
+    expect(controller).toContain("var _xeCompactSeries=I(e)&&xeIsTvOrPc()");
+    expect(theme).toContain("html.xe-device-pc .detail-grid.xe-rel-compact .d-name");
+    expect(theme).toContain("display: block !important;");
+    expect(theme).toContain("top: 582px !important;");
+  });
+
+  it("prevents double playback restarts and 1-second transient abort/HLS error flashes", () => {
+    expect(controller).toContain("function xeVodKey(item,ep)");
+    expect(controller).toContain("window.__vodLoadingKey=vodKey");
+    expect(controller).toContain("function gt(e,t,skipAutoplay)");
+    expect(controller).toContain("livePreviewKey=chKey");
+    expect(vodEngine).toContain("var pendingStart=false;");
+    expect(liveEngine).toContain("var aborted=s.stopped||playing!==s||(err&&err.name==='AbortError')");
+    expect(liveEngine).toContain("if(s.hls && !s._hlsFatal){return;}");
+  });
+
+  it("brings full TV layout, icons, categories bar, and keyboard navigation to PC", () => {
+    expect(controller).toContain("function xeIsTvOrPc()");
+    expect(theme).toContain("html.xe-device-pc #screen-home .live-cats-drawer");
+    expect(theme).toContain("html.xe-device-pc #screen-home .live-arrow-up");
+    expect(theme).toContain("html.xe-device-pc #screen-player .player-episodes");
+    expect(theme).toContain("html.xe-device-pc .dialog-playsettings-box");
+    expect(theme).toContain("html:not(.xe-device-tv):not(.xe-device-pc) .live-cats-arrow { display: none !important; }");
+  });
+});
