@@ -8,7 +8,7 @@ const TV_UA =
 function isTvDevice(): boolean {
   try {
     const m = /[?&]layout=(tv|pc|mobile|auto)\b/i.exec(window.location.search || "");
-    if (m?.[1]?.toLowerCase() === "tv") return true;
+    if (m && m[1].toLowerCase() === "tv") return true;
     if (!m && window.localStorage.getItem("xuper.layout_mode") === "tv") return true;
   } catch {
     /* ignore */
