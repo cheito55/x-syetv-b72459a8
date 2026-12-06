@@ -352,7 +352,7 @@
     styleEl.textContent='#screen-player.cactus-live-15 #player-video,#player.cactus-live-15 #video{display:block!important;position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;object-fit:contain;background:#000;z-index:1!important}'+
      '#screen-player.cactus-live-15 .player-frame{display:none!important}'+
      '#player.cactus-live-15 #player-ui{display:none!important}'+
-     '#cactus-live-status{position:absolute;bottom:92px;left:20px;z-index:30!important;color:#fff;font:600 16px/1.3 Arial,sans-serif;background:rgba(9,12,28,0.82);padding:8px 14px;border-radius:8px;border:1px solid rgba(0,230,118,0.65);pointer-events:none}';
+     '#cactus-live-status{position:absolute;bottom:92px;left:20px;z-index:30!important;color:#fff;font:600 16px/1.3 Arial,sans-serif;background:rgba(9,12,28,0.82);padding:8px 14px;border-radius:8px;border:1px solid rgba(58,102,254,0.65);pointer-events:none}';
     var label=d.getElementById(statusId);if(!label){label=d.createElement('div');label.id=statusId;p.appendChild(label);}
     label.hidden=false;label.textContent='Sintonizando TV en vivo…';
     s.label=label;
@@ -560,7 +560,8 @@
     function badEvent(ev){
       if(!playing||playing!==s||s.stopped)return;
       var ve = s.video && s.video.error;
-      if(!s.video || !s.video.currentSrc || (ve && ve.code === 4 && (!s.video.src || s.video.src === ''))) return;
+      if(!s.video || (!s.video.currentSrc && !s.video.getAttribute('src')) || (ve && ve.code === 4 && (!s.video.src || s.video.src === ''))) return;
+      if(s.hls && !s._hlsFatal){return;}
       var c = ve ? ve.code : 0;
       var m = ve ? (ve.message || '') : '';
       if(s.onAudioFallback && s.hasAudio && !s.noAudio){
@@ -707,6 +708,7 @@
           }
           w.XuperRelay.recoverHls(s,h,data,function(){return renewLiveSession(s).then(function(){if(!s.stopped)h.loadSource(MEDIA+'/playlist.m3u8');});},function(err){
             if(s.stopped||playing!==s)return;
+            s._hlsFatal=true;
             stop();if(s.rejectStart)s.rejectStart(err);
             if(w.__onStreamError)w.__onStreamError(errorMessage(err));
           });
@@ -821,7 +823,7 @@
           note(s,'Iniciando reproducción…');return h264Start(s);
         });
       });
-    }).catch(function(err){var message=errorMessage(err);console.error('[LiveTV start err]',message);stop();if(w.__onStreamError)w.__onStreamError(message);throw Error('TV en vivo: '+message);});
+    }).catch(function(err){var message=errorMessage(err);var aborted=s.stopped||playing!==s||(err&&err.name==='AbortError')||/abort|cancelad|interrup/i.test(message);if(aborted){if(playing===s)stop();return;}console.error('[LiveTV start err]',message);stop();if(w.__onStreamError)w.__onStreamError(message);throw Error('TV en vivo: '+message);});
   }
   function prepare(item){
     if(!isLive(item))return Promise.reject(Error('Este elemento no contiene una transmisión en vivo.'));

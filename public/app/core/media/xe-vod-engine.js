@@ -535,7 +535,7 @@
           try{hls.stopLoad();hls.loadSource(H+'/playlist.m3u8');}catch(_){}
           return;
         }
-        w.XuperRelay.recoverHls(state,hls,e,state.renewSession,playbackFailed);
+        w.XuperRelay.recoverHls(state,hls,e,state.renewSession,function(err){state._hlsFatal=true;playbackFailed(err);});
       });
       hls.on(w.Hls.Events.MANIFEST_LOADING,function(){state.phase='cargando manifiesto';});
       hls.on(w.Hls.Events.MANIFEST_PARSED,function(){state.phase='manifiesto procesado; iniciando video';});
@@ -544,7 +544,7 @@
       hls.on(w.Hls.Events.FRAG_PARSED,function(){state.phase='fragmento MPEG-TS interpretado';});
       hls.on(w.Hls.Events.FRAG_BUFFERED,function(){state.phase='primer fragmento incorporado a MSE';if(video.paused&&!finished)safePlay();});
       video.addEventListener('playing',function(){if(current===state)success();},{once:true});
-      video.addEventListener('error',function(){if(current===state&&!finished)fail(Error('El decodificador rechazó el video (HTMLMediaElement error).'));},{once:true});
+      video.addEventListener('error',function(){if(current===state&&!finished&&(!state.hls||state._hlsFatal))fail(Error('El decodificador rechazó el video (HTMLMediaElement error).'));});
       video.addEventListener('ended',function(){
         if(current===state&&w.CactusPlaybackActions&&typeof w.CactusPlaybackActions.completed==='function'){
           try{w.CactusPlaybackActions.completed();}catch(_){}
@@ -564,7 +564,8 @@
       });
     });
   }
-  w.CactusVODBrowser={start:function(player,info){return w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);},stop:stop,isActive:function(){return !!current;},idxg:inspectIdxg,version:'1.2.4'};
+  var pendingStart=false;
+  w.CactusVODBrowser={start:function(player,info){pendingStart=true;var p=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);if(p&&typeof p.then==='function'){p.then(function(){pendingStart=false;},function(){pendingStart=false;});}else{pendingStart=false;}return p;},stop:function(){pendingStart=false;return stop();},isActive:function(){return !!current||!!pendingStart;},idxg:inspectIdxg,version:'1.2.4'};
   // Replace only play: preserve all other catalog requests, favorites and sessions.
   w.CactusDirect.http=function(method,args){
     if(method!=='play')return oldHttp(method,args);
