@@ -50,7 +50,7 @@
    var trackCues={},selected=-1,activeCue=null,currentXhr=null;
    function update(time){
     if(selected<0||!layer||window.__subtitlesEnabled===false){
-     if(layer){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
+     if(layer&&(layer.innerHTML!==''||!layer.hidden||layer.style.display!=='none')){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
      activeCue=null;
      return;
     }
