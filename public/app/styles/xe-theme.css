@@ -13566,3 +13566,26 @@ html.xe-device-tv #screen-detail .detail-left.xe-fit-2 .detail-title {
   font-size: 44px !important;
   line-height: 52px !important;
 }
+
+
+/* TV · categorías, reproductor en vivo y conexión */
+html.xe-device-tv #screen-home .live-cat-pill {
+  min-height: 46px !important; height: 46px !important; line-height: 46px !important;
+  padding-left: 19px !important; padding-right: 19px !important;
+  font-size: 25px !important; color: #f59e0b !important;
+}
+html.xe-device-tv #screen-home .live-cat-pill.is-selected,
+html.xe-device-tv #screen-home .live-cat-pill.is-focused { color: #ffb13b !important; }
+html.xe-device-tv #screen-home .live-info .live-channel {
+  left: 180px !important; right: 75px !important; font-size: 27px !important; line-height: 34px !important;
+}
+html.xe-device-tv #screen-home .live-info .live-fullscreen {
+  right: 24px !important; width: 29px !important; height: 32px !important;
+}
+.bridge-actions { display:flex; flex-wrap:wrap; gap:18px; margin:34px 52px; align-items:center; }
+.bridge-action {
+  min-width:250px; min-height:62px; padding:10px 24px; border-radius:12px;
+  border:1px solid rgba(245,158,11,.65); background:rgba(245,158,11,.14);
+  color:#fff; font-size:23px; font-weight:700; cursor:pointer;
+}
+.bridge-action.is-focused,.bridge-action:focus { background:#d97706; color:#fff; outline:3px solid rgba(255,183,77,.55); }
