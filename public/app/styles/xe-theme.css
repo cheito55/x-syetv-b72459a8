@@ -14584,3 +14584,151 @@ html.xe-mobile #screen-player.is-vod:not(.is-mini) .player-touch-bar #ptb-btn-pl
 html.xe-mobile.xe-true-fullscreen #screen-player .player-touch-bar #ptb-btn-fullscreen {
   display: none !important;
 }
+
+
+/* ===== Mini reproductor móvil: los controles sí se ocultan a los 7 s =====
+   Las reglas html.xe-mobile #screen-player.is-mini ... forzaban opacity:1 y
+   visibility:visible con !important y más especificidad, así que la clase
+   mini-controls-hidden nunca surtía efecto en el móvil. */
+html.xe-mobile #screen-player.is-mini.mini-controls-hidden .player-vod-infobar,
+html.xe-mobile #screen-player.is-mini.mini-controls-hidden .player-touch-bar {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .22s ease, visibility .22s ease !important;
+}
+
+/* ===== Selector de episodios: temporadas en menú desplegable y "Cerrar" en la misma fila ===== */
+html body #screen-player #player-episodes .pe-head {
+  position: relative !important;
+  display: block !important;
+  height: auto !important;
+}
+html body #screen-player #player-episodes .pe-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 0;
+  position: relative;
+  z-index: 30;
+}
+html body #screen-player #player-episodes .pe-seasons-col {
+  position: relative !important;
+  display: block !important;
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+html body #screen-player #player-episodes .pe-seasons-col .pe-col-label { display: none !important; }
+html body #screen-player #player-episodes .pe-season-toggle,
+html body #screen-player #player-episodes .pe-close-btn {
+  position: static !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  height: 34px !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  border-radius: 9px !important;
+  font-family: inherit;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  box-sizing: border-box;
+}
+html body #screen-player #player-episodes .pe-season-toggle {
+  border: 1.5px solid rgba(56, 189, 248, .7) !important;
+  background: rgba(14, 165, 233, .18) !important;
+  color: #e6f6ff !important;
+}
+html body #screen-player #player-episodes .pe-season-toggle.is-focused {
+  background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%) !important;
+  border-color: #fff !important;
+  color: #fff !important;
+}
+html body #screen-player #player-episodes .pe-close-btn {
+  flex: 0 0 auto;
+  border: 1.5px solid rgba(245, 166, 35, .75) !important;
+  background: rgba(245, 166, 35, .22) !important;
+  color: #f5a623 !important;
+}
+html body #screen-player #player-episodes .pe-close-btn.is-focused {
+  background: #f5a623 !important;
+  border-color: #fbbf24 !important;
+  color: #090c1c !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, .35) !important;
+}
+html body #screen-player #player-episodes .pe-seasons {
+  display: none !important;
+  position: absolute !important;
+  left: 0;
+  top: calc(100% + 6px);
+  width: max-content !important;
+  min-width: 100% !important;
+  max-width: 80vw;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 46vh;
+  margin: 0 !important;
+  padding: 6px !important;
+  gap: 4px !important;
+  flex-direction: column;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: rgba(9, 12, 28, .98);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .6);
+  z-index: 60;
+}
+html body #screen-player #player-episodes .pe-seasons-col.is-open .pe-seasons { display: flex !important; }
+html body #screen-player #player-episodes .pe-seasons .pe-season {
+  flex: 0 0 auto;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  margin: 0 !important;
+  padding: 0 16px !important;
+  font-size: 14px !important;
+  border-radius: 8px !important;
+}
+html.xe-device-tv body #screen-player #player-episodes .pe-season-toggle,
+html.xe-device-tv body #screen-player #player-episodes .pe-close-btn,
+html.xe-device-pc body #screen-player #player-episodes .pe-season-toggle,
+html.xe-device-pc body #screen-player #player-episodes .pe-close-btn {
+  height: 50px !important;
+  padding: 0 24px !important;
+  border-radius: 12px !important;
+  font-size: 21px !important;
+}
+html.xe-device-tv body #screen-player #player-episodes .pe-seasons .pe-season,
+html.xe-device-pc body #screen-player #player-episodes .pe-seasons .pe-season {
+  height: 54px !important;
+  font-size: 21px !important;
+  padding: 0 22px !important;
+}
+
+/* ===== TV: modo ligero. Menos efectos costosos para que el control remoto responda rápido ===== */
+html.xe-device-tv *,
+html.xe-device-tv *::before,
+html.xe-device-tv *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+html.xe-device-tv .home-sidebar-bg,
+html.xe-device-tv .splash-brand-art,
+html.xe-device-tv [class*="blur"] {
+  -webkit-filter: none !important;
+  filter: none !important;
+}
