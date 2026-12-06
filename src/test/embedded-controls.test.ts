@@ -85,6 +85,12 @@ describe("Embedded parental controls", () => {
   });
 });
 
+describe("Embedded application startup", () => {
+  it("loads the controller without a syntax error", () => {
+    expect(() => new Function(controller)).not.toThrow();
+  });
+});
+
 describe("Embedded device detection", () => {
   function detect(ua: string, width: number, height: number, maxTouchPoints = 0) {
     const source = bridge.slice(
