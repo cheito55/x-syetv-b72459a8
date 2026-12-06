@@ -13709,7 +13709,7 @@ html.xe-device-tv .screen-touch-back,
 html.xe-device-tv .hm-sidebar .hm-sidebar-back {
   background: rgba(245, 166, 35, 0.22) !important;
   border-color: rgba(245, 166, 35, 0.75) !important;
-  color: #fde68a !important;
+  color: #f5a623 !important;
 }
 html.xe-device-tv #screen-player .vod-ctrl-btn.vod-ctrl-back.is-focused,
 html.xe-device-tv .screen-touch-back.is-focused,
@@ -13753,3 +13753,92 @@ html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen { min-wid
 html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen,
 html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen * { font-size: 20px !important; font-weight: 700 !important; }
 html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fullscreen svg { width: 26px !important; height: 26px !important; }
+
+
+/* ===== TV · categorías del inicio (TV en vivo): fondo azul traslúcido en la seleccionada, esquinas como el menú izquierdo ===== */
+html.xe-device-tv #screen-home .live-cat-pill {
+  border-radius: 12px !important;
+  background: rgba(15, 23, 42, 0.55) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+}
+html.xe-device-tv #screen-home .live-cat-pill.is-selected {
+  color: #f5a623 !important;
+  background: rgba(58, 102, 254, 0.30) !important;
+  border-color: rgba(58, 102, 254, 0.78) !important;
+  box-shadow: 0 0 12px rgba(58, 102, 254, 0.22) !important;
+}
+html.xe-device-tv #screen-home .live-cat-pill.is-focused {
+  background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
+  border-color: #8da8ff !important;
+  box-shadow: 0 0 0 2px rgba(141,168,255,.28), 0 4px 16px rgba(58,102,254,.38) !important;
+}
+html.xe-device-tv #screen-home .live-cat-pill.is-selected:not(.is-focused) .pill-title,
+html.xe-device-tv #screen-home .live-cat-pill.is-selected:not(.is-focused) .pill-svg-icon,
+html.xe-device-tv #screen-home .live-cat-pill.is-selected:not(.is-focused) .pill-icon { color: #f5a623 !important; }
+
+/* ===== TV · fondo de carga de canal: imagen de marca a pantalla completa (sin óvalo) ===== */
+html.xe-device-tv .player-live-loader .live-loader-backdrop {
+  background:
+    linear-gradient(rgba(5, 8, 16, 0.38), rgba(5, 8, 16, 0.38)),
+    url(../media/ui/common/xuper-official-brand.jpg) center center / cover no-repeat,
+    #050810 !important;
+}
+html.xe-device-tv .live-main .live-frame {
+  background-size: 150% auto !important;
+  background-position: center center !important;
+  filter: none !important;
+  -webkit-filter: none !important;
+  opacity: 1 !important;
+}
+
+/* ===== TV · detalle de series: "Quizás te guste" compacto para que no se corte abajo ===== */
+html.xe-device-tv .detail-grid.xe-rel-compact { padding-top: 6px; box-sizing: border-box; }
+html.xe-device-tv .detail-grid.xe-rel-compact .cell { width: 172px !important; height: 256px !important; margin-right: 26px !important; }
+html.xe-device-tv .detail-grid.xe-rel-compact .cell .poster { width: 172px !important; height: 252px !important; }
+html.xe-device-tv .detail-grid.xe-rel-compact .d-name { display: none !important; }
+html.xe-device-tv #screen-detail .detail-related { font-size: 30px; }
+
+/* ===== TV · selector de episodios: botón "Cerrar" (sin OK/BACK de la versión nativa) ===== */
+.pe-close-btn { display: none; }
+html.xe-device-tv #screen-player .pe-hint { display: none !important; }
+html.xe-device-tv #screen-player .pe-head { position: relative; }
+html.xe-device-tv #screen-player .pe-close-btn {
+  display: block;
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 50px;
+  padding: 0 24px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 166, 35, 0.75);
+  background: rgba(245, 166, 35, 0.22);
+  color: #f5a623;
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+html.xe-device-tv #screen-player .pe-close-btn.is-focused {
+  background: #f5a623 !important;
+  border-color: #fbbf24 !important;
+  color: #090c1c !important;
+  box-shadow: 0 0 0 3px rgba(251,191,36,.35), 0 6px 18px rgba(245,166,35,.4) !important;
+}
+
+/* ===== TV · barra del canal maximizado: sin estrella (ya está la del lado derecho), con botón Salir ===== */
+html.xe-device-tv #screen-player .player-touch-bar #ptb-btn-fav { display: none !important; }
+
+/* ===== TV · "Volver" del teclado de búsqueda en naranja ===== */
+html.xe-device-tv .kb-feedback.kb-back {
+  background: rgba(245, 166, 35, 0.22) !important;
+  border: 1.5px solid rgba(245, 166, 35, 0.75) !important;
+  color: #f5a623 !important;
+}
+html.xe-device-tv .kb-feedback.kb-back.is-focused {
+  background: #f5a623 !important;
+  border-color: #fbbf24 !important;
+  color: #090c1c !important;
+  box-shadow: 0 0 0 3px rgba(251,191,36,.35), 0 6px 18px rgba(245,166,35,.4) !important;
+}
