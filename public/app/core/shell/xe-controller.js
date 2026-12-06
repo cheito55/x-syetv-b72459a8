@@ -701,7 +701,7 @@ setupLiveTvExternalBottomBar(e);
     })(rRowIdx), { passive: true });
     secEl.appendChild(track);
     e.appendChild(secEl);
-    startY += 430;
+    startY += tvCarouselSpacing ? 525 : 430;
   }
   e.addEventListener("scroll", function() {
     if (!e._rowCards) return;
@@ -1580,7 +1580,8 @@ function qt(e){
   return withHero.concat(rest);
 }function Ot(e, t, i, a) {
   if (t && t.length) {
-    var startY = i || 860;
+    var tvCarouselSpacing = document.documentElement.classList.contains("xe-device-tv");
+    var startY = (i || 860) + (tvCarouselSpacing ? 105 : 0);
     var subRows = [];
     var rowSize = 20;
     for (var rIdx = 0; rIdx < t.length && subRows.length < 5; rIdx += rowSize) {
