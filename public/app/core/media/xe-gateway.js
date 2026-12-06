@@ -123,20 +123,24 @@
     }).then(function (actRes) {
       var ad = actRes && actRes.data || {};
       if (!ad.userId || !ad.userToken) throw new Error('Activación sin sesión válida');
-      // Guardar mediante Device para conservar la misma identidad y limpiar en
-      // ambos espacios cualquier marca de expiración anterior a esta activación.
-      var persistentDev = new w.XuperDevice.Device({ storage: isolatedStore() });
-      persistentDev.sn = String(tmpDev.sn);
-      persistentDev.drmId = String(tmpDev.drmId);
-      persistentDev.snToken = String(tmpDev.snToken || '');
-      persistentDev.identityVersion = String(tmpDev.identityVersion || '2');
-      persistentDev.syncSessionValue('sn', persistentDev.sn);
-      persistentDev.syncSessionValue('drmId', persistentDev.drmId);
-      persistentDev.syncSessionValue('snToken', persistentDev.snToken);
-      persistentDev.syncSessionValue('identityVersion', persistentDev.identityVersion);
-      persistentDev.syncSessionValue('installationId', String(tmpDev.store.get('xuper.installationId') || ''));
-      persistentDev.syncSessionValue('registeredSn', '1');
-      persistentDev.setSession(String(ad.userId), String(ad.userToken), Date.now(), 'direct');
+      var nowTs = String(Date.now());
+      try {
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.userId', String(ad.userId));
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.userToken', String(ad.userToken));
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.sessionTs', nowTs);
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.sn', String(tmpDev.sn));
+        if (tmpDev.snToken) w.localStorage.setItem('cactus.samsung.v101.device.xuper.snToken', String(tmpDev.snToken));
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.registeredSn', '1');
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.fromPool', '0');
+        w.localStorage.setItem('cactus.samsung.v101.device.xuper.sessionOrigin', 'direct');
+        w.localStorage.setItem('xuper.userId', String(ad.userId));
+        w.localStorage.setItem('xuper.userToken', String(ad.userToken));
+        w.localStorage.setItem('xuper.sessionTs', nowTs);
+        w.localStorage.setItem('xuper.sn', String(tmpDev.sn));
+        if (tmpDev.snToken) w.localStorage.setItem('xuper.snToken', String(tmpDev.snToken));
+        w.localStorage.setItem('xuper.fromPool', '0');
+        w.localStorage.setItem('xuper.sessionOrigin', 'direct');
+      } catch (_) {}
       resetClient();
       try {
         if (w.dispatchEvent && w.document && w.document.createEvent) {
