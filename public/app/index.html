@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261205h">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261206a">
 <script>
   window.__xuperErrors = [];
   window.onerror = function(msg, url, line, col, err) {
@@ -138,6 +138,19 @@
     <button type="button" class="screen-touch-back is-top-right focusable" id="settings-touch-back" aria-label="Volver">← Volver</button>
     <div class="settings-menu" id="settings-menu"></div>
     <div class="settings-right" id="settings-right"></div>
+  </section>
+
+  <!-- BUSCADOR DE INTERNET (próximamente: hosts externos) -->
+  <section id="screen-websearch" class="screen">
+    <div class="ws-wrap">
+      <button type="button" class="screen-touch-back ws-back focusable" id="websearch-touch-back" aria-label="Volver">← Volver</button>
+      <div class="ws-card">
+        <div class="ws-icon"><svg viewBox="0 0 33 33" aria-hidden="true"><circle cx="16.5" cy="16.5" r="11.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M5 16.5h23M16.5 5c3.2 3.2 4.8 7 4.8 11.5S19.7 24.8 16.5 28M16.5 5c-3.2 3.2-4.8 7-4.8 11.5s1.6 8.3 4.8 11.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></div>
+        <div class="ws-title">Buscador de Internet</div>
+        <div class="ws-desc">Muy pronto podrás buscar películas y series desde servidores de internet.</div>
+        <div class="ws-badge">Próximamente</div>
+      </div>
+    </div>
   </section>
 
   <!-- ============================================================
@@ -493,6 +506,22 @@
             <button class="dps-btn focusable" data-style="black"><span class="dps-color-preview black">Aa</span> Fondo negro</button>
           </div>
         </div>
+        <div class="dps-row dps-extra-row" id="dps-row-aspect">
+          <div class="dps-label">Formato de pantalla</div>
+          <div class="dps-options" id="dps-aspect-options">
+            <button class="dps-btn focusable is-selected" data-aspect="contain">Normal</button>
+            <button class="dps-btn focusable" data-aspect="cover">Pantalla completa</button>
+            <button class="dps-btn focusable" data-aspect="16-9">16:9</button>
+            <button class="dps-btn focusable" data-aspect="4-3">4:3</button>
+          </div>
+        </div>
+        <div class="dps-row dps-extra-row" id="dps-row-player">
+          <div class="dps-label">Opciones de reproductor</div>
+          <div class="dps-options" id="dps-player-options">
+            <button class="dps-btn focusable is-selected" data-player="normal">Reproductor 1</button>
+            <button class="dps-btn focusable" data-player="smooth">Reproductor 2 (respaldo)</button>
+          </div>
+        </div>
       </div>
       <div class="dps-footer">
         <button class="dps-exit-btn focusable" id="dps-btn-exit">Salida</button>
@@ -590,7 +619,7 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 
 <!-- Shell Bridge & Controller -->
 <script src="core/shell/xe-bridge.js?v=20261205g"></script>
-<script src="core/shell/xe-controller.js?v=20261205h"></script>
+<script src="core/shell/xe-controller.js?v=20261206a"></script>
 <script src="core/shell/xe-tv-pwa.js?v=20261205a"></script>
 </body>
 </html>
