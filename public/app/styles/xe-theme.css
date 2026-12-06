@@ -13603,8 +13603,11 @@ html.xe-device-tv #screen-settings .settings-tv-back.is-focused,
 html.xe-device-tv #screen-settings .settings-tv-back:focus {
   background:#d97706;border-color:#ffb13b;outline:3px solid rgba(255,177,59,.5);
 }
+html.xe-device-tv #screen-player .player-infobar {
+  height:190px !important;align-items:flex-start !important;padding-top:10px !important;
+}
 html.xe-device-tv #screen-player .player-infobar .live-vod-bottom-row {
-  position:absolute;left:0;right:0;bottom:28px;
+  position:absolute;left:0;right:0;bottom:14px;
   display:flex !important;align-items:center;justify-content:center;
   gap:18px;margin:0;padding:0 36px;z-index:45;
 }
