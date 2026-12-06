@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./pwa-icons/icon-192.png">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261206d">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261206e">
 <script>
   window.__xuperErrors = [];
   window.onerror = function(msg, url, line, col, err) {
@@ -375,13 +375,15 @@
       <div class="pe-head">
         <div class="pe-title" id="pe-title"></div>
         <div class="pe-sub" id="pe-sub"></div>
-        <button type="button" class="pe-close-btn focusable" id="pe-close" aria-label="Cerrar">✕ Cerrar</button>
+        <div class="pe-toolbar">
+          <div class="pe-seasons-col" id="pe-seasons-col">
+            <button type="button" class="pe-season-toggle focusable" id="pe-season-toggle" aria-haspopup="listbox" aria-expanded="false">Temporada 1</button>
+            <div class="pe-seasons scrollable" id="pe-seasons" role="listbox"></div>
+          </div>
+          <button type="button" class="pe-close-btn focusable" id="pe-close" aria-label="Cerrar">✕ Cerrar</button>
+        </div>
       </div>
       <div class="pe-body">
-        <div class="pe-seasons-col" id="pe-seasons-col">
-          <div class="pe-col-label">Temporadas</div>
-          <div class="pe-seasons scrollable" id="pe-seasons"></div>
-        </div>
         <div class="pe-episodes-col">
           <div class="pe-col-label" id="pe-season-label">Episodios</div>
           <div class="pe-episodes scrollable" id="pe-episodes"></div>
@@ -605,7 +607,7 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 <script src="core/media/xe-byte-buffer.js"></script>
 <script src="core/media/xe-audio-clock.js"></script>
 <script src="core/media/xe-isobmff-mux.js"></script>
-<script src="core/media/xe-track-mgr.js?v=20261205b"></script>
+<script src="core/media/xe-track-mgr.js?v=20261206e"></script>
 <script src="core/media/xe-hevc-engine.js"></script>
 <script src="core/media/xe-vod-engine.js?v=20261206d"></script>
 <script src="core/media/xe-tizen-av.js"></script>
@@ -620,7 +622,7 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 
 <!-- Shell Bridge & Controller -->
 <script src="core/shell/xe-bridge.js?v=20261205g"></script>
-<script src="core/shell/xe-controller.js?v=20261206d"></script>
+<script src="core/shell/xe-controller.js?v=20261206e"></script>
 <script src="core/shell/xe-tv-pwa.js?v=20261205a"></script>
 </body>
 </html>
