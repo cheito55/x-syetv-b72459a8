@@ -13447,3 +13447,122 @@ html.xe-mobile .sp-switch.on::after,
 html.xe-mobile .cr-head .sw.on::after {
   left: 36px;
 }
+
+/* =============================================================================
+   TV · TV EN VIVO REORDENADO (05/12/2026)
+   - Categorías alineadas con el inicio del menú izquierdo ("TV"), con flechas
+     a los costados para el puntero del navegador.
+   - Estrella y lupa arriba del reproductor, a la derecha (sin botón de
+     categorías: en TV la barra de categorías está siempre visible).
+   - Reproductor y lista de canales más abajo; flechas arriba/abajo de la lista.
+   - Filas de canales más juntas sin que se encimen los logos.
+   ============================================================================= */
+html.xe-device-tv #screen-home .live-cats-drawer {
+  top: 42px !important;
+  left: 308px !important;
+  right: 60px !important;
+  width: auto !important;
+}
+html.xe-device-tv #screen-home .live-cats-arrow {
+  position: absolute;
+  top: 42px;
+  width: 30px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  z-index: 36;
+  cursor: pointer;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 10px;
+  transition: opacity .2s ease, background .2s ease;
+}
+html.xe-device-tv #screen-home .live-cats-arrow.is-left { left: 272px; }
+html.xe-device-tv #screen-home .live-cats-arrow.is-right { right: 24px; }
+html.xe-device-tv #screen-home .live-cats-arrow svg { width: 18px; height: 18px; display: block; }
+html.xe-device-tv #screen-home .live-cats-arrow:hover { background: #2f55e0; color: #fff; border-color: #8da8ff; }
+html.xe-device-tv #screen-home .live-cats-arrow.is-off { opacity: .28; cursor: default; }
+html:not(.xe-device-tv) .live-cats-arrow { display: none !important; }
+
+/* Estrella + lupa: fila propia encima del reproductor, alineada a su borde derecho. */
+html.xe-device-tv #screen-home .live-bottom-bar {
+  top: 102px !important;
+  left: auto !important;
+  right: 534px !important;
+  width: auto !important;
+  height: 46px !important;
+  gap: 12px !important;
+  justify-content: flex-end !important;
+  z-index: 30 !important;
+}
+html.xe-device-tv #screen-home .live-bottom-btn {
+  width: 46px !important;
+  height: 46px !important;
+  min-width: 46px !important;
+  margin: 0 !important;
+}
+html.xe-device-tv #screen-home .live-bottom-btn.btn-cats { display: none !important; }
+
+/* Reproductor (y su marco de foco) y lista, un poco más abajo. */
+html.xe-device-tv #screen-home .live-main,
+html.xe-device-tv #screen-home .live-focus { top: 158px !important; }
+html.xe-device-tv #screen-home .live-list { top: 158px !important; height: 736px !important; }
+
+/* Flechas de la lista: arriba y abajo, centradas sobre la columna de canales. */
+html.xe-device-tv #screen-home .live-arrow-up,
+html.xe-device-tv #screen-home .live-arrow-down {
+  display: block !important;
+  left: 1556px !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 60px !important;
+  height: 30px !important;
+  background-size: 26px 20px !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  border-radius: 8px;
+  cursor: pointer;
+  z-index: 31;
+  transition: opacity .2s ease, background-color .2s ease;
+}
+html.xe-device-tv #screen-home .live-arrow-up { top: 120px !important; }
+html.xe-device-tv #screen-home .live-arrow-down { top: 898px !important; }
+html.xe-device-tv #screen-home .live-arrow-up:hover,
+html.xe-device-tv #screen-home .live-arrow-down:hover { background-color: rgba(58, 102, 254, 0.35); }
+html.xe-device-tv #screen-home .live-arrow-up.is-off,
+html.xe-device-tv #screen-home .live-arrow-down.is-off { opacity: .25; cursor: default; }
+
+/* Canales más juntos: fila 88px (antes 108 + 14 de separación); el logo
+   entra en 80px, así nunca se pisa con el de la fila de al lado. */
+html.xe-device-tv #screen-home .live-row {
+  height: 88px !important;
+  margin-bottom: 6px !important;
+}
+html.xe-device-tv #screen-home .live-row:last-child { margin-bottom: 0 !important; }
+html.xe-device-tv #screen-home .live-row .row-icon {
+  width: 80px !important;
+  height: 80px !important;
+  overflow: hidden;
+}
+html.xe-device-tv #screen-home .live-row .row-logo {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* =============================================================================
+   TV · FICHA: la info de la izquierda siempre entra arriba de los botones
+   (xeFitDetailLeft agrega estas clases por pasos y, si no alcanza, escala).
+   ============================================================================= */
+html.xe-device-tv #screen-detail .detail-left.xe-fit-1 .detail-meta,
+html.xe-device-tv #screen-detail .detail-left.xe-fit-1 .detail-row,
+html.xe-device-tv #screen-detail .detail-left.xe-fit-1 .detail-synopsis { margin-top: 9px !important; }
+html.xe-device-tv #screen-detail .detail-left.xe-fit-1 .detail-genres { margin-top: 8px !important; }
+html.xe-device-tv #screen-detail .detail-left.xe-fit-1 .detail-update { margin-top: 2px !important; }
+html.xe-device-tv #screen-detail .detail-left.xe-fit-2 .detail-title {
+  font-size: 44px !important;
+  line-height: 52px !important;
+}
