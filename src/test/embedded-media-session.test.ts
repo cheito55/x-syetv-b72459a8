@@ -115,10 +115,10 @@ describe("Pool credential lifecycle", () => {
       }
     }
     const globals = window as unknown as Record<string, unknown>;
-    globals.XuperConfig = { DEVICE_TEMPLATE: {}, EP: { snToken: "v3/snToken", active: "v8/active" } };
-    globals.XuperApi = { Api };
+    globals["XuperConfig"] = { DEVICE_TEMPLATE: {}, EP: { snToken: "v3/snToken", active: "v8/active" } };
+    globals["XuperApi"] = { Api };
     new Function("window", source("media/xe-gateway"))(window);
-    const direct = globals.CactusDirect as { probeOwnSession: () => Promise<{ ok: boolean }> };
+    const direct = globals["CactusDirect"] as { probeOwnSession: () => Promise<{ ok: boolean }> };
     expect((await direct.probeOwnSession()).ok).toBe(true);
     const restored = loadDevice();
     expect(restored.userId).toBe("direct-user");
@@ -128,9 +128,9 @@ describe("Pool credential lifecycle", () => {
       expect(localStorage.getItem(prefix + "xuper.invalidUserId")).toBeNull();
       expect(localStorage.getItem(prefix + "xuper.drmId")).toBe(restored.drmId);
     }
-    delete globals.CactusDirect;
-    delete globals.XuperApi;
-    delete globals.XuperConfig;
+    delete globals["CactusDirect"];
+    delete globals["XuperApi"];
+    delete globals["XuperConfig"];
   });
 });
 
