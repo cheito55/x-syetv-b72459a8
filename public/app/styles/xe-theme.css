@@ -13768,3 +13768,31 @@ html.xe-device-tv #screen-player .player-top-controls {
 [title="Notificaciones"] {
   display: none !important;
 }
+
+
+/* TV: el estado seleccionado tampoco conserva el antiguo verde. */
+html.xe-device-tv .live-row.is-current {
+  background: rgba(58,102,254,.18) !important;
+  box-shadow: inset 4px 0 0 #3a66fe !important;
+}
+html.xe-device-tv .live-row.is-current .row-name,
+html.xe-device-tv .live-row.is-current .row-num {
+  color: #dbeafe !important;
+}
+html.xe-device-tv .dps-btn.is-selected,
+html.xe-device-tv .psv-btn.is-selected,
+html.xe-device-tv .psv-season-btn.is-selected,
+html.xe-device-tv .psv-group-btn.is-selected {
+  color: #dbeafe !important;
+  background: rgba(58,102,254,.20) !important;
+  border-color: rgba(141,168,255,.72) !important;
+  box-shadow: inset 0 0 0 1px rgba(141,168,255,.18) !important;
+}
+html.xe-device-tv .kb-key.is-focused,
+html.xe-device-tv .kb-action.is-focused,
+html.xe-device-tv .lcs-kb-key.is-focused,
+html.xe-device-tv .lcs-action.is-focused {
+  background-color: #2f55e0 !important;
+  color: #fff !important;
+  border-color: #8da8ff !important;
+}
