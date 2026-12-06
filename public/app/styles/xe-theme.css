@@ -13624,3 +13624,147 @@ html:not(.xe-mobile) #screen-player:not(.is-vod) .player-touch-bar,
 html:not(.xe-mobile) #screen-player:not(.is-vod) .player-infobar .pi-star {
   display:none !important;
 }
+
+
+/* XuperTV · correcciones solicitadas de navegación y legibilidad */
+html.xe-device-tv .poster .p-title {
+  left: 8px !important;
+  right: 8px !important;
+  bottom: 6px !important;
+  padding: 5px 7px !important;
+  font-size: 19px !important;
+  line-height: 23px !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  max-height: 52px !important;
+  overflow-wrap: anywhere !important;
+}
+html.xe-device-tv .settings-menu { width: 470px !important; }
+html.xe-device-tv .settings-item {
+  min-height: 82px !important;
+  margin-bottom: 14px !important;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  font-size: 22px !important;
+  line-height: 27px !important;
+}
+html.xe-device-tv .sp-title {
+  font-size: 31px !important;
+  line-height: 42px !important;
+  height: 44px !important;
+}
+html.xe-device-tv .pb-label,
+html.xe-device-tv .pb-label.fixed {
+  width: 205px !important;
+  min-width: 205px !important;
+  font-size: 22px !important;
+  line-height: 28px !important;
+}
+html.xe-device-tv .pb-opt {
+  flex: 0 0 210px !important;
+  width: 210px !important;
+  height: 58px !important;
+  line-height: 56px !important;
+  margin-left: 14px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  font-size: 20px !important;
+}
+html.xe-device-tv .pb-opt.is-checked { padding-left: 30px !important; }
+html.xe-device-tv .sp-subtitle-h,
+html.xe-device-tv .sp-switch { top: 490px !important; }
+
+/* El botón Volver del perfil queda en el panel derecho y no tapa «Mi lista». */
+html.xe-device-tv #screen-settings .settings-tv-back {
+  left: 492px !important;
+  top: 20px !important;
+  min-width: 150px !important;
+  height: 52px !important;
+  font-size: 20px !important;
+}
+html.xe-device-tv #screen-settings .settings-tv-back.is-focused,
+html.xe-device-tv #screen-settings .settings-tv-back:focus {
+  background: #2f55e0 !important;
+  border-color: #8da8ff !important;
+  outline: 2px solid rgba(141,168,255,.45) !important;
+}
+
+/* Conexión y configuración: contenido por debajo del título y separador. */
+html.xe-device-tv .bridge-panel {
+  box-sizing: border-box !important;
+  padding: 158px 52px 48px !important;
+}
+html.xe-device-tv .bridge-panel .bridge-status-row,
+html.xe-device-tv .bridge-panel .bridge-session-detail {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+html.xe-device-tv .bridge-panel .bridge-actions {
+  margin: 28px 0 0 !important;
+  gap: 16px !important;
+}
+html.xe-device-tv .bridge-panel .bridge-action {
+  min-height: 64px !important;
+  padding: 12px 22px !important;
+  font-size: 21px !important;
+}
+
+/* El último elemento del menú admite «Buscador de Internet» sin cortar el rótulo. */
+html.xe-device-tv #home-tabs .tab-item:last-child {
+  height: 86px !important;
+}
+html.xe-device-tv #home-tabs .tab-item:last-child .tab-pill {
+  height: 86px !important;
+}
+html.xe-device-tv #home-tabs .tab-item:last-child .tab-title {
+  width: 205px !important;
+  height: 86px !important;
+  line-height: 27px !important;
+  top: 15px !important;
+  font-size: 22px !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+/* Foco azul uniforme en teclado, canales y ajustes maximizados. */
+html.xe-device-tv .kb-key.is-focused,
+html.xe-device-tv .kb-action.is-focused,
+html.xe-device-tv .kb-action.go.is-focused,
+html.xe-device-tv .kb-feedback.is-focused,
+html.xe-device-tv .lcs-kb-key.is-focused,
+html.xe-device-tv .lcs-action.is-focused,
+html.xe-device-tv .lcs-feedback.is-focused,
+html.xe-device-tv .live-row.is-focused,
+html.xe-device-tv .dps-btn.is-focused,
+html.xe-device-tv .dps-exit-btn.is-focused,
+html.xe-device-tv .psv-btn.is-focused {
+  color: #fff !important;
+  background: linear-gradient(135deg,#2f55e0 0%,#3a66fe 100%) !important;
+  border-color: #8da8ff !important;
+  outline-color: #8da8ff !important;
+  box-shadow: 0 0 0 2px rgba(141,168,255,.25),0 5px 16px rgba(58,102,254,.35) !important;
+}
+html.xe-device-tv .live-row.is-focused * { color: #fff !important; }
+
+/* No mostrar controles superiores duplicados si existe la barra inferior del reproductor. */
+html.xe-device-tv #screen-player .live-vod-top-row,
+html.xe-device-tv #screen-player .live-vod-top-controls,
+html.xe-device-tv #screen-player .player-top-controls {
+  display: none !important;
+}
+
+/* Ocultar únicamente controles de notificaciones reales; conservar búsqueda, filtro,
+   historial y perfil del acceso rápido superior. */
+.notification-btn,
+.notifications-btn,
+.notify-item.notification,
+.notify-item.notifications,
+[aria-label="Notificaciones"],
+[title="Notificaciones"] {
+  display: none !important;
+}
