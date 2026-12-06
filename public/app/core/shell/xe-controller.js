@@ -3941,6 +3941,10 @@ function renderLiveCategoriesDrawerPills(){
       pill._cat = cat;
       pill._activate = function(){
         rt = cat;
+        /* Marcar la categoría elegida de inmediato (antes quedaba resaltado "Todos" al cambiar a otro país). */
+        for(var pj=0; pj<pills.length; pj++){
+          pills[pj].classList.toggle("is-selected", pills[pj]===pill);
+        }
         if(!xeIsTvOrPc()) closeLiveCategoriesBar();
         gt(cat, function(){
           Ct(!1);

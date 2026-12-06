@@ -13784,16 +13784,16 @@ html.xe-device-tv .player-live-loader .live-loader-backdrop {
     url(../media/ui/common/xuper-official-brand.jpg) center center / cover no-repeat,
     #050810 !important;
 }
+/* TV/PC · fondo del mini reproductor: una sola imagen difusa, igual que en la versión móvil
+   (antes había dos imágenes superpuestas: logo nítido "contain" + copia grande). */
 html.xe-device-tv .live-main .live-frame,
 html.xe-device-pc .live-main .live-frame {
-  background-size: contain !important;
+  background-size: cover !important;
   background-position: center center !important;
   background-repeat: no-repeat !important;
-  -webkit-mask-image: none !important;
-  mask-image: none !important;
-  filter: none !important;
-  -webkit-filter: none !important;
-  opacity: 0.42 !important;
+  -webkit-filter: blur(6px) !important;
+  filter: blur(6px) !important;
+  opacity: .95 !important;
 }
 
 /* ===== TV · detalle de series: "Quizás te guste" compacto para que no se corte abajo ===== */
@@ -14549,4 +14549,38 @@ html.xe-device-pc .dps-exit-btn.is-focused {
   background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
   border-color: #8da8ff !important;
   box-shadow: 0 0 0 2px rgba(141, 168, 255, .25), 0 6px 18px rgba(58, 102, 254, .32) !important;
+}
+
+/* ===== PC · mini reproductor un poco más grande (1024×576 → 1080×608), centrado entre el menú y la lista ===== */
+html.xe-device-pc #screen-home .live-main,
+html.xe-device-pc #screen-home .live-focus {
+  width: 1080px !important;
+  height: 608px !important;
+}
+html.xe-device-pc #screen-home .live-bottom-bar {
+  width: 1080px !important; /* estrella y lupa siguen el borde derecho del reproductor (272 + 1080) */
+}
+
+/* ===== Móvil · subtítulos más pegados a la barra del reproductor (solo móvil) ===== */
+html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ .player-subtitles,
+html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ #subtitle-layer,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ .player-subtitles,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ #subtitle-layer {
+  bottom: 90px !important;
+}
+html.xe-mobile #screen-player.is-mini .player-subtitles,
+html.xe-mobile #screen-player.is-mini #subtitle-layer {
+  bottom: 46px !important;
+}
+
+/* ===== Móvil · reproductor maximizado: un solo juego de controles (sin Volver/Episodios/Ajustes duplicados) ===== */
+html.xe-mobile #screen-player .player-vod-infobar .vod-ctrl-back,
+html.xe-mobile #screen-player .player-vod-infobar .vod-ctrl-episodes,
+html.xe-mobile #screen-player .player-vod-infobar .vod-ctrl-settings,
+html.xe-mobile #screen-player .player-vod-infobar .vod-infobar-tips {
+  display: none !important;
+}
+html.xe-mobile #screen-player.is-vod:not(.is-mini) .player-touch-bar #ptb-btn-playpause,
+html.xe-mobile.xe-true-fullscreen #screen-player .player-touch-bar #ptb-btn-fullscreen {
+  display: none !important;
 }
