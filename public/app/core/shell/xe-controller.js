@@ -701,7 +701,7 @@ setupLiveTvExternalBottomBar(e);
     })(rRowIdx), { passive: true });
     secEl.appendChild(track);
     e.appendChild(secEl);
-    startY += tvCarouselSpacing ? 525 : 430;
+    startY += 430;
   }
   e.addEventListener("scroll", function() {
     if (!e._rowCards) return;
@@ -1666,7 +1666,7 @@ function qt(e){
       })(r), { passive: true });
       sec.appendChild(track);
       e.appendChild(sec);
-      startY += 430;
+      startY += tvCarouselSpacing ? 525 : 430;
     }
     e.addEventListener("scroll", function() {
       if (!e._rowCards) return;
