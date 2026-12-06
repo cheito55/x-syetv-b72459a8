@@ -1368,15 +1368,12 @@
                 return callback(new Error(json && json.error || 'No se pudo resolver el enlace de reproducción'), { returnValue: false });
               }
               var rSubs = data.subtitles || [];
-              var playerPref = 'auto';
-              try { var gp = JSON.parse(localStorage.getItem('xuper_global_playback_v1') || '{}'); playerPref = ['auto','web','system'][Number(gp.player)||0] || 'auto'; } catch (_) {}
-              try { if (localStorage.getItem('xuper_player_mode')) playerPref = localStorage.getItem('xuper_player_mode'); } catch (_) {}
               if (rSubs.length) {
                 itemSubtitleCache[String(sId)] = rSubs;
                 if (isSeries && params.seriesContentId) itemSubtitleCache[String(params.seriesContentId)] = rSubs;
               }
               var startPos = params.startTime || params.resume || (w.__resumeStartTime || 0);
-              if (data.engine === 'cactus-vod-ts' && w.CactusVODBrowser && playerPref !== 'web' && playerPref !== 'system') {
+              if (data.engine === 'cactus-vod-ts' && w.CactusVODBrowser) {
                 w.CactusVODBrowser.start(data, {
                   title: params.title || 'Reproducción',
                   resume: startPos,
@@ -1401,7 +1398,7 @@
                 });
               }
               var streamUrl = data.url || '';
-              if (w.CactusAVPlay && w.CactusAVPlay.available() && streamUrl && playerPref !== 'web') {
+              if (w.CactusAVPlay && w.CactusAVPlay.available() && streamUrl) {
                 w.CactusAVPlay.start({
                   url: streamUrl,
                   title: params.title || 'Reproducción',
