@@ -100,6 +100,38 @@ describe("Pool credential lifecycle", () => {
       expect(localStorage.getItem(prefix + "xuper.sessionOrigin")).toBe("manual");
     }
   });
+  it("keeps a successful direct activation active after reloading on the same TV", async () => {
+    for (const prefix of ["", PREFIX]) {
+      localStorage.setItem(prefix + "xuper.sessionInvalid", "1");
+      localStorage.setItem(prefix + "xuper.invalidUserId", "expired-user");
+    }
+    class Api {
+      device?: Device;
+      constructor(_options: unknown) {}
+      call(endpoint: string) {
+        return Promise.resolve(endpoint === "v3/snToken"
+          ? { data: { snToken: "synthetic-sn-token", isNew: "1", sn: "registered-sn" } }
+          : { data: { userId: "direct-user", userToken: "synthetic-direct-token" } });
+      }
+    }
+    const globals = window as unknown as Record<string, unknown>;
+    globals.XuperConfig = { DEVICE_TEMPLATE: {}, EP: { snToken: "v3/snToken", active: "v8/active" } };
+    globals.XuperApi = { Api };
+    new Function("window", source("media/xe-gateway"))(window);
+    const direct = globals.CactusDirect as { probeOwnSession: () => Promise<{ ok: boolean }> };
+    expect((await direct.probeOwnSession()).ok).toBe(true);
+    const restored = loadDevice();
+    expect(restored.userId).toBe("direct-user");
+    expect(restored.isSessionStale()).toBe(false);
+    for (const prefix of ["", PREFIX]) {
+      expect(localStorage.getItem(prefix + "xuper.sessionInvalid")).toBeNull();
+      expect(localStorage.getItem(prefix + "xuper.invalidUserId")).toBeNull();
+      expect(localStorage.getItem(prefix + "xuper.drmId")).toBe(restored.drmId);
+    }
+    delete globals.CactusDirect;
+    delete globals.XuperApi;
+    delete globals.XuperConfig;
+  });
 });
 
 describe("Signed media transport", () => {

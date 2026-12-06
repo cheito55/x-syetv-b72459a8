@@ -455,6 +455,19 @@ describe("TV sidebar, settings dialog, maximize icon, and VOD bottom bar D-pad",
     expect(controller).toContain("function isVodControlFocused()");
     expect(controller).toContain('var vodBack=r("vod-btn-back")');
   });
+
+  it("uses only the lower live controls on PC/TV and keeps mobile unchanged", () => {
+    expect(theme).toContain("html:not(.xe-mobile) #screen-player:not(.is-vod) .player-touch-bar,");
+    expect(theme).toContain("html:not(.xe-mobile) #screen-player:not(.is-vod) .player-infobar .pi-star");
+    expect(controller).toContain('makeLiveVodButton("live-vod-channels"');
+    expect(controller).toContain('makeLiveVodButton("live-vod-fullscreen","⛶","Pantalla completa",function(){if(isPlayerMaximized())exitPlayerMaximize();else enterPlayerMaximize(!0,!1);});');
+  });
+
+  it("synchronizes lower live pause, favorite and fullscreen state", () => {
+    expect(controller).toContain('var pp3=r("live-vod-playpause")');
+    expect(controller).toContain('var b3=r("live-vod-fullscreen")');
+    expect(controller).toContain('liveFavBtn=r("live-vod-fav")');
+  });
 });
 describe("Blue TV focus consistency, Search focus guard, Subtitles D-pad, Top Live categories, and Mi Espacio back placement", () => {
   const html = readFileSync("public/app/index.html", "utf8");
