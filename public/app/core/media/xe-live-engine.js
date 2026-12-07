@@ -471,6 +471,10 @@
     d.documentElement.classList.remove('modal-open');
     if(!s){if(w.__xeSyncLiveUi)w.__xeSyncLiveUi();return;}
     if(s.statTimer)try{clearInterval(s.statTimer);}catch(_){}
+    if(s._waitTimer)try{clearTimeout(s._waitTimer);}catch(_){}
+    s._waitTimer=null;
+    if(s._bootTimer)try{clearTimeout(s._bootTimer);}catch(_){}
+    s._bootTimer=null;
     s.stopped=true;if(s.abort)try{s.abort.abort();}catch(_){ }
     if(s.key)d.removeEventListener('keydown',s.key,true);
     unbindInlineUiSync(s);
@@ -498,7 +502,9 @@
     console.warn('[LiveTV] Señal congelada detectada, re-sintonizando canal…');
     note(s,'Señal congelada, re-sintonizando…');
     stop();
+    var recTicket=ticket;
     prepare(item).then(function(info){
+      if(recTicket!==ticket)return;
       start(info,{title:title});
     }).catch(function(e){
       console.warn('[LiveTV] Re-sintonización falló:', errorMessage(e));
@@ -507,6 +513,7 @@
   }
   function waitPlaying(s,start){return new Promise(function(resolve,reject){
     var finished=false,timer=setTimeout(function(){if(s.stopped||playing!==s){finished=true;clear();reject(Error('Sintonización cancelada.'));return;}bad(Error('Tiempo de espera agotado'));},s.transcodeToH264?38000:25000);
+    s._waitTimer=timer;
     if(w.__xeDebugMedia) w.__trace = [];
     function tr(msg){
       if(!w.__xeDebugMedia)return;
@@ -515,7 +522,7 @@
       if(w.__trace.length>15)w.__trace.shift();
     }
     s.tr = tr;
-    function clear(keepErr){clearTimeout(timer);if(s.video){s.video.removeEventListener('playing',good);if(!keepErr)s.video.removeEventListener('error',badEvent);}}
+    function clear(keepErr){clearTimeout(timer);if(s._waitTimer===timer)s._waitTimer=null;if(s.video){s.video.removeEventListener('playing',good);if(!keepErr)s.video.removeEventListener('error',badEvent);}}
     function good(){
       if(finished)return;finished=true;clear(true);
       if(s.mode==='inline'&&s.panel){
@@ -687,6 +694,7 @@
     var triedTranscodeFallback=false;
     return waitPlaying(s,function(){
       function bootHls(){
+        if(s.stopped||playing!==s)return;
         if(s.hls){w.XuperRelay.destroyHls(s.video);s.hls=null;}
         var h=new w.Hls({loader:LiveLoader,enableWorker:false,lowLatencyMode:false,
           maxBufferLength:s.transcodeToH264?30:60,maxMaxBufferLength:s.transcodeToH264?60:120,backBufferLength:20,
@@ -706,7 +714,7 @@
             s.segCache=Object.create(null);
             s.segOrder=[];
             note(s,'Adaptando señal a H.264…');
-            setTimeout(bootHls,50);
+            s._bootTimer=setTimeout(bootHls,50);
             return;
           }
           w.XuperRelay.recoverHls(s,h,data,function(){return renewLiveSession(s).then(function(){if(!s.stopped)h.loadSource(MEDIA+'/playlist.m3u8');});},function(err){

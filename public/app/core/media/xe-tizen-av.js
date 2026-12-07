@@ -1,7 +1,7 @@
 /* Xuper Eclectic Tizen AVPlay Engine v2.0.19 */
 (function (window, document) {
   'use strict';
-  var av = null, obj = null, active = false, session = 0, tick = null, hideTimer = null, toastTimer = null;
+  var av = null, obj = null, active = false, session = 0, tick = null, hideTimer = null, toastTimer = null, startTimeout = null;
   var panel = null, ui = null, pop = null, toast = null, progress = null, playing = false, busy = false;
   var isLive = false, mode = '', currentError = null, selected = 0, menu = null, menuIndex = 0;
   var audioTracks = [], subtitleTracks = [], currentAudio = -1, currentSubtitle = -1, duration = 0;
@@ -105,7 +105,7 @@
     duration = isLive ? 0 : Number(safely(function(){return av.getDuration();},duration))||0;
     var now=typeof position==='number' ? position : Number(safely(function(){return av.getCurrentTime();},0))||0;
     lastPosition=now;if(!isLive&&window.CactusProgress)window.CactusProgress.nativeTick(now/1000,duration/1000);
-    if(captionClock){captionClock.currentTime=now/1000;captionClock.dispatchEvent(new Event('timeupdate'));}
+    if(captionClock){captionClock.currentTime=now/1000;try{captionClock.dispatchEvent(new Event('timeupdate'));}catch(_ev){try{var cev=document.createEvent('Event');cev.initEvent('timeupdate',false,false);captionClock.dispatchEvent(cev);}catch(_ev2){}}}
     if(progress){progress.max=String(Math.max(1,Math.floor(duration/1000)));progress.value=String(Math.max(0,Math.min(Math.floor(now/1000),Math.floor(duration/1000))));}
     var clock=el('cactus-clock');if(clock)clock.textContent=isLive?'● EN VIVO':fmt(now)+' / '+(duration>0?fmt(duration):'--:--');
     updateActions();
@@ -222,14 +222,13 @@
     clearTimeout(captionTimer);
     var content=String(text||'').replace(/<br\s*\/?\s*>/gi,'\n');
     if(window.CollateralSubtitles){var parsed=window.CollateralSubtitles.parse('1\n00:00:00,000 --> 00:00:10,000\n'+content);content=parsed.length?parsed[0].text:'';}else content=content.replace(/<[^>]*>/g,'');
-    var layers=[el('subtitle-layer'),el('player-subtitles')];
-    for(var li=0;li<layers.length;li++){
-      var lyr=layers[li];
-      if(lyr){
-        lyr.innerHTML=content?'<span class="player-subtitles-text">'+content+'</span>':'';
-        lyr.hidden=!content;
-        lyr.style.display=content?'block':'none';
-      }
+    var primary=el('subtitle-layer')||el('player-subtitles');
+    var secondary=(primary&&primary.id==='subtitle-layer')?el('player-subtitles'):null;
+    if(secondary&&(secondary.innerHTML!==''||!secondary.hidden)){secondary.innerHTML='';secondary.hidden=true;secondary.style.display='none';}
+    if(primary){
+      primary.innerHTML=content?'<span class="player-subtitles-text">'+content+'</span>':'';
+      primary.hidden=!content;
+      primary.style.display=content?'block':'none';
     }
     captionTimer=setTimeout(clearCaption,Math.max(50,Number(ms)||3000));
   }
@@ -281,6 +280,7 @@
         av.setSelectTrack('AUDIO',item.index); currentAudio=item.index;
       }else{
         imageCaptionWarned=false;clearCaption();if(externalCaptions)externalCaptions.select(-1);
+        window.__subtitlesEnabled=(item.index!==-1);
         if(typeof item.index==='string'&&item.index.indexOf('external:')===0){av.setSilentSubtitle(true);currentSubtitle=item.index;externalCaptions.select(Number(item.index.slice(9)));}
         else if(item.index===-1){av.setSilentSubtitle(true);currentSubtitle=-1;}
         else{av.setSilentSubtitle(false);av.setSelectTrack('TEXT',item.index);currentSubtitle=item.index;}
@@ -373,6 +373,7 @@
     restoreScreenSaver();
     if(active&&window.CactusProgress)window.CactusProgress.suspend();
     if(externalCaptions){externalCaptions.destroy();externalCaptions=null;}captionClock=null;clearCaption();
+    if(startTimeout){clearTimeout(startTimeout);startTimeout=null;}
     clearTimeout(seekTimer);clearTimeout(seekTimeout);queuedSeek=null;lastSeekAt=0;lastPosition=0;
     session++; currentError=null;clearInterval(tick);tick=null;clearTimeout(hideTimer);clearTimeout(toastTimer);
     if(active&&av){
@@ -402,7 +403,7 @@
     var onError=typeof opts.onError==='function'?opts.onError:null;
     return new Promise(function(resolve,reject){
       var done=false,timeout=null;
-      function clear(){if(timeout){clearTimeout(timeout);timeout=null;}}
+      function clear(){if(timeout){clearTimeout(timeout);if(startTimeout===timeout)startTimeout=null;timeout=null;}}
       function fail(err){
         if(my!==session)return;
         clear();var message='AVPlay: '+errorText(err);console.error('[Cactus AVPlay]',message);
@@ -471,6 +472,7 @@
         if(typeof av.setDisplayMethod==='function')av.setDisplayMethod('PLAYER_DISPLAY_MODE_LETTER_BOX');
         av.setDisplayRect(0,0,1920,1080);
         timeout=setTimeout(function(){fail('El video no respondio a tiempo');},isLive?20000:25000);
+        startTimeout=timeout;
         av.prepareAsync(function(){
           if(my!==session)return;clear();
           try{
