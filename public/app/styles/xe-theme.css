@@ -14561,6 +14561,22 @@ html.xe-device-pc #screen-home .live-bottom-bar {
   width: 1080px !important; /* estrella y lupa siguen el borde derecho del reproductor (272 + 1080) */
 }
 
+/* ===== PC · reproductor de canales adaptable a la pantalla =====
+   Ocupa el ancho libre entre el menú (272px) y la lista (440 + 24px), dejando 32px
+   de separación. Tope 1308×736 para no pasar el borde inferior de la lista; si sobra
+   ancho, queda centrado. Un navegador sin min()/max() conserva el 1080×608 anterior. */
+html.xe-device-pc #screen-home .live-main,
+html.xe-device-pc #screen-home .live-focus,
+html.xe-device-pc #screen-home .live-bottom-bar {
+  left: max(272px, calc(50% - 766px)) !important;
+  width: min(calc(100% - 768px), 1308px) !important;
+}
+html.xe-device-pc #screen-home .live-main,
+html.xe-device-pc #screen-home .live-focus {
+  height: auto !important;
+  aspect-ratio: 16 / 9 !important;
+}
+
 /* ===== Móvil · subtítulos más pegados a la barra del reproductor (solo móvil) ===== */
 html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ .player-subtitles,
 html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ #subtitle-layer,
