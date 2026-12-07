@@ -226,7 +226,17 @@
     var secondary=(primary&&primary.id==='subtitle-layer')?el('player-subtitles'):null;
     if(secondary&&(secondary.innerHTML!==''||!secondary.hidden)){secondary.innerHTML='';secondary.hidden=true;secondary.style.display='none';}
     if(primary){
-      primary.innerHTML=content?'<span class="player-subtitles-text">'+content+'</span>':'';
+      while(primary.firstChild)primary.removeChild(primary.firstChild);
+      if(content){
+        var span=document.createElement('span');
+        span.className='player-subtitles-text';
+        var lines=String(content).split(/\r?\n/);
+        for(var li=0;li<lines.length;li++){
+          if(li>0)span.appendChild(document.createElement('br'));
+          span.appendChild(document.createTextNode(lines[li]));
+        }
+        primary.appendChild(span);
+      }
       primary.hidden=!content;
       primary.style.display=content?'block':'none';
     }

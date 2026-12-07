@@ -62,7 +62,15 @@
     if(match){
      if(activeCue!==match){
       activeCue=match;
-      layer.innerHTML='<span class="player-subtitles-text">'+match.text+'</span>';
+      while(layer.firstChild)layer.removeChild(layer.firstChild);
+      var cueSpan=d.createElement('span');
+      cueSpan.className='player-subtitles-text';
+      var cueLines=String(match.text||'').split(/\r?\n/);
+      for(var cli=0;cli<cueLines.length;cli++){
+       if(cli>0)cueSpan.appendChild(d.createElement('br'));
+       cueSpan.appendChild(d.createTextNode(cueLines[cli]));
+      }
+      layer.appendChild(cueSpan);
       layer.hidden=false;
       layer.style.display='';
      }
