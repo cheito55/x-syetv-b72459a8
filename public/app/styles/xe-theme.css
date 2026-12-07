@@ -3381,7 +3381,7 @@ body.cactus-av-active #player-stage,
   width: 1920px;
   height: 1080px;
   display: none;
-  z-index: 40;
+  z-index: 680;
   box-sizing: border-box;
   padding: 60px 100px 50px 100px;
   -webkit-box-orient: vertical;
@@ -14717,37 +14717,104 @@ html.xe-device-pc body #screen-player #player-episodes .pe-seasons .pe-season {
   padding: 0 22px !important;
 }
 
-/* ===== TV: modo ligero. Menos efectos costosos para que el control remoto responda rápido ===== */
-html.xe-device-tv *,
-html.xe-device-tv *::before,
-html.xe-device-tv *::after {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  transition-duration: 0s !important;
-  transition-delay: 0s !important;
+/* ===== TV/PC · Desplegable de temporadas sin recorte de viewport escalado ===== */
+html.xe-device-tv body #screen-player #player-episodes .pe-seasons,
+html.xe-device-pc body #screen-player #player-episodes .pe-seasons {
+  max-width: 480px !important;
+  max-height: 480px !important;
+  z-index: 690 !important;
 }
+
+/* ===== TV · modo ligero sin selector universal (*): evita recálculos pesados en D-pad ===== */
+html.xe-device-tv .focusable,
+html.xe-device-tv .carousel-item,
+html.xe-device-tv .live-row,
+html.xe-device-tv .live-cat-pill,
+html.xe-device-tv .home-tabs,
+html.xe-device-tv .tab-item,
+html.xe-device-tv .detail-btn,
+html.xe-device-tv .psv-btn,
+html.xe-device-tv .dps-btn,
+html.xe-device-tv .pe-season,
+html.xe-device-tv .pe-ep {
+  transition: none !important;
+}
+html.xe-device-tv .dialog-playsettings,
+html.xe-device-tv .player-playsetting-view,
+html.xe-device-tv .player-channels,
+html.xe-device-tv .player-touch-bar,
+html.xe-device-tv .live-cats-arrow,
+html.xe-device-tv .live-cat-pill,
 html.xe-device-tv .home-sidebar-bg,
 html.xe-device-tv .splash-brand-art,
-html.xe-device-tv [class*="blur"] {
+html.xe-device-tv #screen-home .home-atmosphere-art {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   -webkit-filter: none !important;
   filter: none !important;
 }
 
-/* El fondo del reproductor cubre todo el marco; sin recorte ovalado. */
-#screen-player .player-frame {
+/* ===== TV y PC · fondo del reproductor Live y VOD sin óvalo, sin zoom y sin blur pesado ===== */
+html.xe-device-tv .live-main .live-frame,
+html.xe-device-pc .live-main .live-frame {
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+  background-position: center center !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  -webkit-filter: none !important;
+  filter: none !important;
+  -webkit-transform: none !important;
+  transform: none !important;
+  opacity: 0.42 !important;
+}
+html.xe-device-tv #screen-player .player-frame,
+html.xe-device-pc #screen-player .player-frame {
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
+  border-radius: 0 !important;
+  background-position: center center !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  -webkit-filter: none !important;
+  filter: none !important;
+  -webkit-transform: none !important;
+  transform: none !important;
+  opacity: 0.34 !important;
+}
+html.xe-mobile .live-main .live-frame,
+html.xe-mobile #screen-player .player-frame {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
   background-position: center center !important;
   background-size: cover !important;
   background-repeat: no-repeat !important;
   -webkit-mask-image: none !important;
   mask-image: none !important;
+  -webkit-mask: none !important;
+  mask: none !important;
   -webkit-filter: blur(9px) saturate(.8) !important;
   filter: blur(9px) saturate(.8) !important;
-  transform: scale(1.035) !important;
   opacity: .34 !important;
 }
+html body .live-main { overflow: hidden; }
+html body .live-main.is-preview-playing .live-frame { display: none !important; }
 
 /* Móvil Live: la misma pausa de 7 segundos oculta botones e información. */
 html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar,
@@ -14760,34 +14827,6 @@ html.xe-mobile #screen-player:not(.is-mini) .player-infobar:not(.is-active) {
 html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar .ptb-btn {
   pointer-events: none !important;
 }
-
-/* ===== Mini reproductor (canales y VOD): imagen difusa a pantalla completa, sin recorte ovalado.
-   Va al final y con selectores más fuertes para ganar en TV, PC y móvil. ===== */
-html body .live-main .live-frame,
-html body #screen-player .player-frame,
-html.xe-device-tv body .live-main .live-frame,
-html.xe-device-tv body #screen-player .player-frame {
-  left: 0 !important;
-  top: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  border-radius: 0 !important;
-  background-position: center center !important;
-  background-size: cover !important;
-  background-repeat: no-repeat !important;
-  -webkit-mask-image: none !important;
-  mask-image: none !important;
-  -webkit-mask: none !important;
-  mask: none !important;
-  -webkit-filter: blur(12px) saturate(.85) !important;
-  filter: blur(12px) saturate(.85) !important;
-  -webkit-transform: scale(1.06) !important;
-  transform: scale(1.06) !important;
-}
-html body .live-main { overflow: hidden; }
-html body .live-main.is-preview-playing .live-frame { display: none !important; }
 
 /* ===== Móvil · reproductor de canales integrado: ocultar controles a los 7 s ===== */
 html.xe-mobile .live-main .live-info {
@@ -14805,15 +14844,9 @@ html.xe-mobile .live-main.live-controls-hidden .live-channel {
 
 /* ===== TV: ninguna capa del mini reproductor ni del cargador usa recorte ovalado ===== */
 html.xe-device-tv .live-main,
-html.xe-device-tv .live-main *,
 html.xe-device-tv .live-main::before,
 html.xe-device-tv .live-main::after,
-html.xe-device-tv #screen-player .player-frame,
 html.xe-device-tv .player-live-loader .live-loader-backdrop {
   -webkit-mask-image: none !important;
   mask-image: none !important;
-}
-html.xe-device-tv body .live-main .live-frame {
-  -webkit-transform: scale(1.12) !important;
-  transform: scale(1.12) !important;
 }
