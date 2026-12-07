@@ -391,3 +391,50 @@ describe("Mobile live controls timeout", () => {
     expect(hide).toHaveBeenCalledOnce();
   });
 });
+
+
+describe("Timeout isolation, subtitle re-enable, season D-pad, and TV performance", () => {
+  it("clears VOD and Live startup timers on stop and guards bootHls against cancelled sessions", () => {
+    const vodEngine = readFileSync("public/app/core/media/xe-vod-engine.js", "utf8");
+    const liveEngine = readFileSync("public/app/core/media/xe-live-engine.js", "utf8");
+    const tizenAv = readFileSync("public/app/core/media/xe-tizen-av.js", "utf8");
+
+    expect(vodEngine).toContain("if(s._startTimer){clearTimeout(s._startTimer);s._startTimer=null;}");
+    expect(vodEngine).toContain("if(state.stopped||current!==state){reject(Error('Reproducción cancelada.'));return;}");
+    expect(liveEngine).toContain("if(s._waitTimer)try{clearTimeout(s._waitTimer);}catch(_){}");
+    expect(liveEngine).toContain("if(s._bootTimer)try{clearTimeout(s._bootTimer);}catch(_){}");
+    expect(liveEngine).toContain("function bootHls(){\n        if(s.stopped||playing!==s)return;");
+    expect(tizenAv).toContain("if(startTimeout){clearTimeout(startTimeout);startTimeout=null;}");
+    expect(tizenAv).toContain("document.createEvent('Event')");
+  });
+
+  it("prevents subtitle double-toggle and avoids double-layer overwrite when re-enabling captions", () => {
+    expect(controller).toContain("Di._hasDirectClick=!0;Di._activate=function(){if(Date.now()-(Di._lastToggleTs||0)<350)return;");
+    expect(controller).toContain("var handledExt=false;");
+    expect(controller).toContain("var matchedQi=null;");
+    expect(controller).not.toContain("subtitleTrack:-1,enableWebVTT:false});window.XuperRelay.attachHls(pe,hls)");
+  });
+
+  it("delegates Left/Right from #pe-close to #pe-season-toggle and opens season list with Down", () => {
+    expect(controller).toContain('if(37===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("left")){}');
+    expect(controller).toContain("tg._hasDirectClick=!0;");
+    expect(controller).toContain('if(typeof xeSeasonMenuIsOpen==="function"&&xeSeasonMenuIsOpen()&&Ei)');
+  });
+
+  it("uses targeted TV lightweight rules without universal wildcard selectors and bumps index.html cache versions", () => {
+    const html = readFileSync("public/app/index.html", "utf8");
+    const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+    const sw = readFileSync("public/app/service-worker.js", "utf8");
+
+    expect(theme).not.toContain("html.xe-device-tv *,");
+    expect(theme).not.toContain('html.xe-device-tv [class*="blur"]');
+    expect(theme).toContain("z-index: 680;");
+    expect(theme).toContain("max-height: 480px !important;");
+    expect(html).toContain("styles/xe-theme.css?v=20261207c");
+    expect(html).toContain("core/media/xe-tizen-av.js?v=20261207c");
+    expect(html).toContain("core/media/xe-live-engine.js?v=20261207c");
+    expect(html).toContain("core/media/xe-vod-engine.js?v=20261207c");
+    expect(html).toContain("core/shell/xe-controller.js?v=20261207c");
+    expect(sw).toContain("x-syetv-shell-v2");
+  });
+});
