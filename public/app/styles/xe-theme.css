@@ -14561,20 +14561,27 @@ html.xe-device-pc #screen-home .live-bottom-bar {
   width: 1080px !important; /* estrella y lupa siguen el borde derecho del reproductor (272 + 1080) */
 }
 
-/* ===== PC · reproductor de canales adaptable a la pantalla =====
+/* ===== PC y TV · reproductor de canales adaptable a la pantalla =====
    Ocupa el ancho libre entre el menú (272px) y la lista (440 + 24px), dejando 32px
    de separación. Tope 1308×736 para no pasar el borde inferior de la lista; si sobra
-   ancho, queda centrado. Un navegador sin min()/max() conserva el 1080×608 anterior. */
-html.xe-device-pc #screen-home .live-main,
-html.xe-device-pc #screen-home .live-focus,
-html.xe-device-pc #screen-home .live-bottom-bar {
-  left: max(272px, calc(50% - 766px)) !important;
-  width: min(calc(100% - 768px), 1308px) !important;
-}
-html.xe-device-pc #screen-home .live-main,
-html.xe-device-pc #screen-home .live-focus {
-  height: auto !important;
-  aspect-ratio: 16 / 9 !important;
+   ancho, queda centrado. Un navegador sin aspect-ratio conserva el tamaño anterior. */
+@supports (aspect-ratio: 16 / 9) {
+  html.xe-device-pc #screen-home .live-main,
+  html.xe-device-pc #screen-home .live-focus,
+  html.xe-device-pc #screen-home .live-bottom-bar,
+  html.xe-device-tv #screen-home .live-main,
+  html.xe-device-tv #screen-home .live-focus,
+  html.xe-device-tv #screen-home .live-bottom-bar {
+    left: max(272px, calc(50% - 766px)) !important;
+    width: min(calc(100% - 768px), 1308px) !important;
+  }
+  html.xe-device-pc #screen-home .live-main,
+  html.xe-device-pc #screen-home .live-focus,
+  html.xe-device-tv #screen-home .live-main,
+  html.xe-device-tv #screen-home .live-focus {
+    height: auto !important;
+    aspect-ratio: 16 / 9 !important;
+  }
 }
 
 /* ===== Móvil · subtítulos más pegados a la barra del reproductor (solo móvil) ===== */
@@ -14878,4 +14885,39 @@ html.xe-device-tv .player-live-loader .live-loader-backdrop {
 .pc-row,
 .search-cell {
   contain: layout style;
+}
+
+/* ===== PC y TV · mini reproductor de la ficha (película / serie) =====
+   Antes iba pegado al borde derecho y en pantallas anchas quedaba lejos de la
+   información. xe-bridge.js calcula tamaño y margen (--xe-mini-*): queda junto al
+   contenido y crece hasta 889×500 sin pisar los botones ni "Quizás te guste". */
+html.xe-device-pc #screen-detail .detail-player,
+html.xe-device-tv #screen-detail .detail-player,
+html.xe-device-pc #screen-player.is-mini .player-stage,
+html.xe-device-tv #screen-player.is-mini .player-stage,
+html.xe-device-pc #screen-player.is-mini .player-subtitles,
+html.xe-device-tv #screen-player.is-mini .player-subtitles,
+html.xe-device-pc #screen-player.is-mini #subtitle-layer,
+html.xe-device-tv #screen-player.is-mini #subtitle-layer {
+  left: auto !important;
+  right: var(--xe-mini-r, 80px) !important;
+  width: var(--xe-mini-w, 765px) !important;
+  height: var(--xe-mini-h, 428px) !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-frame,
+html.xe-device-tv #screen-player.is-mini .player-frame,
+html.xe-device-pc #screen-player.is-mini .player-video,
+html.xe-device-tv #screen-player.is-mini .player-video {
+  width: 100% !important;
+  height: 100% !important;
+}
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar,
+html.xe-device-pc #screen-player.is-mini .player-vod-infobar.is-active,
+html.xe-device-tv #screen-player.is-mini .player-vod-infobar.is-active {
+  left: auto !important;
+  right: var(--xe-mini-r, 80px) !important;
+  width: var(--xe-mini-w, 765px) !important;
+  max-width: var(--xe-mini-w, 765px) !important;
+  top: calc(var(--xe-mini-h, 428px) + 26px) !important;
 }

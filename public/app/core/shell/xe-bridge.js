@@ -157,6 +157,17 @@
         app.style.top = '0px';
       }
 
+      // Mini reproductor de la ficha (PC/TV): su borde izquierdo no pasa de x=1250 en
+      // lienzos anchos y solo crece cuando queda libre ese espacio junto a los botones.
+      var rootStyle = d.documentElement && d.documentElement.style;
+      if (rootStyle && rootStyle.setProperty && !isMobile) {
+        var canvasW = Math.round(sw / Math.min(sw / baseW, sh / baseH));
+        var miniW = Math.max(765, Math.min(889, canvasW - 1330));
+        rootStyle.setProperty('--xe-mini-w', miniW + 'px');
+        rootStyle.setProperty('--xe-mini-h', (miniW === 765 ? 428 : Math.round(miniW * 9 / 16)) + 'px');
+        rootStyle.setProperty('--xe-mini-r', Math.max(80, canvasW - 1250 - miniW) + 'px');
+      }
+
       if (prevMobile !== isMobile && typeof w.dispatchEvent === 'function') {
         try {
           var ev = d.createEvent ? d.createEvent('Event') : null;
