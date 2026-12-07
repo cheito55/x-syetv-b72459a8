@@ -283,7 +283,7 @@
         imageCaptionWarned=false;clearCaption();if(externalCaptions)externalCaptions.select(-1);
         if(typeof item.index==='string'&&item.index.indexOf('external:')===0){av.setSilentSubtitle(true);currentSubtitle=item.index;externalCaptions.select(Number(item.index.slice(9)));}
         else if(item.index===-1){av.setSilentSubtitle(true);currentSubtitle=-1;}
-        else{av.setSilentSubtitle(true);av.setSelectTrack('TEXT',item.index);currentSubtitle=item.index;}
+        else{av.setSilentSubtitle(false);av.setSelectTrack('TEXT',item.index);currentSubtitle=item.index;}
       }
       closeMenu();showToast('Pista seleccionada: '+item.name,2400);
     }catch(e){showToast('No disponible en este video: '+errorText(e),4200);}
@@ -550,7 +550,7 @@
         currentSubtitle=-1;
         clearCaption();
       }else{
-        av.setSilentSubtitle(true);
+        av.setSilentSubtitle(false);
         av.setSelectTrack('TEXT',Number(index));
         currentSubtitle=Number(index);
       }
