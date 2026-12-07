@@ -14802,3 +14802,18 @@ html.xe-mobile .live-main.live-controls-hidden .live-channel {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* ===== TV: ninguna capa del mini reproductor ni del cargador usa recorte ovalado ===== */
+html.xe-device-tv .live-main,
+html.xe-device-tv .live-main *,
+html.xe-device-tv .live-main::before,
+html.xe-device-tv .live-main::after,
+html.xe-device-tv #screen-player .player-frame,
+html.xe-device-tv .player-live-loader .live-loader-backdrop {
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+html.xe-device-tv body .live-main .live-frame {
+  -webkit-transform: scale(1.12) !important;
+  transform: scale(1.12) !important;
+}
