@@ -14850,3 +14850,16 @@ html.xe-device-tv .player-live-loader .live-loader-backdrop {
   -webkit-mask-image: none !important;
   mask-image: none !important;
 }
+
+
+/* === XE FRONTEND SCROLL & RENDER CONTAINMENT === */
+.carousel-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 540px;
+  contain: layout style;
+}
+.live-row,
+.pc-row,
+.search-cell {
+  contain: layout style;
+}
