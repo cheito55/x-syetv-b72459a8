@@ -14921,3 +14921,9 @@ html.xe-device-tv #screen-player.is-mini .player-vod-infobar.is-active {
   max-width: var(--xe-mini-w, 765px) !important;
   top: calc(var(--xe-mini-h, 428px) + 26px) !important;
 }
+
+/* ===== Sin el botón de play nativo del navegador sobre el fondo, antes de reproducir ===== */
+.player-video::-webkit-media-controls-start-playback-button,
+.live-preview-video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+.player-video::-webkit-media-controls-overlay-play-button,
+.live-preview-video::-webkit-media-controls-overlay-play-button { display: none !important; }

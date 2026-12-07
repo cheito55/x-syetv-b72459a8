@@ -11,6 +11,17 @@
   var ms=parseInt(msStr,10)||0;
   return hours*3600+mins*60+secs+ms/1000;
  }
+ /* El texto se pinta como texto plano: los <br> pasan a saltos de línea y se quitan
+    las etiquetas de formato (<i>, <font>, <c.color>, {\an8}...). */
+ function cleanCueText(text){
+  return String(text)
+   .replace(/<br\s*\/?>|\\N/gi,'\n')
+   .replace(/<\/?[a-z][^<>]*>|<\d[\d:.]*>/gi,'')
+   .replace(/\{\\[^}]*\}/g,'')
+   .replace(/&nbsp;/gi,' ').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&amp;/gi,'&')
+   .replace(/[ \t]*\n\s*/g,'\n')
+   .trim();
+ }
  function parseSubtitles(text){
   var cues=[];
   if(!text||typeof text!=='string')return cues;
@@ -31,14 +42,7 @@
    var end=parseTime(parts[1]);
    if(end<=start)continue;
    var textLines=lines.slice(timeLineIdx+1);
-   var cueText=textLines.join('<br>')
-    .replace(/<v[^>]*>/gi,'')
-    .replace(/<\/v>/gi,'')
-    .replace(/<font[^>]*>/gi,'')
-    .replace(/<\/font>/gi,'')
-    .replace(/<c[^>]*>/gi,'')
-    .replace(/<\/c>/gi,'')
-    .trim();
+   var cueText=cleanCueText(textLines.join('\n'));
    if(cueText){cues.push({start:start,end:end,text:cueText});}
   }
   return cues;
