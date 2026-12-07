@@ -14760,3 +14760,45 @@ html.xe-mobile #screen-player:not(.is-mini) .player-infobar:not(.is-active) {
 html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar .ptb-btn {
   pointer-events: none !important;
 }
+
+/* ===== Mini reproductor (canales y VOD): imagen difusa a pantalla completa, sin recorte ovalado.
+   Va al final y con selectores más fuertes para ganar en TV, PC y móvil. ===== */
+html body .live-main .live-frame,
+html body #screen-player .player-frame,
+html.xe-device-tv body .live-main .live-frame,
+html.xe-device-tv body #screen-player .player-frame {
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  -webkit-filter: blur(12px) saturate(.85) !important;
+  filter: blur(12px) saturate(.85) !important;
+  -webkit-transform: scale(1.06) !important;
+  transform: scale(1.06) !important;
+}
+html body .live-main { overflow: hidden; }
+html body .live-main.is-preview-playing .live-frame { display: none !important; }
+
+/* ===== Móvil · reproductor de canales integrado: ocultar controles a los 7 s ===== */
+html.xe-mobile .live-main .live-info {
+  transition: opacity .22s ease, visibility .22s ease;
+}
+html.xe-mobile .live-main.live-controls-hidden .live-info,
+html.xe-mobile .live-main.live-controls-hidden .live-play-btn,
+html.xe-mobile .live-main.live-controls-hidden .live-mute-btn,
+html.xe-mobile .live-main.live-controls-hidden .live-fullscreen,
+html.xe-mobile .live-main.live-controls-hidden .live-channel {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
