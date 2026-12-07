@@ -14927,3 +14927,79 @@ html.xe-device-tv #screen-player.is-mini .player-vod-infobar.is-active {
 .live-preview-video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
 .player-video::-webkit-media-controls-overlay-play-button,
 .live-preview-video::-webkit-media-controls-overlay-play-button { display: none !important; }
+
+/* ===== Ajustes: "Quizás te guste" en TV/PC muestra el nombre una sola vez (debajo del póster) ===== */
+html.xe-device-tv .detail-grid .cell .poster .p-shade,
+html.xe-device-tv .detail-grid .cell .poster .p-title,
+html.xe-device-pc .detail-grid .cell .poster .p-shade,
+html.xe-device-pc .detail-grid .cell .poster .p-title {
+  display: none !important;
+}
+
+/* ===== Ajustes: diálogo "Idioma y subtítulos" más compacto en móvil ===== */
+html.xe-mobile .dialog-playsettings-overlay {
+  padding: max(10px, env(safe-area-inset-top, 0px)) 14px max(10px, env(safe-area-inset-bottom, 0px)) !important;
+}
+html.xe-mobile .dialog-playsettings-box {
+  width: min(88vw, 340px) !important;
+  max-width: 340px !important;
+  max-height: 72dvh !important;
+  border-radius: 14px !important;
+}
+html.xe-mobile .dps-header {
+  height: 42px !important;
+  line-height: 42px !important;
+  font-size: 15px !important;
+}
+html.xe-mobile .dps-body { padding: 10px 12px !important; }
+html.xe-mobile .dps-row {
+  margin-bottom: 8px !important;
+  gap: 5px !important;
+}
+html.xe-mobile .dps-label { font-size: 12px !important; opacity: .85; }
+html.xe-mobile .dps-options { gap: 6px !important; }
+html.xe-mobile .dps-btn {
+  min-height: 32px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  padding: 6px 22px 6px 8px !important;
+  border-radius: 9px !important;
+}
+html.xe-mobile .dps-btn.is-selected::after {
+  width: 14px !important; height: 14px !important;
+  right: 5px !important; margin-top: -7px !important;
+  font-size: 9px !important; line-height: 14px !important;
+}
+html.xe-mobile .dps-switch {
+  width: 64px !important; height: 30px !important;
+  border-radius: 15px !important; padding: 0 3px !important;
+}
+html.xe-mobile .dps-switch .dps-switch-dot { width: 24px !important; height: 24px !important; }
+html.xe-mobile .dps-switch .dps-switch-text {
+  line-height: 30px !important; font-size: 11px !important;
+}
+html.xe-mobile .dps-footer { height: 46px !important; }
+html.xe-mobile .dps-exit-btn {
+  width: 150px !important; height: 36px !important;
+  font-size: 14px !important; border-radius: 18px !important;
+}
+
+/* ===== Estrella de la barra del reproductor: contorno si el canal no es favorito, llena y dorada si ya lo es ===== */
+html .live-bottom-btn.btn-fav:not(.is-fav) .live-btn-svg,
+html.xe-device-tv .live-bottom-btn.btn-fav:not(.is-fav) .live-btn-svg,
+html.xe-device-pc .live-bottom-btn.btn-fav:not(.is-fav) .live-btn-svg,
+html.xe-device-tv .live-bottom-btn.btn-fav.is-focused:not(.is-fav) .live-btn-svg,
+html.xe-device-pc .live-bottom-btn.btn-fav.is-focused:not(.is-fav) .live-btn-svg {
+  fill: transparent !important;
+  stroke: currentColor !important;
+  stroke-width: 1.8px !important;
+}
+html .live-bottom-btn.btn-fav.is-fav .live-btn-svg,
+html.xe-device-tv .live-bottom-btn.btn-fav.is-fav .live-btn-svg,
+html.xe-device-pc .live-bottom-btn.btn-fav.is-fav .live-btn-svg {
+  fill: #ffc107 !important;
+  stroke: none !important;
+}
+html .live-bottom-btn.btn-fav.is-fav.is-focused .live-btn-svg,
+html.xe-device-tv .live-bottom-btn.btn-fav.is-fav.is-focused .live-btn-svg,
+html.xe-device-pc .live-bottom-btn.btn-fav.is-fav.is-focused .live-btn-svg { fill: #ffd54f !important; }
