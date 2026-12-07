@@ -268,7 +268,7 @@
     var parsed=first;
     var preferredAudio=w.CactusTracks?w.CactusTracks.preferredIndex(parsed.audio,info&&info.audioLanguage):-1;
     var audioIndex=Math.max(0,Math.min((parsed.audio?parsed.audio.length:1)-1,info&&info.audioIndex!=null?Number(info.audioIndex)||0:preferredAudio>=0?preferredAudio:0));
-    var video=parsed.video, audio=(!s.noAudio&&!w.__mseNoAudio&&parsed.audio&&parsed.audio.length)?parsed.audio[audioIndex]:null;
+    var video=parsed.video, audio=(!s.noAudio&&parsed.audio&&parsed.audio.length)?parsed.audio[audioIndex]:null;
     if(!video || !(/^hvc1\./.test(video.codec) || /^avc1\./.test(video.codec)))throw Error('No se identificó códec de vídeo compatible');
     var vMime=codecMime('video',video.codec),aMime=audio?codecMime('audio',audio.codec):null;
     if(!mediaClass || !mediaClass.isTypeSupported || !mediaClass.isTypeSupported(vMime)) {
@@ -297,7 +297,8 @@
     if(w.CactusTracks){w.CactusTracks.attach(s.video,s.subtitles,function(message){if(message)say(s,message);},info&&info.subtitleIndex!=null?'off':info&&info.subtitleLanguage);
       if(s.video._captions&&info&&info.subtitleIndex!=null)s.video._captions.select(info.subtitleIndex);}
     var resumeTarget=info&&Number(info.resume)>0?Number(info.resume):0;
-    var resumeMuted=info&&info.mutedAfterStart!=null?!!info.mutedAfterStart:s.video.muted;
+    var resumeMuted=info&&info.mutedAfterStart!=null?!!info.mutedAfterStart:false;
+    if(!(info&&info.mutedAfterStart!=null)){try{s.video.volume=1;}catch(_e){}}
     if(resumeTarget>0)s.video.muted=true;
     s.ms=new mediaClass();s.url=URL.createObjectURL(s.ms);s.video.src=s.url;
     var done=false,myMs=s.ms;
@@ -321,11 +322,11 @@
         var ve = s.video.error;
         var errCode = ve ? ve.code : 'unknown';
         var errMsg = ve ? (ve.message || '') : '';
-        if(audio && !s.noAudio){
+        if(audio && !s.noAudio && !done){
           done=true;clearTimeout(timeout);
           s.video.removeEventListener('playing',good);
           if(s.url)try{URL.revokeObjectURL(s.url);}catch(_){}
-          s.noAudio=true;w.__mseNoAudio=true;
+          s.noAudio=true;
           s.started=false;
           console.warn('[CactusHEVC] Audio MSE rechazado (err '+errCode+'), reintentando en modo solo-video');
           beginMse(s,first,info).then(resolve,reject);

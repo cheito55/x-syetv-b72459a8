@@ -573,7 +573,7 @@
       var m = ve ? (ve.message || '') : '';
       if(s.onAudioFallback && s.hasAudio && !s.noAudio){
         finished=true;clear(false);
-        s.noAudio=true;w.__mseNoAudio=true;
+        s.noAudio=true;
         console.warn('[LiveTV] Audio MSE rechazado (err '+c+'), reintentando en modo solo-video');
         s.onAudioFallback().then(resolve,reject);
         return;
@@ -600,7 +600,7 @@
   });}
   function liveMSEStart(s,first,segno,preparsed){
     var parsed=preparsed||w.CactusFmp4.demux(new Uint8Array(first));
-    var v=parsed.video,a=(!s.noAudio&&!w.__mseNoAudio&&parsed.audio)?parsed.audio[0]:null;
+    var v=parsed.video,a=(!s.noAudio&&parsed.audio)?parsed.audio[0]:null;
     if(!v||!(/^hvc1\./.test(v.codec)||/^avc1\./.test(v.codec)))throw Error('Canal sin pista de vídeo compatible.');
     var mimeV='video/mp4; codecs="'+v.codec+'"',mimeA=a?'audio/mp4; codecs="'+a.codec+'"':null;
     if(!MS||!MS.isTypeSupported(mimeV))throw Error('Este Samsung no admite el códec de vídeo ('+v.codec+') a través de MSE.');
