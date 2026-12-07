@@ -14732,3 +14732,31 @@ html.xe-device-tv [class*="blur"] {
   -webkit-filter: none !important;
   filter: none !important;
 }
+
+/* El fondo del reproductor cubre todo el marco; sin recorte ovalado. */
+#screen-player .player-frame {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  -webkit-filter: blur(9px) saturate(.8) !important;
+  filter: blur(9px) saturate(.8) !important;
+  transform: scale(1.035) !important;
+  opacity: .34 !important;
+}
+
+/* Móvil Live: la misma pausa de 7 segundos oculta botones e información. */
+html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar,
+html.xe-mobile #screen-player:not(.is-mini) .player-infobar:not(.is-active) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: opacity .22s ease, visibility .22s ease !important;
+}
+html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar .ptb-btn {
+  pointer-events: none !important;
+}

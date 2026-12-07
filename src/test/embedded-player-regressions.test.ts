@@ -1,0 +1,393 @@
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
+
+function section(start: string, end: string) {
+  const from = controller.indexOf(start);
+  const to = controller.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error(`Missing controller section: ${start} → ${end}`);
+  return controller.slice(from, to);
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers();
+  document.body.innerHTML = "";
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("Subtitle recovery", () => {
+  function harness(track: Record<string, unknown>) {
+    const video = {
+      _hls: { subtitleTrack: -1, subtitleDisplay: false },
+      _captions: { select: vi.fn() },
+      textTracks: [{ mode: "disabled" }, { mode: "disabled" }],
+    };
+    const oa = vi.fn();
+    const factory = new Function(
+      "pe",
+      "initialTrack",
+      "window",
+      "localStorage",
+      "ke",
+      "getAvailableSubtitleTracks",
+      "saveGlobalPlaybackPrefs",
+      "cn",
+      "showPlayerToast",
+      "r",
+      "oa",
+      "la",
+      "Va",
+      "updatePsvSubtitles",
+      "wa",
+      `let Gi = true, Ji = true, Qi = initialTrack, ta = [], Ki = 0;
+       const Di = null;
+       ${section("function xeApplySubtitleTrack", "function Ca(e)")}
+       ${section("function toggleSubtitles", "function updatePsvSubStyle")}
+       return { toggleSubtitles, get enabled() { return Gi; } };`,
+    );
+    const player = factory(
+      video,
+      track,
+      {},
+      localStorage,
+      { playback: { subtitle: true } },
+      () => [track],
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      () => null,
+      oa,
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+    ) as { toggleSubtitles: () => void; enabled: boolean };
+    return { video, player, oa };
+  }
+
+  it("restores the same native text track after off/on", () => {
+    const { video, player } = harness({ textTrackIndex: 1, lang: "es" });
+    player.toggleSubtitles();
+    expect(video.textTracks.every((track) => track.mode === "disabled")).toBe(true);
+    expect(video._hls.subtitleDisplay).toBe(false);
+    player.toggleSubtitles();
+    expect(player.enabled).toBe(true);
+    expect(video.textTracks[0]?.mode).toBe("disabled");
+    expect(video.textTracks[1]?.mode).toBe("showing");
+    expect(video._hls.subtitleDisplay).toBe(true);
+  });
+
+  it("restores the same HLS track and makes it visible after off/on", () => {
+    const { video, player } = harness({ hlsIndex: 2, lang: "es" });
+    player.toggleSubtitles();
+    expect(video._hls.subtitleTrack).toBe(-1);
+    player.toggleSubtitles();
+    expect(video._hls.subtitleTrack).toBe(2);
+    expect(video._hls.subtitleDisplay).toBe(true);
+  });
+});
+
+describe("Resume choice", () => {
+  function resumeHarness(position: number) {
+    const item = {
+      id: "series-1",
+      title: "Serie de prueba",
+      episodes: [
+        { id: "ep-1", number: 1, title: "El inicio" },
+        { id: "ep-2", number: 2, title: "La revelación" },
+      ],
+    };
+    const state = { focus: null as HTMLElement | null };
+    const onChoice = vi.fn();
+    const factory = new Function(
+      "n",
+      "document",
+      "getXuperHistory",
+      "formatTimeProgress",
+      "ke",
+      "Fe",
+      `${section("function showResumePrompt", "function xeCloseResumePrompt")}
+       return showResumePrompt;`,
+    );
+    const prompt = factory(
+      (tag: string, classes?: string, text?: string) => {
+        const el = document.createElement(tag);
+        if (classes) el.className = classes;
+        if (text) el.textContent = text;
+        return el;
+      },
+      document,
+      () => [{ id: item.id, episodeId: "ep-2", position }],
+      () => "02:05",
+      state,
+      (el: HTMLElement) => {
+        state.focus = el;
+      },
+    ) as (
+      item: unknown,
+      episode: unknown,
+      callback: (position: number, episode: unknown) => void,
+    ) => void;
+    return { item, onChoice, prompt };
+  }
+
+  it("offers resume and restart using the saved position and episode", () => {
+    const { item, onChoice, prompt } = resumeHarness(125);
+    prompt(item, item.episodes[0], onChoice);
+    const dialog = document.getElementById("xuper-resume-dialog");
+    expect(dialog).not.toBeNull();
+    expect(dialog?.textContent).toContain("02:05");
+    const buttons = dialog?.querySelectorAll<HTMLElement & { _activate: () => void }>("button");
+    expect(buttons).toHaveLength(2);
+    buttons?.[0]?._activate();
+    expect(onChoice).toHaveBeenCalledExactlyOnceWith(125, item.episodes[1]);
+    expect(document.getElementById("xuper-resume-dialog")).toBeNull();
+  });
+
+  it("starts immediately when the saved position is too short to resume", () => {
+    const { item, onChoice, prompt } = resumeHarness(12);
+    prompt(item, item.episodes[0], onChoice);
+    expect(document.getElementById("xuper-resume-dialog")).toBeNull();
+    expect(onChoice).toHaveBeenCalledExactlyOnceWith(0, item.episodes[0]);
+  });
+
+  it("asks before maximizing from the detail instead of resetting progress", () => {
+    const item = { id: "movie-1" };
+    const episode = { id: "ep-1" };
+    const state = {
+      screen: "detail",
+      detail: item,
+      detailEpisode: episode,
+      _enteredViaMaximize: false,
+    };
+    let choice: ((position: number, episode: unknown) => void) | undefined;
+    const showResumePrompt = vi.fn((_item, _episode, callback) => {
+      choice = callback;
+    });
+    const vn = vi.fn();
+    const factory = new Function(
+      "ke",
+      "showResumePrompt",
+      "vn",
+      "document",
+      "window",
+      "isMobileViewport",
+      "syncFullscreenButtons",
+      "pi",
+      `${section("function enterPlayerMaximize", "function exitPlayerMaximize")}
+       return enterPlayerMaximize;`,
+    );
+    const maximize = factory(
+      state,
+      showResumePrompt,
+      vn,
+      document,
+      { innerWidth: 1920, innerHeight: 1080 },
+      () => false,
+      vi.fn(),
+      vi.fn(),
+    ) as (alreadyLive: boolean, viaMaximize: boolean) => void;
+    maximize(false, true);
+    expect(showResumePrompt).toHaveBeenCalledOnce();
+    expect(vn).not.toHaveBeenCalled();
+    choice?.(125, episode);
+    expect(vn).toHaveBeenCalledExactlyOnceWith(item, episode);
+    expect(document.documentElement.classList.contains("xe-true-fullscreen")).toBe(true);
+    document.documentElement.classList.remove("xe-true-fullscreen");
+  });
+});
+
+describe("Episode menu behavior", () => {
+  it("uses the real episode title and retains the numeric fallback", () => {
+    const title = new Function(
+      `${section("function Ta(e,t,i)", "function Ea(e)")}; return Ta;`,
+    )() as (series: unknown, episode: unknown, index: number) => string;
+    expect(title({ title: "Serie" }, { number: 2, episodeTitle: "La revelación" }, 1)).toBe(
+      "La revelación",
+    );
+    expect(title({ title: "Serie" }, { number: 3 }, 2)).toBe("Episodio 3");
+  });
+
+  it("lets the remote move between episodes, season dropdown and Close", () => {
+    document.body.innerHTML = `
+      <button id="pe-season-toggle"></button>
+      <button id="pe-close"></button>
+      <div id="pe-episodes"><div class="pe-ep focusable is-current"></div></div>`;
+    const state = { focus: null as HTMLElement | null };
+    const qa = vi.fn();
+    const factory = new Function(
+      "r",
+      "qi",
+      "Be",
+      "Fe",
+      "qa",
+      "xeToggleSeasonMenu",
+      `${section("function xeBindEpisodeToolbar", "function xeSyncSeasonToggle")}
+       return xeBindEpisodeToolbar;`,
+    );
+    const bind = factory(
+      (id: string) => document.getElementById(id),
+      document.getElementById("pe-episodes"),
+      (root: HTMLElement) => root.querySelector(".focusable"),
+      (el: HTMLElement) => {
+        state.focus = el;
+      },
+      qa,
+      vi.fn(),
+    ) as () => void;
+    bind();
+    const close = document.getElementById("pe-close") as HTMLElement & {
+      _onMove: (direction: string) => boolean;
+      _activate: () => void;
+    };
+    const toggle = document.getElementById("pe-season-toggle") as HTMLElement & {
+      _onMove: (direction: string) => boolean;
+    };
+    close._onMove("left");
+    expect(state.focus).toBe(toggle);
+    toggle._onMove("right");
+    expect(state.focus).toBe(close);
+    close._onMove("down");
+    expect(state.focus).toBe(document.querySelector(".pe-ep"));
+    close._activate();
+    expect(qa).toHaveBeenCalledOnce();
+  });
+
+  it("moves focus from a real episode without shadowing the button lookup", () => {
+    const makeNode = (className = "") => ({
+      className,
+      children: [] as any[],
+      classList: { add() {} },
+      appendChild(child: any) { this.children.push(child); return child; },
+    });
+    const episodes = makeNode();
+    const close = makeNode("pe-close");
+    const toggle = makeNode("pe-season-toggle");
+    let focused: any = null;
+    const run = new Function(
+      "qi", "ke", "document", "r", "n", "o", "Ta", "Ea", "Fe", "xeBindEpisodeToolbar", "Da",
+      `${section("function Oa(e,t)", "function Aa(e,t)")};
+       Oa({id:'show',seasonId:'show',episodes:[{id:'ep-1',number:1,episodeTitle:'El encuentro'}]}, {id:'show',number:1});
+       return qi.children[0];`,
+    );
+    const episode = run(
+      episodes,
+      { playerEpisode: null },
+      { getElementById: (id: string) => id === "pe-close" ? close : id === "pe-season-toggle" ? toggle : null },
+      () => { throw new Error("The local episode number shadowed the global element lookup"); },
+      (_tag: string, className: string) => makeNode(className),
+      () => {},
+      (_show: any, episode: any) => episode.episodeTitle,
+      () => "42 min",
+      (element: any) => { focused = element; },
+      () => {},
+      () => {},
+    );
+    expect(episode._onMove("up")).toBe(true);
+    expect(focused).toBe(close);
+    expect(episode._onMove("left")).toBe(true);
+    expect(focused).toBe(toggle);
+  });
+
+  it("returns a mobile episode switch to the mini-player before loading it", () => {
+    const item = {
+      id: "series-1",
+      seasonId: "series-1",
+      episodes: [{ id: "ep-1" }, { id: "ep-2" }],
+    };
+    const state = {
+      screen: "player",
+      playerItem: item,
+      playerReturn: { screen: "detail" },
+      playerSeasonIndex: 0,
+      detailSeason: 0,
+      browserSeason: 0,
+      episodeBrowserOpen: true,
+      episodeSwitchSeq: 0,
+      episodeSwitchTimer: null,
+    };
+    const fn = vi.fn();
+    const back = vi.fn();
+    const factory = new Function(
+      "ke",
+      "Ia",
+      "isMobileViewport",
+      "qa",
+      "Vi",
+      "xa",
+      "se",
+      "de",
+      "bn",
+      "Na",
+      "dn",
+      "cn",
+      "fn",
+      "je",
+      `${section("function Da(e)", "function Na(e)")}
+       return Da;`,
+    );
+    const select = factory(
+      state,
+      () => [{ id: "series-1", number: 1, _episodes: item.episodes }],
+      () => true,
+      vi.fn(),
+      false,
+      vi.fn(),
+      null,
+      null,
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      vi.fn(),
+      fn,
+      back,
+    ) as (episode: unknown) => void;
+    select(item.episodes[1]);
+    expect(back).toHaveBeenCalledExactlyOnceWith(true);
+    vi.advanceTimersByTime(600);
+    expect(fn).toHaveBeenCalledExactlyOnceWith(item, item.episodes[1]);
+  });
+});
+
+describe("Mobile live controls timeout", () => {
+  it("hides live controls at exactly seven seconds, including while paused", () => {
+    const state = {
+      screen: "player",
+      playerMode: "live",
+      channelsOpen: false,
+      streamError: "",
+      infoTimer: null as ReturnType<typeof setTimeout> | null,
+    };
+    const hide = vi.fn();
+    const factory = new Function(
+      "ke",
+      "r",
+      "ei",
+      "Vi",
+      "ji",
+      "pe",
+      "ui",
+      `${section("function ci()", "function xeControlsVisible")}
+       return ci;`,
+    )(
+      state,
+      () => null,
+      7000,
+      false,
+      false,
+      { paused: true },
+      hide,
+    ) as () => void;
+    factory();
+    vi.advanceTimersByTime(6999);
+    expect(hide).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(hide).toHaveBeenCalledOnce();
+  });
+});
