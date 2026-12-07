@@ -51,7 +51,10 @@
 
   function relayBase() {
     if (!cfg || cfg.RELAY_ENABLED === false) return "";
-    return trimSlash(cfg.RELAY_URL || "");
+    var raw = trimSlash(cfg.RELAY_URL || "");
+    if (!raw || !/^https?:\/\//i.test(raw)) return "";
+    if (typeof cfg.isTrustedRelayUrl === "function" && !cfg.isTrustedRelayUrl(raw)) return "";
+    return raw;
   }
 
   function relaySalt() {
