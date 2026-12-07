@@ -133,13 +133,14 @@ describe("Resume choice", () => {
       item: unknown,
       episode: unknown,
       callback: (position: number, episode: unknown) => void,
+      allowPrompt?: boolean,
     ) => void;
     return { item, onChoice, prompt };
   }
 
   it("offers resume and restart using the saved position and episode", () => {
     const { item, onChoice, prompt } = resumeHarness(125);
-    prompt(item, item.episodes[0], onChoice);
+    prompt(item, item.episodes[0], onChoice, true);
     const dialog = document.getElementById("xuper-resume-dialog");
     expect(dialog).not.toBeNull();
     expect(dialog?.textContent).toContain("02:05");
@@ -150,14 +151,22 @@ describe("Resume choice", () => {
     expect(document.getElementById("xuper-resume-dialog")).toBeNull();
   });
 
+
+  it("does not show a resume prompt for ordinary episode selection", () => {
+    const { item, onChoice, prompt } = resumeHarness(125);
+    prompt(item, item.episodes[1], onChoice);
+    expect(document.getElementById("xuper-resume-dialog")).toBeNull();
+    expect(onChoice).toHaveBeenCalledExactlyOnceWith(0, item.episodes[1]);
+  });
+
   it("starts immediately when the saved position is too short to resume", () => {
     const { item, onChoice, prompt } = resumeHarness(12);
-    prompt(item, item.episodes[0], onChoice);
+    prompt(item, item.episodes[0], onChoice, true);
     expect(document.getElementById("xuper-resume-dialog")).toBeNull();
     expect(onChoice).toHaveBeenCalledExactlyOnceWith(0, item.episodes[0]);
   });
 
-  it("asks before maximizing from the detail instead of resetting progress", () => {
+  it("maximizes from the detail without showing the resume prompt", () => {
     const item = { id: "movie-1" };
     const episode = { id: "ep-1" };
     const state = {
@@ -194,9 +203,7 @@ describe("Resume choice", () => {
       vi.fn(),
     ) as (alreadyLive: boolean, viaMaximize: boolean) => void;
     maximize(false, true);
-    expect(showResumePrompt).toHaveBeenCalledOnce();
-    expect(vn).not.toHaveBeenCalled();
-    choice?.(125, episode);
+    expect(showResumePrompt).not.toHaveBeenCalled();
     expect(vn).toHaveBeenCalledExactlyOnceWith(item, episode);
     expect(document.documentElement.classList.contains("xe-true-fullscreen")).toBe(true);
     document.documentElement.classList.remove("xe-true-fullscreen");
