@@ -547,9 +547,11 @@
     try{
       if(index===-1){
         av.setSilentSubtitle(true);
+        if(externalCaptions)try{externalCaptions.select(-1);}catch(_){}
         currentSubtitle=-1;
         clearCaption();
       }else{
+        if(externalCaptions)try{externalCaptions.select(-1);}catch(_){}
         av.setSilentSubtitle(false);
         av.setSelectTrack('TEXT',Number(index));
         currentSubtitle=Number(index);
@@ -559,6 +561,18 @@
       console.warn('[AVPlay setSubtitleTrack err]',e);
       return false;
     }
+  }
+  // Vuelve a activar un subtítulo externo (archivo SRT/VTT) por su URL o idioma.
+  function selectExternalSubtitle(url,lang){
+    if(!av||!active||!externalCaptions||!externalCaptions.tracks)return false;
+    var list=externalCaptions.tracks,idx=-1,i;
+    for(i=0;i<list.length;i++){if(url&&list[i]&&list[i].url===url){idx=i;break;}}
+    if(idx<0&&lang){for(i=0;i<list.length;i++){if(list[i]&&String(list[i].lang||'').toLowerCase()===String(lang).toLowerCase()){idx=i;break;}}}
+    if(idx<0)return false;
+    try{av.setSilentSubtitle(true);}catch(_){}
+    currentSubtitle='external:'+idx;
+    externalCaptions.select(idx);
+    return true;
   }
   // Registrar en fase de carga (antes de app.js) para no romper los botones del reproductor
   // ni el zapping existente cuando el panel de controles esta oculto.
@@ -577,6 +591,7 @@
     getSubtitleTracks:function(){try{tracks();}catch(e){}return subtitleTracks.slice();},
     getCurrentAudioTrack:function(){return currentAudio;},
     getCurrentSubtitleTrack:function(){return currentSubtitle;},
+    selectExternalSubtitle:selectExternalSubtitle,
     errorString:errorText,
     setAudioTrack:setAudioTrack,
     setSubtitleTrack:setSubtitleTrack,

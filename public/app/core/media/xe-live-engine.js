@@ -506,7 +506,7 @@
     });
   }
   function waitPlaying(s,start){return new Promise(function(resolve,reject){
-    var finished=false,timer=setTimeout(function(){bad(Error('Tiempo de espera agotado'));},s.transcodeToH264?38000:25000);
+    var finished=false,timer=setTimeout(function(){if(s.stopped||playing!==s){finished=true;clear();reject(Error('Sintonización cancelada.'));return;}bad(Error('Tiempo de espera agotado'));},s.transcodeToH264?38000:25000);
     if(w.__xeDebugMedia) w.__trace = [];
     function tr(msg){
       if(!w.__xeDebugMedia)return;
@@ -576,7 +576,10 @@
       var tStr = (w.__trace||[]).slice(-7).join(' || ');
       bad(Error('vErr ' + c + ': ' + m + ' (' + info + ') [' + tStr + ']'));
     }
-    function bad(err){if(finished)return;finished=true;clear();stop();
+    function bad(err){if(finished)return;finished=true;clear();
+      /* Si este canal ya se detuvo (p. ej. se abrió una película), no mostrar su error ni detener lo que se reproduce ahora. */
+      if(s.stopped||playing!==s){reject(Error('Sintonización cancelada.'));return;}
+      stop();
       var em = (err && err.message ? err.message : 'Canal no disponible por el momento');
       if(w.__onStreamError)w.__onStreamError(em);
       reject(err);
