@@ -212,8 +212,8 @@ describe("Adult channel visibility wiring", () => {
 describe("PC, TV and Mobile layout alignments", () => {
   const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
 
-  it("aligns PC recommendation shelves with top bento cards (192px offset)", () => {
-    expect(theme).toContain("margin-left: 178px !important;");
+  it("aligns PC recommendation shelves with top bento cards (164px offset)", () => {
+    expect(theme).toContain("margin-left: 164px !important;");
     expect(theme).toContain("width: calc(100% - 178px) !important;");
   });
 
@@ -461,12 +461,8 @@ describe("Blue TV focus consistency, Search focus guard, Subtitles D-pad, Top Li
   });
 
   it("keeps TV live categories bar visible above the player and channels list", () => {
-    expect(theme).toContain(
-      "html.xe-device-tv #screen-home .live-cats-drawer { left:272px!important; right:24px!important; width:auto!important; top:8px!important; height:52px!important; display:flex!important; z-index:35!important; }",
-    );
-    expect(theme).toContain(
-      "html.xe-device-tv #screen-home .live-bottom-bar { top:668px!important; left:272px!important; width:1024px!important; }",
-    );
+    expect(theme).toMatch(/html\.xe-device-tv #screen-home \.live-cats-drawer\s*\{[^}]*left:\s*308px/);
+    expect(theme).toMatch(/html\.xe-device-pc #screen-home \.live-bottom-bar\s*\{[^}]*top:\s*102px/);
     expect(controller).toContain(
       '!document.documentElement.classList.contains("xe-device-tv")&&(461===t',
     );

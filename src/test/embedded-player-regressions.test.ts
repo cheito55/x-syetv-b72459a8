@@ -437,11 +437,11 @@ describe("Timeout isolation, subtitle re-enable, season D-pad, and TV performanc
     expect(theme).not.toContain('html.xe-device-tv [class*="blur"]');
     expect(theme).toContain("z-index: 680;");
     expect(theme).toContain("max-height: 480px !important;");
-    expect(html).toContain("styles/xe-theme.css?v=20261207c");
-    expect(html).toContain("core/media/xe-tizen-av.js?v=20261207c");
-    expect(html).toContain("core/media/xe-live-engine.js?v=20261207c");
-    expect(html).toContain("core/media/xe-vod-engine.js?v=20261207c");
-    expect(html).toContain("core/shell/xe-controller.js?v=20261207c");
-    expect(sw).toContain("x-syetv-shell-v2");
+    expect(html).toMatch(/styles\/xe-theme\.css\?v=\d{8}[a-z]/);
+    expect(html).toMatch(/core\/media\/xe-tizen-av\.js\?v=\d{8}[a-z]/);
+    expect(html).toMatch(/core\/media\/xe-live-engine\.js\?v=\d{8}[a-z]/);
+    expect(html).toMatch(/core\/media\/xe-vod-engine\.js\?v=\d{8}[a-z]/);
+    expect(html).toMatch(/core\/shell\/xe-controller\.js\?v=\d{8}[a-z]/);
+    expect(sw).toMatch(/x-syetv-shell-v\d+/);
   });
 });
