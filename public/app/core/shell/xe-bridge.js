@@ -997,8 +997,7 @@
             console.warn('[detail error, using bundled]', err);
             var bd = getBundledDetail(contentId);
             if (bd) return callback(null, { returnValue: true, item: bd.item, episodes: bd.episodes, seasons: bd.seasons });
-            callback(err, { returnValue: false, errorText: String(err && err.message || err) });
-          });
+            callback(err, { returnValue: false, errorText: String(err && err.message || err) });          });
         }
 
         if (method === 'search') {
@@ -1469,8 +1468,10 @@
             return callback(null, { returnValue: true, url: directStream, proxyPath: directStream, isHls: true });
           }
           var tuneWithItem = function(chItem) {
+            var playStarted = Date.now();
             return w.CactusDirect.http('play', [chItem]).then(function (res) {
               return res.json().then(function (json) {
+                if (w.__xuperLiveDiag) console.info('[Live timing] play API', Date.now() - playStarted, 'ms', chItem.name || chItem.channelCode);
                 var data = json && json.data;
                 if (data && data.engine === 'cactus-live-15' && w.CactusAVPlay) {
                   w.CactusAVPlay.start({
@@ -1508,13 +1509,14 @@
             });
           }
 
-          var isCacheFresh = channelCacheTs > 0 && (Date.now() - channelCacheTs) < CHANNEL_CACHE_TTL;
+          var forceLiveRefresh = params.forceRefresh === true;
+          var isCacheFresh = !forceLiveRefresh && channelCacheTs > 0 && (Date.now() - channelCacheTs) < CHANNEL_CACHE_TTL;
           var cached = channelCache[params.channelCode] || {};
-          var fastList = (isCacheFresh && isLicenseValid(cached.liveAddressList))
+          var fastList = forceLiveRefresh ? null : ((isCacheFresh && isLicenseValid(cached.liveAddressList))
             ? cached.liveAddressList
             : ((params.liveAddressList && params.liveAddressList.length && params.liveAddressList[0].license && isLicenseValid(params.liveAddressList))
                 ? params.liveAddressList
-                : (isLicenseValid(cached.liveAddressList) ? cached.liveAddressList : null));
+                : (isLicenseValid(cached.liveAddressList) ? cached.liveAddressList : null)));
 
           if (fastList && fastList.length && fastList[0].license) {
             return tuneWithItem({
@@ -1541,11 +1543,11 @@
             });
           }
 
-          return refreshMasterChannelCache(client, !isCacheFresh).then(function () {
+          return refreshMasterChannelCache(client, forceLiveRefresh || !isCacheFresh).then(function () {
             var fresh = channelCache[params.channelCode];
             var fallbackList = (fresh && isLicenseValid(fresh.liveAddressList))
               ? fresh.liveAddressList
-              : (isLicenseValid(params.liveAddressList) ? params.liveAddressList : ((fresh && fresh.liveAddressList) || params.liveAddressList || []));
+              : (!forceLiveRefresh && isLicenseValid(params.liveAddressList) ? params.liveAddressList : (!forceLiveRefresh ? ((fresh && fresh.liveAddressList) || params.liveAddressList || []) : []));
             if (fallbackList && fallbackList.length) {
               return tuneWithItem({
                 channelCode: params.channelCode,
@@ -1555,7 +1557,7 @@
             }
             throw new Error('Canal sin licencia de emisión disponible');
           }).catch(function (err) {
-            var fallback = isLicenseValid(params.liveAddressList) ? params.liveAddressList : (cached.liveAddressList || []);
+            var fallback = !forceLiveRefresh ? (isLicenseValid(params.liveAddressList) ? params.liveAddressList : (cached.liveAddressList || [])) : [];
             if (fallback && fallback.length) {
               return tuneWithItem({
                 channelCode: params.channelCode,
