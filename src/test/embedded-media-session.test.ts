@@ -137,6 +137,18 @@ describe("Signed media transport", () => {
     await relay.recoverHls(state, hls, error, renew, fail);
     expect(renew).toHaveBeenCalledTimes(1); expect(fail).toHaveBeenCalledTimes(1);
   });
+  it("refreshes a live session once when the CDN drops an expiring stream without an HTTP status", async () => {
+    const relay = loadRelay(), state = {}, hls = { stopLoad: vi.fn(), startLoad: vi.fn() };
+    const renew = vi.fn().mockResolvedValue(undefined), fail = vi.fn();
+    const error = { fatal: true, type: "networkError", details: "manifestLoadError" };
+    relay.recoverHls(state, hls, error, renew, fail);
+    relay.recoverHls(state, hls, error, renew, fail);
+    await relay.recoverHls(state, hls, error, renew, fail);
+    expect(renew).toHaveBeenCalledTimes(1);
+    expect(hls.stopLoad).toHaveBeenCalledTimes(1);
+    expect(hls.startLoad).toHaveBeenCalledTimes(3);
+    expect(fail).not.toHaveBeenCalled();
+  });
 });
 
 describe("Available VOD quality", () => {
