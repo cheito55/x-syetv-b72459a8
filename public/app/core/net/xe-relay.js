@@ -347,12 +347,13 @@
 
   function recoverHls(state, hls, error, renew, fail) {
     if (!error || !error.fatal) return;
-    var recovery = state._hlsRecovery || (state._hlsRecovery = { auth: 0, network: 0, media: 0, pending: false });
+    var recovery = state._hlsRecovery || (state._hlsRecovery = { auth: 0, network: 0, media: 0, pending: false, renewed: false });
     if (recovery.pending) return;
     if (error.type === "networkError") {
       if (isExpiredMedia(error)) {
         if (recovery.auth >= 1) return fail(mediaError(Number(error.response && error.response.code || error.status || error.code || 403)));
         recovery.auth++;
+        recovery.renewed = true;
         recovery.pending = true;
         hls.stopLoad();
         return Promise.resolve().then(renew).then(function () {
@@ -361,6 +362,17 @@
         }, function (err) { recovery.pending = false; fail(err); });
       }
       if (recovery.network++ < 2) { hls.startLoad(); return; }
+      /* Some live CDNs close an expiring stream without returning 401/403/410.
+         After the normal network retries, refresh the session once before failing. */
+      if (!recovery.renewed && typeof renew === "function") {
+        recovery.renewed = true;
+        recovery.pending = true;
+        hls.stopLoad();
+        return Promise.resolve().then(renew).then(function () {
+          recovery.pending = false;
+          if (!state.stopped) hls.startLoad();
+        }, function (err) { recovery.pending = false; fail(err); });
+      }
     } else if (error.type === "mediaError" && recovery.media++ < 1) {
       hls.recoverMediaError(); return;
     }
