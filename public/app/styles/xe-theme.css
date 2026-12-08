@@ -13974,3 +13974,113 @@ html.xe-device-tv .xuper-resume-overlay {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* ===== Móvil: arreglos websearch, Mi Espacio y filtros ===== */
+html.xe-mobile #screen-websearch {
+  padding: 64px 16px calc(68px + max(env(safe-area-inset-bottom, 0px), 6px)) !important;
+  box-sizing: border-box !important;
+}
+html.xe-mobile #screen-websearch .ws-wrap {
+  position: relative !important;
+  inset: auto !important;
+  min-height: 100%;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 14px !important;
+}
+html.xe-mobile #screen-websearch .ws-back {
+  position: static !important;
+  left: auto !important;
+  top: auto !important;
+  right: auto !important;
+  align-self: flex-start !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  font-size: 13px !important;
+  border-radius: 10px !important;
+  border-width: 1.5px !important;
+}
+html.xe-mobile #screen-websearch .ws-card {
+  width: 100% !important;
+  max-width: 420px !important;
+  padding: 28px 20px !important;
+  border-radius: 16px !important;
+}
+html.xe-mobile #screen-websearch .ws-icon {
+  width: 48px !important;
+  height: 48px !important;
+  margin-bottom: 14px !important;
+}
+html.xe-mobile #screen-websearch .ws-title {
+  font-size: 22px !important;
+  margin-bottom: 10px !important;
+}
+html.xe-mobile #screen-websearch .ws-desc {
+  font-size: 14px !important;
+  margin-bottom: 18px !important;
+}
+html.xe-mobile #screen-websearch .ws-badge {
+  font-size: 13px !important;
+  padding: 6px 14px !important;
+}
+
+html.xe-mobile .hm-sidebar .hm-sidebar-back {
+  align-self: flex-start !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  margin: 0 0 8px 0 !important;
+  font-size: 13px !important;
+  border-radius: 10px !important;
+}
+html.xe-mobile .hm-tool-icon {
+  width: 16px !important;
+  height: 16px !important;
+}
+html.xe-mobile .hm-card-check {
+  width: 24px !important;
+  height: 24px !important;
+  top: 6px !important;
+  right: 6px !important;
+}
+html.xe-mobile .hm-card-check svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+html.xe-mobile .filter-header-left {
+  gap: 8px !important;
+}
+html.xe-mobile .filter-title-icon {
+  width: 20px !important;
+  height: 20px !important;
+}
+html.xe-mobile .filter-reset-btn svg {
+  width: 15px !important;
+  height: 15px !important;
+}
+html.xe-mobile .filter-back-btn {
+  margin-left: 0 !important;
+}
+
+/* ===== TV de baja GPU: sin animaciones ni capas reservadas ===== */
+html.xe-device-tv .poster,
+html.xe-device-tv .bento,
+html.xe-device-tv .hm-card,
+html.xe-device-tv .search-cell,
+html.xe-device-tv .filter-cell {
+  will-change: auto !important;
+  transition: none !important;
+}
+html.xe-device-tv .home-page,
+html.xe-device-tv .carousel-track,
+html.xe-device-tv .hm-grid-wrap,
+html.xe-device-tv .filter-results-container,
+html.xe-device-tv .detail-episodes,
+html.xe-device-tv .detail-ranges {
+  scroll-behavior: auto !important;
+}

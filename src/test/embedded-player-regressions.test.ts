@@ -445,3 +445,29 @@ describe("Timeout isolation, subtitle re-enable, season D-pad, and TV performanc
     expect(sw).toMatch(/x-syetv-shell-v\d+/);
   });
 });
+
+describe("Playback wait, old series names, mobile scaling and low-GPU TV", () => {
+  const net = readFileSync("public/app/core/net/xe-net.js", "utf8");
+  const bridge = readFileSync("public/app/core/shell/xe-bridge.js", "utf8");
+  const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+  const html = readFileSync("public/app/index.html", "utf8");
+
+  it("gives relay playback more time without sending a referrer", () => {
+    expect(net).toContain("Math.max(self.timeout || 0, 26000)");
+    expect(html).toContain('content="no-referrer"');
+  });
+
+  it("looks up episode names in more languages and only passes episode fields", () => {
+    expect(controller).toContain("function xeCleanSeriesTitle(raw)");
+    expect(controller).toContain('["es-ES","es-MX","en-US"]');
+    expect(controller).not.toContain("shows.length===1?shows[0]");
+    expect(bridge).toContain("ep.episodeTitle || ep.episodeName || ep.chapterTitle");
+    expect(bridge).not.toContain("ep.programName || ep.programTitle || ep.chapterTitle");
+  });
+
+  it("keeps mobile screens compact and TV cards without transitions", () => {
+    expect(theme).toContain("html.xe-mobile #screen-websearch .ws-back");
+    expect(theme).toContain("html.xe-mobile .hm-sidebar .hm-sidebar-back");
+    expect(theme).toContain("will-change: auto !important;");
+  });
+});

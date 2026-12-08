@@ -205,20 +205,27 @@
     var hasRelay = !!(relay && relay.relayBase && relay.relayBase());
     var isActivation = ("v3/snToken" === endpoint || "v8/active" === endpoint || "v8/login" === endpoint);
 
+    var isPlayback = /^(v10\/startPlayVOD|v4\/startPlayLive|v6\/startPlayBTV|v15\/getSlbInfo)$/i.test(endpoint);
     function runMode(useRelay, limitHosts, overrideTimeout) {
       var idx = 0;
       // El Worker v7.x elige el host del portal por su cuenta e ignora X-Target-Host:
       // rotar los 6 hosts por relay solo repite la misma petición. RELAY_HOST_ROTATION=true lo restaura.
-      var list = limitHosts ? hosts.slice(0, limitHosts) : (useRelay && r.RELAY_HOST_ROTATION !== true ? hosts.slice(0, 1) : hosts);
-      var tout = overrideTimeout || ((!useRelay && isActivation) ? 2500 : self.timeout);
+      // Al reproducir se da más margen (relay dormido) y 1 reintento solo si falló rápido.
+      var playRelay = useRelay && isPlayback && r.RELAY_HOST_ROTATION !== true;
+      var list = limitHosts ? hosts.slice(0, limitHosts) : (useRelay && r.RELAY_HOST_ROTATION !== true ? hosts.slice(0, playRelay ? 2 : 1) : hosts);
+      var tout = overrideTimeout || ((!useRelay && isActivation) ? 2500 : (playRelay ? Math.max(self.timeout || 0, 26000) : self.timeout));
       function nextHost() {
         if (idx >= list.length) {
           return Promise.reject(new Error("todos los hosts fallaron para " + endpoint));
         }
-        var h = list[idx++];
+        var h = list[idx++], startedAt = Date.now();
         return self._sendOnce(endpoint, bodyStr, h, opts.headers, useRelay, tout, false).catch(function (err) {
           if (err && err.portalError) throw err;
           self.debug && console.log("[api] host", h, useRelay ? "(relay)" : "(direct)", "fallo:", err.message);
+          if (playRelay) {
+            if (Date.now() - startedAt >= tout - 500) idx = list.length;
+            else if (idx < list.length) return new Promise(function (resolve) { setTimeout(resolve, 350); }).then(nextHost);
+          }
           return nextHost();
         });
       }

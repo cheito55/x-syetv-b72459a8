@@ -970,8 +970,10 @@
                 var progList = a.simpleProgramList || a.itemList || [];
                 for (var e = 0; e < progList.length; e++) {
                   var ep = progList[e];
+                  var epName = ep.episodeTitle || ep.episodeName || ep.chapterTitle || ep.chapterName;
                   episodes.push({
                     id: String(ep.contentId || ep.id),
+                    episodeTitle: typeof epName === 'string' ? epName : '',
                     title: ep.name || ep.title || ('Capítulo ' + (e + 1)),
                     name: ep.name || ep.title || ('Capítulo ' + (e + 1)),
                     number: ep.seriesNumber || ep.number || (e + 1),
