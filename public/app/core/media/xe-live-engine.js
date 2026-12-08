@@ -778,8 +778,17 @@
   function renewLiveSession(s){
     if(s._renewing)return s._renewing;
     s._renewing=direct.connect().then(function(c){
-      return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
+      var liveProm=s.channelCode?c.live.getLiveData({columnId:76182}).catch(function(){return null;}):Promise.resolve(null);
+      return Promise.all([liveProm,c.stream.getSlbInfo({forceRefresh:true})]).then(function(res){
         if(s.stopped||playing!==s)throw Error('Sintonización cancelada.');
+        var liveData=res[0],slb=res[1],freshItem=null;
+        if(liveData&&Array.isArray(liveData.channelList)&&s.channelCode){
+          for(var i=0;i<liveData.channelList.length;i++){
+            if(liveData.channelList[i].channelCode===s.channelCode){freshItem=liveData.channelList[i];break;}
+          }
+        }
+        /* Renovar licencia y SLB juntos; reutilizar el objeto viejo solo como último respaldo. */
+        if(freshItem&&freshItem.liveAddressList&&freshItem.liveAddressList.length)s.rawItem=freshItem;
         s.session=c.stream.createCflSession('live',s.rawItem,slb);
         s.segCache=Object.create(null);s.segOrder=[];
         return refresh(s);
