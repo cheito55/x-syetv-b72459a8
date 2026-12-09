@@ -20,13 +20,14 @@ interface Relay {
   isImgHostBlocked: (url: string) => boolean;
   markStreamHostBlocked: (url: string) => void;
   attachHls: (video: object, hls: object) => void;
+  setMediaCors: (el: HTMLMediaElement, url: string) => void;
   destroyHls: (video: object) => void;
   transcodeRequest: (fetcher: typeof fetch, path: string, options: object) => Promise<Response>;
   recoverHls: (state: object, hls: object, error: object, renew: () => Promise<void>, fail: (error: Error) => void) => Promise<void> | void;
 }
 function loadRelay(): Relay {
   const root = {
-    XuperConfig: { RELAY_URL: "https://relay.example", RELAY_ENABLED: true, RELAY_SALT: "test" },
+    XuperConfig: { RELAY_URL: "https://relay.example", RELAY_ENABLED: true },
     CryptoJS: { MD5: () => ({ toString: () => "0123456789abcdef0123456789abcdef" }) },
   };
   return new Function("globalThis", "require", "localStorage", `${source("net/xe-relay")};return globalThis.XuperRelay;`)(root, undefined, localStorage) as Relay;
@@ -102,7 +103,7 @@ describe("Pool credential lifecycle", () => {
   });
 });
 
-describe("Signed media transport", () => {
+describe("Worker media transport", () => {
   it("retains Range through the Worker and never falls back to a nonexistent local relay", async () => {
     const relay = loadRelay(); relay.markStreamHostBlocked("https://cdn.example/movie.ts");
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response("", { status: 503 }));
@@ -110,12 +111,19 @@ describe("Signed media transport", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     const call = fetcher.mock.calls[0];
     expect(String(call?.[0])).toBe("https://relay.example/stream?url=https%3A%2F%2Fcdn.example%2Fmovie.ts");
-    expect(call?.[1]?.headers).toMatchObject({ Range: "bytes=100-199", "X-Eclex-Sig": "0123456789abcdef0123456789abcdef" });
+    expect(call?.[1]?.headers).toMatchObject({ Range: "bytes=100-199" });
+    expect(call?.[1]?.headers).not.toHaveProperty("X-Eclex-Sig");
   });
-  it("signs URLs for native video and standard HLS loaders", () => {
+  it("never signs URLs in the browser: the Worker authorizes by Origin", () => {
     const url = new URL(loadRelay().streamUrl({ url: "https://cdn.example/live.m3u8" }));
-    expect(url.pathname).toBe("/stream"); expect(url.searchParams.get("t")).toBe(String(Date.now()));
-    expect(url.searchParams.get("d")).toBeTruthy(); expect(url.searchParams.get("s")).toHaveLength(32);
+    expect(url.pathname).toBe("/stream"); expect([...url.searchParams.keys()]).toEqual(["url"]);
+  });
+  it("requests CORS only for video that goes through the Worker", () => {
+    const relay = loadRelay(), video = document.createElement("video");
+    relay.setMediaCors(video, "https://relay.example/stream?url=x");
+    expect(video.getAttribute("crossorigin")).toBe("anonymous");
+    relay.setMediaCors(video, "https://cdn.example/movie.mp4");
+    expect(video.hasAttribute("crossorigin")).toBe(false);
   });
   it("rejects unconfigured conversion without making any HTTP request", async () => {
     const fetcher = vi.fn<typeof fetch>();

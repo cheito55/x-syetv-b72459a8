@@ -49,6 +49,13 @@
     return String(u || "").replace(/\/+$/, "");
   }
 
+  function setMediaCors(el, url) {
+    if (!el || !el.setAttribute) return;
+    var base = relayBase();
+    if (base && String(url || "").indexOf(base + "/") === 0) el.setAttribute("crossorigin", "anonymous");
+    else el.removeAttribute("crossorigin");
+  }
+
   function relayBase() {
     if (!cfg || cfg.RELAY_ENABLED === false) return "";
     var raw = trimSlash(cfg.RELAY_URL || "");
@@ -57,9 +64,8 @@
     return raw;
   }
 
-  function relaySalt() {
-    return (cfg && cfg.RELAY_SALT) || "";
-  }
+  // El navegador nunca contiene ni calcula firmas: RELAY_SALT permanece en Cloudflare.
+  // El Worker valida Origin/Referer y firma los recursos hijos de los manifiestos HLS.
 
   function isLocalOrRelay(rawUrl) {
     var s = String(rawUrl || "");
@@ -69,16 +75,6 @@
     return /^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:|\/|$)/i.test(s);
   }
 
-  function getDuid(device) {
-    if (device && device.sn) return String(device.sn);
-    try {
-      if (typeof localStorage !== "undefined") {
-        var v = localStorage.getItem("xuper.sn") || localStorage.getItem("xuper.installationId");
-        if (v) return String(v);
-      }
-    } catch (_) {}
-    return "tizen-tv-guest";
-  }
 
   function parseHostAndPath(rawUrl) {
     var m = /^https?:\/\/([^\/?#]+)(\/[^?#]*)?(\?[^#]*)?/i.exec(String(rawUrl || ""));
@@ -101,10 +97,6 @@
       out[k] = hdrs[k];
     }
     return out;
-  }
-
-  function nowSynced() {
-    return Math.round(Date.now() + _clockOffsetMs);
   }
 
   function syncClockFromHeaders(headers) {
@@ -142,17 +134,6 @@
     }).catch(function () { return false; });
   }
 
-  function buildSigHeaders(host, device) {
-    var ts = String(nowSynced());
-    var duid = getDuid(device);
-    var sig = md5Hex("eclex:" + ts + ":" + host + ":" + duid + ":" + relaySalt());
-    return {
-      "X-Eclex-Time": ts,
-      "X-Eclex-Duid": duid,
-      "X-Eclex-Sig": sig
-    };
-  }
-
   function wrapPortalRequest(targetUrl, opts, device) {
     opts = opts || {};
     var base = relayBase();
@@ -160,12 +141,8 @@
     if (!base || !p) {
       return { url: targetUrl, options: opts, relayed: false };
     }
-    var sigH = buildSigHeaders(p.host, device);
     var merged = cleanClientHeaders(opts.headers);
     merged["X-Target-Host"] = p.host;
-    merged["X-Eclex-Time"] = sigH["X-Eclex-Time"];
-    merged["X-Eclex-Duid"] = sigH["X-Eclex-Duid"];
-    merged["X-Eclex-Sig"] = sigH["X-Eclex-Sig"];
 
     var nextOpts = {};
     for (var k in opts) {
@@ -186,11 +163,7 @@
     var p = parseHostAndPath(req.url);
     if (!p) return req;
     var route = kind === "sub" ? "/sub" : "/stream";
-    var sigH = buildSigHeaders(p.host, device);
     var merged = cleanClientHeaders(req.headers);
-    merged["X-Eclex-Time"] = sigH["X-Eclex-Time"];
-    merged["X-Eclex-Duid"] = sigH["X-Eclex-Duid"];
-    merged["X-Eclex-Sig"] = sigH["X-Eclex-Sig"];
     return {
       url: base + route + "?url=" + encodeURIComponent(req.url),
       headers: merged,
@@ -203,20 +176,13 @@
     if (!base || !rawUrl || isLocalOrRelay(rawUrl)) return rawUrl;
     var p = parseHostAndPath(rawUrl);
     if (!p) return rawUrl;
-    var sigH = buildSigHeaders(p.host, device);
-    return (
-      base + "/sub?url=" + encodeURIComponent(rawUrl) +
-      "&t=" + encodeURIComponent(sigH["X-Eclex-Time"]) +
-      "&d=" + encodeURIComponent(sigH["X-Eclex-Duid"]) +
-      "&s=" + encodeURIComponent(sigH["X-Eclex-Sig"])
-    );
+    return base + "/sub?url=" + encodeURIComponent(rawUrl);
   }
 
   function imageUrl(rawUrl) {
     var base = relayBase();
     if (!base || !rawUrl || isLocalOrRelay(rawUrl)) return rawUrl;
-    var salt = relaySalt();
-    var k = md5Hex("eclex-img:" + rawUrl + ":" + salt).slice(0, 16);
+    var k = md5Hex("eclex-img:" + rawUrl).slice(0, 16);
     if (!k) return rawUrl;
     return base + "/img?url=" + encodeURIComponent(rawUrl) + "&k=" + k;
   }
@@ -235,13 +201,7 @@
     });
     var tasks = [];
     if (base) {
-      var sigH = buildSigHeaders("session.eclex", device);
-      var hdrs = {
-        "Content-Type": "application/json; charset=utf-8",
-        "X-Eclex-Time": sigH["X-Eclex-Time"],
-        "X-Eclex-Duid": sigH["X-Eclex-Duid"],
-        "X-Eclex-Sig": sigH["X-Eclex-Sig"]
-      };
+      var hdrs = { "Content-Type": "application/json; charset=utf-8" };
       tasks.push(
         fetchFn(base + "/session/donate", {
           method: "POST",
@@ -263,18 +223,13 @@
     options = options || {};
     var base = relayBase();
     if (!base || typeof fetchFn !== "function") return Promise.resolve(null);
-    var sigH = buildSigHeaders("session.eclex", device);
     var query = options.exclude ? "?exclude=" + encodeURIComponent(options.exclude) : "";
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
     var fetchOptions = {
       method: "GET",
       cache: "no-store",
-      headers: {
-        "X-Eclex-Time": sigH["X-Eclex-Time"],
-        "X-Eclex-Duid": sigH["X-Eclex-Duid"],
-        "X-Eclex-Sig": sigH["X-Eclex-Sig"]
-      }
+      headers: {}
     };
     if (ctrl) fetchOptions.signal = ctrl.signal;
     return fetchFn(base + "/session/ensure" + query, fetchOptions).then(function (res) {
@@ -301,11 +256,7 @@
     if (!req || !req.url) return "";
     var base = relayBase(), p = parseHostAndPath(req.url);
     if (!base || !p || isLocalOrRelay(req.url)) return req.url;
-    var sig = buildSigHeaders(p.host, device);
-    return base + "/stream?url=" + encodeURIComponent(req.url) +
-      "&t=" + encodeURIComponent(sig["X-Eclex-Time"]) +
-      "&d=" + encodeURIComponent(sig["X-Eclex-Duid"]) +
-      "&s=" + encodeURIComponent(sig["X-Eclex-Sig"]);
+    return base + "/stream?url=" + encodeURIComponent(req.url);
   }
 
   function transcodeBase() {
@@ -475,6 +426,7 @@
     streamUrl: streamUrl,
     mediaError: mediaError,
     isExpiredMedia: isExpiredMedia,
+    setMediaCors: setMediaCors,
     recoverHls: recoverHls,
     fetchMedia: fetchMedia,
     wrapSubtitleUrl: wrapSubtitleUrl,
