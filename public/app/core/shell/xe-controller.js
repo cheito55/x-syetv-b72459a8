@@ -1719,6 +1719,16 @@ function showSearchPreloader(msg) {
   if (pl) {
     var txt = pl.querySelector(".sp-text");
     if (txt) txt.textContent = msg || "Buscando en el catálogo...";
+    /* Móvil: el aviso cubre solo la zona de portadas; la barra de búsqueda queda visible para seguir escribiendo. */
+    var top = 0;
+    try {
+      var bar = r("mobile-search-bar"), scr = r("screen-search");
+      if (bar && scr && bar.offsetHeight > 0 && document.documentElement.classList.contains("xe-mobile")) {
+        top = Math.max(0, Math.round(bar.getBoundingClientRect().bottom - scr.getBoundingClientRect().top));
+      }
+    } catch (_) {}
+    pl.style.top = top ? top + "px" : "";
+    pl.style.height = top ? "calc(100% - " + top + "px)" : "";
     pl.classList.add("is-visible");
   }
 }
@@ -1727,6 +1737,8 @@ function hideSearchPreloader() {
   var pl = r("search-preloader");
   if (pl) {
     pl.classList.remove("is-visible");
+    pl.style.top = "";
+    pl.style.height = "";
   }
 }
 

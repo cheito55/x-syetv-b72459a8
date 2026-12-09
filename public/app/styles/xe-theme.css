@@ -7087,7 +7087,8 @@ html.xe-mobile .search-empty-hint {
 html.xe-mobile .search-preloader {
   left: 0 !important;
   width: 100% !important;
-  height: 100% !important;
+  height: 100%;
+  background: #0d0f17;
 }
 
 /* Mobile Filter Screen */
