@@ -1,5 +1,5 @@
 /**
- * Xuper Eclectic - Tizen Bridge
+ * X-SyEtv - Tizen Bridge
  * Proporciona autoescalado universal (1366x768 hasta 4K),
  * mapeo de teclas de control remoto Tizen y puente directo con CactusDirect
  * con fallbacks locales pre-empaquetados para máxima resiliencia.
