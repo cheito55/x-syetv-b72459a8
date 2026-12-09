@@ -1636,7 +1636,7 @@ div, section, span { outline: none; }
 .search-empty-hint.h1 { margin-top: 60px; }  /* 40dp below the title */
 
 /* =============================================================================
-   SETTINGS  (Xuper Eclectic Sophisticated Edition)
+   SETTINGS  (X-SyEtv Sophisticated Edition)
    ============================================================================= */
 #screen-settings {
   background: radial-gradient(circle at 75% 15%, #101a2e 0%, #070a12 72%);
@@ -1817,7 +1817,7 @@ div, section, span { outline: none; }
   box-shadow: 0 0 0 3px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.6);
 }
 
-/* About Xuper Eclectic Panel */
+/* About X-SyEtv Panel */
 .about-hero-card {
   position: absolute;
   left: 52px; right: 52px; top: 184px;
@@ -13194,9 +13194,10 @@ html.xe-device-pc #screen-home .live-cat-pill {
   box-shadow: none !important;
 }
 html.xe-device-pc #screen-home .live-cat-pill .pill-svg-icon,
-html.xe-device-pc #screen-home .live-cat-pill .pill-icon { color: #f5a623 !important; }
+html.xe-device-pc #screen-home .live-cat-pill .pill-icon { color: #93c5fd !important; }
+html.xe-device-pc #screen-home .live-cat-pill .pill-svg-icon.fav-star { color: #f5a623 !important; }
 html.xe-device-pc #screen-home .live-cat-pill.is-selected {
-  color: #f5a623 !important;
+  color: #dbeafe !important;
   background: rgba(58, 102, 254, 0.3) !important;
   border-color: rgba(58, 102, 254, 0.78) !important;
   box-shadow: 0 0 12px rgba(58, 102, 254, 0.25) !important;
@@ -13204,7 +13205,7 @@ html.xe-device-pc #screen-home .live-cat-pill.is-selected {
 html.xe-device-pc #screen-home .live-cat-pill.is-selected .pill-title,
 html.xe-device-pc #screen-home .live-cat-pill.is-selected .pill-svg-icon,
 html.xe-device-pc #screen-home .live-cat-pill.is-selected .pill-svg-icon.fav-star,
-html.xe-device-pc #screen-home .live-cat-pill.is-selected .pill-svg-icon.all-dot { color: #f5a623 !important; font-weight: 700 !important; }
+html.xe-device-pc #screen-home .live-cat-pill.is-selected .pill-svg-icon.all-dot { color: #dbeafe !important; font-weight: 700 !important; }
 html.xe-device-pc #screen-home .live-cat-pill.is-focused {
   background: linear-gradient(135deg, #2f55e0 0%, #3a66fe 100%) !important;
   border-color: #8da8ff !important;
@@ -14139,4 +14140,92 @@ html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar:not(.is-active) 
 html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ .player-subtitles:not(.shift-up),
 html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ #subtitle-layer:not(.shift-up) {
   bottom: max(14px, env(safe-area-inset-bottom)) !important;
+}
+
+
+/* ===== Formato de pantalla en móvil (vertical, horizontal, rotado y mini) ===== */
+#dialog-playsettings[data-mode="aspect"] .dps-row:not(#dps-row-aspect) {
+  display: none !important;
+}
+html.xe-mobile #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings {
+  display: inline-flex !important;
+}
+html.xe-mobile #screen-player #player-video.player-video.aspect-contain {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  -webkit-transform: none !important;
+  transform: none !important;
+  -o-object-fit: contain !important;
+  object-fit: contain !important;
+}
+html.xe-mobile #screen-player #player-video.player-video.aspect-cover {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  -webkit-transform: none !important;
+  transform: none !important;
+  -o-object-fit: cover !important;
+  object-fit: cover !important;
+}
+html.xe-mobile #screen-player:not(.is-mini) #player-video.player-video.aspect-16-9 {
+  left: 50% !important;
+  top: 50% !important;
+  bottom: auto !important;
+  -webkit-transform: translate(-50%, -50%) !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(100vw, calc(100dvh * 16 / 9)) !important;
+  height: min(100dvh, calc(100vw * 9 / 16)) !important;
+  -o-object-fit: fill !important;
+  object-fit: fill !important;
+}
+html.xe-mobile #screen-player:not(.is-mini) #player-video.player-video.aspect-4-3 {
+  left: 50% !important;
+  top: 50% !important;
+  bottom: auto !important;
+  -webkit-transform: translate(-50%, -50%) !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(100vw, calc(100dvh * 4 / 3)) !important;
+  height: min(100dvh, calc(100vw * 3 / 4)) !important;
+  -o-object-fit: fill !important;
+  object-fit: fill !important;
+}
+html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-contain,
+html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-cover {
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  -webkit-transform: none !important;
+  transform: none !important;
+}
+html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-16-9 {
+  width: min(100dvh, calc(100vw * 16 / 9)) !important;
+  height: min(100vw, calc(100dvh * 9 / 16)) !important;
+}
+html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-4-3 {
+  width: min(100dvh, calc(100vw * 4 / 3)) !important;
+  height: min(100vw, calc(100dvh * 3 / 4)) !important;
+}
+html.xe-mobile #screen-player.is-mini #player-video.player-video.aspect-16-9 {
+  left: 0 !important;
+  top: 0 !important;
+  -webkit-transform: none !important;
+  transform: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  -o-object-fit: fill !important;
+  object-fit: fill !important;
+}
+html.xe-mobile #screen-player.is-mini #player-video.player-video.aspect-4-3 {
+  left: 50% !important;
+  top: 0 !important;
+  -webkit-transform: translateX(-50%) !important;
+  transform: translateX(-50%) !important;
+  width: 75% !important;
+  height: 100% !important;
+  -o-object-fit: fill !important;
+  object-fit: fill !important;
 }
