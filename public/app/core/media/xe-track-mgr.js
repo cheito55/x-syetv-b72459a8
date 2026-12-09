@@ -52,8 +52,12 @@
   create:function(clockOrMedia,layer,tracks,options){
    layer=layer||d.getElementById('subtitle-layer')||d.getElementById('player-subtitles');
    var trackCues={},selected=-1,activeCue=null,currentXhr=null;
+   var isHtmlMedia=!!(clockOrMedia&&typeof clockOrMedia.paused==='boolean');
+   var playbackStarted=!isHtmlMedia||(!clockOrMedia.paused&&Number(clockOrMedia.readyState)>=2);
+   function onPlaying(){playbackStarted=true;update((clockOrMedia&&clockOrMedia.currentTime)||0);}
+   function onMediaReset(){playbackStarted=false;activeCue=null;if(layer){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}}
    function update(time){
-    if(selected<0||!layer||window.__subtitlesEnabled===false){
+    if(selected<0||!layer||window.__subtitlesEnabled===false||(isHtmlMedia&&!playbackStarted)){
      if(layer&&(layer.innerHTML!==''||!layer.hidden||layer.style.display!=='none')){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
      activeCue=null;
      return;
@@ -92,6 +96,7 @@
    if(clockOrMedia&&clockOrMedia.addEventListener){
     clockOrMedia.addEventListener('timeupdate',onTimeUpdate);
     clockOrMedia.addEventListener('seeked',onTimeUpdate);
+    if(isHtmlMedia){clockOrMedia.addEventListener('playing',onPlaying);clockOrMedia.addEventListener('loadstart',onMediaReset);clockOrMedia.addEventListener('emptied',onMediaReset);}
    }
    var tickInterval=setInterval(function(){
     var t=(clockOrMedia&&Number(clockOrMedia.currentTime))||0;
@@ -108,6 +113,11 @@
     window.__subtitlesEnabled=true;
     selected=index;
     var tr=tracks[index];
+    if(tr&&Array.isArray(tr.cues)){
+     trackCues[index]=tr.cues;
+     update((clockOrMedia&&clockOrMedia.currentTime)||0);
+     return;
+    }
     if(trackCues[index]){
      update((clockOrMedia&&clockOrMedia.currentTime)||0);
      return;
@@ -152,6 +162,7 @@
     if(clockOrMedia&&clockOrMedia.removeEventListener){
      clockOrMedia.removeEventListener('timeupdate',onTimeUpdate);
      clockOrMedia.removeEventListener('seeked',onTimeUpdate);
+     if(isHtmlMedia){clockOrMedia.removeEventListener('playing',onPlaying);clockOrMedia.removeEventListener('loadstart',onMediaReset);clockOrMedia.removeEventListener('emptied',onMediaReset);}
     }
     if(currentXhr){try{currentXhr.abort();}catch(e){}currentXhr=null;}
     if(layer){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
