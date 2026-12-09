@@ -3661,6 +3661,7 @@ body.cactus-av-active #player-stage,
 .dps-row.is-hidden { display: none; }
 #dps-row-audio { height: 66px; margin-bottom: 59px; }
 #dps-row-switch { height: 46px; margin-bottom: 30px; }
+#dps-row-autosubs { height: auto; min-height: 46px; margin-bottom: 30px; }
 #dps-row-lang { height: 66px; margin-bottom: 44px; }
 #dps-row-size { height: 66px; margin-bottom: 44px; }
 #dps-row-style { height: 66px; margin-bottom: 0; }
@@ -11627,7 +11628,8 @@ html.xe-device-tv #dps-row-size {
   min-height: 44px !important;
   margin-bottom: 12px !important;
 }
-html.xe-device-tv #dps-row-switch {
+html.xe-device-tv #dps-row-switch,
+html.xe-device-tv #dps-row-autosubs {
   height: auto !important;
   min-height: 36px !important;
   margin-bottom: 12px !important;
@@ -12602,7 +12604,7 @@ html.xe-device-pc #screen-player:not(.is-vod):not(.is-mini) .player-infobar {
 
 /* Ajuste de reproducir: Formato de pantalla y Opciones de reproductor. */
 #dps-row-aspect, #dps-row-player { min-height: 66px; margin-top: 44px; }
-#dps-row-aspect .dps-label, #dps-row-player .dps-label { line-height: 1.2; padding-right: 12px; box-sizing: border-box; }
+#dps-row-aspect .dps-label, #dps-row-player .dps-label, #dps-row-autosubs .dps-label { line-height: 1.2; padding-right: 12px; box-sizing: border-box; }
 #dialog-playsettings[data-mode="language"] #dps-row-aspect,
 #dialog-playsettings[data-mode="language"] #dps-row-player { display: none !important; }
 html.xe-device-tv #dps-row-aspect,
@@ -13455,7 +13457,8 @@ html.xe-device-pc #dps-row-audio,
 html.xe-device-pc #dps-row-quality,
 html.xe-device-pc #dps-row-lang,
 html.xe-device-pc #dps-row-size { height: auto !important; min-height: 44px !important; margin-bottom: 12px !important; align-items: center !important; }
-html.xe-device-pc #dps-row-switch { height: auto !important; min-height: 36px !important; margin-bottom: 12px !important; }
+html.xe-device-pc #dps-row-switch,
+html.xe-device-pc #dps-row-autosubs { height: auto !important; min-height: 36px !important; margin-bottom: 12px !important; }
 html.xe-device-pc #dps-row-style { height: auto !important; min-height: 44px !important; margin-bottom: 0 !important; }
 html.xe-device-pc #dps-row-aspect,
 html.xe-device-pc #dps-row-player { min-height: 44px !important; margin-top: 14px !important; }
@@ -13535,10 +13538,6 @@ html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ #sub
 html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ .player-subtitles,
 html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-vod-infobar.is-active ~ #subtitle-layer {
   bottom: 90px !important;
-}
-html.xe-mobile #screen-player.is-mini .player-subtitles,
-html.xe-mobile #screen-player.is-mini #subtitle-layer {
-  bottom: 46px !important;
 }
 
 /* ===== Móvil · reproductor maximizado: un solo juego de controles (sin Volver/Episodios/Ajustes duplicados) ===== */
@@ -14266,4 +14265,12 @@ html.xe-mobile #screen-player.is-mini.mini-controls-hidden .player-subtitles,
 html.xe-mobile #screen-player.is-mini.mini-controls-hidden #subtitle-layer {
   bottom: 14px !important;
   transition: bottom .22s ease !important;
+}
+
+/* Mini PC y TV: al ocultarse los controles el infobar conserva la clase .is-active
+   (solo se vuelve transparente), así que la regla "con barra" seguía subiendo el
+   subtítulo. Con .mini-controls-hidden el texto vuelve al pie del video. */
+html:not(.xe-mobile) #screen-player.is-mini.mini-controls-hidden .player-subtitles .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini.mini-controls-hidden #subtitle-layer .player-subtitles-text {
+  bottom: 12px !important;
 }

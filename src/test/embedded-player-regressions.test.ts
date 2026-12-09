@@ -483,10 +483,8 @@ describe("Worker v7.20.6 adaptation, long-session renew, mobile aspect, PC blue 
   const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
   const html = readFileSync("public/app/index.html", "utf8");
   const sw = readFileSync("public/app/service-worker.js", "utf8");
-  const rootManifest = readFileSync("public/manifest.webmanifest", "utf8");
-  const rootSw = readFileSync("public/sw.js", "utf8");
-  const rootTsx = readFileSync("src/routes/__root.tsx", "utf8");
   const indexTsx = readFileSync("src/routes/index.tsx", "utf8");
+  const tvPwa = readFileSync("public/app/core/shell/xe-tv-pwa.js", "utf8");
 
   it("keeps zero-secret Origin relay auth and allows repeated HLS renewals with cooldowns", () => {
     expect(relay).not.toMatch(/RELAY_SALT\s*[:=]/);
@@ -517,17 +515,12 @@ describe("Worker v7.20.6 adaptation, long-session renew, mobile aspect, PC blue 
     expect(theme).toContain("color: #dbeafe !important;");
   });
 
-  it("provides dedicated root PWA manifest, root service worker, Apple icon, and cache bump", () => {
-    expect(rootManifest).toContain('"start_url": "/"');
-    expect(rootManifest).toContain('"scope": "/"');
-    expect(rootManifest).toContain("/pwa-maskable-512x512.png");
-    expect(rootSw).toContain("url.pathname.startsWith('/app/')");
-    expect(rootTsx).toContain('/manifest.webmanifest');
-    expect(rootTsx).toContain('/apple-touch-icon.png');
-    expect(indexTsx).toContain('navigator.serviceWorker.register("/sw.js", { scope: "/" })');
-    expect(indexTsx).toContain("<PWAInstallBanner");
-    expect(indexTsx).not.toContain("/app/manifest.webmanifest");
-    expect(html).toContain("?v=20261209e");
-    expect(sw).toContain("x-syetv-shell-v16");
+  it("serves the PWA from /app with one versioned cache for every script and style", () => {
+    expect(indexTsx).toContain('{ rel: "manifest", href: "/app/manifest.webmanifest" }');
+    expect(indexTsx).toContain('rel: "apple-touch-icon"');
+    expect(tvPwa).toContain("register('./service-worker.js'");
+    expect(sw).toMatch(/x-syetv-shell-v\d+/);
+    const tokens = new Set([...html.matchAll(/\?v=([0-9a-z]+)/g)].map((match) => match[1]));
+    expect(tokens.size).toBe(1);
   });
 });
