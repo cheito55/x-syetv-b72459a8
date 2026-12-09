@@ -1,4 +1,4 @@
-/* Xuper Eclectic - Centralized Cloudflare Relay Helper (Tizen 3.0 - 10.0 ES5) */
+/* X-SyEtv - Centralized Cloudflare Relay Helper (Tizen 3.0 - 10.0 ES5) */
 (function (root) {
   "use strict";
   var isNode = typeof require === "function";
@@ -182,7 +182,7 @@
   function imageUrl(rawUrl) {
     var base = relayBase();
     if (!base || !rawUrl || isLocalOrRelay(rawUrl)) return rawUrl;
-    var k = md5Hex("eclex-img:" + rawUrl).slice(0, 16);
+    var k = md5Hex("x-syetv-img:" + rawUrl).slice(0, 16);
     if (!k) return rawUrl;
     return base + "/img?url=" + encodeURIComponent(rawUrl) + "&k=" + k;
   }
@@ -298,13 +298,33 @@
 
   function recoverHls(state, hls, error, renew, fail) {
     if (!error || !error.fatal) return;
-    var recovery = state._hlsRecovery || (state._hlsRecovery = { auth: 0, network: 0, media: 0, pending: false, renewed: false });
+    var now = Date.now();
+    var recovery = state._hlsRecovery || (state._hlsRecovery = {
+      auth: 0, authWinTs: 0, authTs: 0,
+      network: 0, netWinTs: 0,
+      media: 0, mediaWinTs: 0,
+      pending: false, renewed: false, renewTs: 0
+    });
     if (recovery.pending) return;
+    if (!recovery.authWinTs || (now - recovery.authWinTs) >= 25000) {
+      recovery.auth = 0;
+      recovery.authWinTs = now;
+    }
+    if (!recovery.netWinTs || (now - recovery.netWinTs) >= 60000) {
+      recovery.network = 0;
+      recovery.netWinTs = now;
+    }
+    if (!recovery.mediaWinTs || (now - recovery.mediaWinTs) >= 60000) {
+      recovery.media = 0;
+      recovery.mediaWinTs = now;
+    }
     if (error.type === "networkError") {
       if (isExpiredMedia(error)) {
         if (recovery.auth >= 1) return fail(mediaError(Number(error.response && error.response.code || error.status || error.code || 403)));
         recovery.auth++;
+        recovery.authTs = now;
         recovery.renewed = true;
+        recovery.renewTs = now;
         recovery.pending = true;
         hls.stopLoad();
         return Promise.resolve().then(renew).then(function () {
@@ -314,9 +334,13 @@
       }
       if (recovery.network++ < 2) { hls.startLoad(); return; }
       /* Some live CDNs close an expiring stream without returning 401/403/410.
-         After the normal network retries, refresh the session once before failing. */
-      if (!recovery.renewed && typeof renew === "function") {
+         Refresh the session when needed, with a 25s cooldown across long sessions. */
+      var canRenewSilent = !recovery.renewed || (recovery.renewTs && (now - recovery.renewTs) >= 25000);
+      if (canRenewSilent && typeof renew === "function") {
         recovery.renewed = true;
+        recovery.renewTs = now;
+        recovery.network = 0;
+        recovery.netWinTs = now;
         recovery.pending = true;
         hls.stopLoad();
         return Promise.resolve().then(renew).then(function () {
