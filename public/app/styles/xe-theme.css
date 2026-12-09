@@ -14254,3 +14254,16 @@ html:not(.xe-mobile) #screen-player:not(.is-mini).subtitles-controls-hidden .pla
 html:not(.xe-mobile) #screen-player:not(.is-mini).subtitles-controls-hidden #subtitle-layer {
   bottom: 28px;
 }
+
+/* Mini móvil: desplazar los subtítulos hacia abajo cuando desaparecen los controles.
+   Al volver a mostrar los controles, recuperar el margen original. */
+html.xe-mobile #screen-player.is-mini:not(.mini-controls-hidden) .player-subtitles,
+html.xe-mobile #screen-player.is-mini:not(.mini-controls-hidden) #subtitle-layer {
+  bottom: 58px !important;
+  transition: bottom .22s ease !important;
+}
+html.xe-mobile #screen-player.is-mini.mini-controls-hidden .player-subtitles,
+html.xe-mobile #screen-player.is-mini.mini-controls-hidden #subtitle-layer {
+  bottom: 14px !important;
+  transition: bottom .22s ease !important;
+}
