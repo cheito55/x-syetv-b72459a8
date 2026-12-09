@@ -14131,3 +14131,11 @@ html.xe-mobile #dialog-playsettings[data-mode="live"] #dps-row-aspect { order: -
   html.xe-mobile #screen-player:not(.is-mini) #player-video.player-video.aspect-16-9 { height: 56.25vw !important; top: calc(50% - 28.125vw) !important; }
   html.xe-mobile #screen-player:not(.is-mini) #player-video.player-video.aspect-4-3 { height: 75vw !important; top: calc(50% - 37.5vw) !important; }
 }
+
+/* Móvil, pantalla completa: cuando la barra del reproductor se oculta, los subtítulos bajan al pie del video. */
+html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar:not(.is-active) ~ .player-subtitles:not(.shift-up),
+html.xe-mobile #screen-player:not(.is-mini) .player-vod-infobar:not(.is-active) ~ #subtitle-layer:not(.shift-up),
+html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ .player-subtitles:not(.shift-up),
+html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ #subtitle-layer:not(.shift-up) {
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+}
