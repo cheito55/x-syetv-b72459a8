@@ -59,7 +59,7 @@ export const Route = createFileRoute("/")({
     ],
     links: [
       { rel: "manifest", href: "/app/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/app/pwa-icons/icon-192.png" },
+      { rel: "apple-touch-icon", href: "/app/pwa-icons/xsyetv-192.png" },
     ],
   }),
   component: Index,
