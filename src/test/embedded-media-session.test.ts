@@ -112,7 +112,7 @@ describe("Worker media transport", () => {
     const call = fetcher.mock.calls[0];
     expect(String(call?.[0])).toBe("https://relay.example/stream?url=https%3A%2F%2Fcdn.example%2Fmovie.ts");
     expect(call?.[1]?.headers).toMatchObject({ Range: "bytes=100-199" });
-    expect(call?.[1]?.headers).not.toHaveProperty("X-Eclex-Sig");
+    expect(call?.[1]?.headers).not.toHaveProperty("X-SyEtv-Sig");
   });
   it("never signs URLs in the browser: the Worker authorizes by Origin", () => {
     const url = new URL(loadRelay().streamUrl({ url: "https://cdn.example/live.m3u8" }));

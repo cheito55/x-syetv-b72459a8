@@ -278,7 +278,7 @@ describe("Episode menu behavior", () => {
     const toggle = makeNode("pe-season-toggle");
     let focused: any = null;
     const run = new Function(
-      "qi", "ke", "document", "r", "n", "o", "Ta", "Ea", "Fe", "xeBindEpisodeToolbar", "Da",
+      "qi", "ke", "document", "r", "n", "o", "Ta", "Ea", "Fe", "xeBindEpisodeToolbar", "xeEnrichEpisodeTitles", "Da",
       `${section("function Oa(e,t)", "function Aa(e,t)")};
        Oa({id:'show',seasonId:'show',episodes:[{id:'ep-1',number:1,episodeTitle:'El encuentro'}]}, {id:'show',number:1});
        return qi.children[0];`,
@@ -293,6 +293,7 @@ describe("Episode menu behavior", () => {
       (_show: any, episode: any) => episode.episodeTitle,
       () => "42 min",
       (element: any) => { focused = element; },
+      () => {},
       () => {},
       () => {},
     );
@@ -469,5 +470,64 @@ describe("Playback wait, old series names, mobile scaling and low-GPU TV", () =>
     expect(theme).toContain("html.xe-mobile #screen-websearch .ws-back");
     expect(theme).toContain("html.xe-mobile .hm-sidebar .hm-sidebar-back");
     expect(theme).toContain("will-change: auto !important;");
+  });
+});
+
+
+describe("Worker v7.20.6 adaptation, long-session renew, mobile aspect, PC blue pills, and root PWA", () => {
+  const relay = readFileSync("public/app/core/net/xe-relay.js", "utf8");
+  const gateway = readFileSync("public/app/core/media/xe-gateway.js", "utf8");
+  const vodEngine = readFileSync("public/app/core/media/xe-vod-engine.js", "utf8");
+  const hevcEngine = readFileSync("public/app/core/media/xe-hevc-engine.js", "utf8");
+  const liveEngine = readFileSync("public/app/core/media/xe-live-engine.js", "utf8");
+  const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+  const html = readFileSync("public/app/index.html", "utf8");
+  const sw = readFileSync("public/app/service-worker.js", "utf8");
+  const rootManifest = readFileSync("public/manifest.webmanifest", "utf8");
+  const rootSw = readFileSync("public/sw.js", "utf8");
+  const rootTsx = readFileSync("src/routes/__root.tsx", "utf8");
+  const indexTsx = readFileSync("src/routes/index.tsx", "utf8");
+
+  it("keeps zero-secret Origin relay auth and allows repeated HLS renewals with cooldowns", () => {
+    expect(relay).not.toMatch(/RELAY_SALT\s*[:=]/);
+    expect(relay).toContain("recovery.authWinTs");
+    expect(relay).toContain("recovery.netWinTs");
+    expect(relay).toContain("recovery.mediaWinTs");
+    expect(gateway).toContain("timeout: 20000");
+  });
+
+  it("supports repeated session/auth renewals after 10+ minutes across Live, VOD, and HEVC engines", () => {
+    expect(vodEngine).toContain("s._vodRenewTs");
+    expect(hevcEngine).toContain("s._authRetryTs");
+    expect(liveEngine).toContain("s._ptRenewTs");
+    expect(liveEngine).toContain("s._mseRenewTs");
+    expect(liveEngine).toContain("skipPrefetch");
+    expect(liveEngine).toContain("_initialPlaylist");
+  });
+
+  it("applies mobile aspect classes across portrait, landscape, rotated, mini-player, and Live TV format modal", () => {
+    expect(vodEngine).toContain(":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)");
+    expect(hevcEngine).toContain(":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)");
+    expect(liveEngine).toContain(":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)");
+    expect(controller).toContain('ea=["cover","contain","16-9","4-3"][ke.playback&&ke.playback.screen]||"contain"');
+    expect(controller).toContain('"aspect"===dpsMode');
+    expect(controller).toContain('Fa(ea||"contain")');
+    expect(theme).toContain('#dialog-playsettings[data-mode="aspect"]');
+    expect(theme).toContain("html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-cover");
+    expect(theme).toContain("color: #dbeafe !important;");
+  });
+
+  it("provides dedicated root PWA manifest, root service worker, Apple icon, and cache bump", () => {
+    expect(rootManifest).toContain('"start_url": "/"');
+    expect(rootManifest).toContain('"scope": "/"');
+    expect(rootManifest).toContain("/pwa-maskable-512x512.png");
+    expect(rootSw).toContain("url.pathname.startsWith('/app/')");
+    expect(rootTsx).toContain('/manifest.webmanifest');
+    expect(rootTsx).toContain('/apple-touch-icon.png');
+    expect(indexTsx).toContain('navigator.serviceWorker.register("/sw.js", { scope: "/" })');
+    expect(indexTsx).toContain("<PWAInstallBanner");
+    expect(indexTsx).not.toContain("/app/manifest.webmanifest");
+    expect(html).toContain("?v=20261209e");
+    expect(sw).toContain("x-syetv-shell-v16");
   });
 });
