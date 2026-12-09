@@ -1,4 +1,4 @@
-/* Xuper Eclectic VOD Transport Engine v2.0.23 */
+/* X-SyEtv VOD Transport Engine v2.0.23 */
 (function (w, d) {
   'use strict';
   var oldHttp = w.CactusDirect && w.CactusDirect.http;
@@ -352,8 +352,9 @@
           if(w.XuperRelay&&w.XuperRelay.syncClockFromHeaders)w.XuperRelay.syncClockFromHeaders(r.headers);
           if(w.XuperRelay.isExpiredMedia({status:r.status})){
             try{if(r.body)r.body.cancel();}catch(_){}
-            if(typeof s.renewSession==='function'&&!self.authRenewed){
-              self.authRenewed=true;
+            var nowRenew=Date.now();
+            if(typeof s.renewSession==='function'&&(!s._vodRenewTs||(nowRenew-s._vodRenewTs)>20000)){
+              s._vodRenewTs=nowRenew;
               console.warn('[xe-vod-engine] CDN HTTP '+r.status+' (token expirado). Renovando sesión de inmediato...');
               return s.renewSession().then(function(){
                 if(self.aborted)return;
@@ -432,7 +433,7 @@
     if(w.CactusTracks)w.CactusTracks.attach(video,info&&info.subtitles||player.subtitles||[],function(message){var note=d.getElementById('player-note');if(note){note.textContent=message;note.hidden=!message;}},info&&info.subtitleLanguage);
     var style=d.getElementById('cactus-vod-browser-style');
     if(!style){style=d.createElement('style');style.id='cactus-vod-browser-style';
-      style.textContent='#screen-player:not(.is-mini).cactus-browser-vod #player-video,#player:not(.is-mini).cactus-browser-vod #video{display:block!important;position:absolute;top:0;left:0;width:100%;height:100%;z-index:5;background:#000;object-fit:contain}'+
+      style.textContent='#screen-player:not(.is-mini).cactus-browser-vod #player-video:not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3),#player:not(.is-mini).cactus-browser-vod #video:not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3){display:block!important;position:absolute;top:0;left:0;width:100%;height:100%;z-index:5;background:#000;object-fit:contain}'+
         'html:not(.xe-mobile) #screen-player.is-mini.cactus-browser-vod #player-video{display:block!important;position:absolute;top:0;left:0;width:765px!important;height:430px!important;z-index:5;background:#000;object-fit:contain}'+
         'html.xe-mobile #screen-player.is-mini.cactus-browser-vod #player-video{display:block!important;position:relative;top:0;left:0;width:100%!important;height:100%!important;z-index:5;background:#000;object-fit:contain}'+
         '#screen-player.is-mini #cactus-vod-hint{display:none!important}'+

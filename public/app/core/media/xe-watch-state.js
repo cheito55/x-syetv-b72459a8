@@ -1,4 +1,4 @@
-/* Xuper Eclectic Watch State Engine v2.0.19 */
+/* X-SyEtv Watch State Engine v2.0.19 */
 (function(w,d){'use strict';
   var session=null, prefix='cactus.direct.v1.progress', limit=80;
   function profile(){return w.CollateralProfiles?w.CollateralProfiles.id():'default';}

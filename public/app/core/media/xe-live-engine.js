@@ -1,4 +1,4 @@
-/* Xuper Eclectic Live Transport Engine v2.0.25 */
+/* X-SyEtv Live Transport Engine v2.0.25 */
 (function(w,d){'use strict';
   var direct=w.CactusDirect, av=w.CactusAVPlay;
   if(!direct || !av || !direct.connect) return;
@@ -106,7 +106,7 @@
       if(oldest<current-2){delete s.segCache[oldest];}
     }
   }
-  function mediaManifest(s,txt,base){
+  function mediaManifest(s,txt,base,skipPrefetch){
     // Keep fMP4 maps, keys and byte ranges intact for hls.js. Its parser owns
     // the offsets and resolves every child URL from the original manifest URL.
     if(/#EXT-X-(MAP|KEY|SESSION-KEY|BYTERANGE|STREAM-INF)\s*:/i.test(txt)){
@@ -172,30 +172,33 @@
     // Don't keep thousands of obsolete segment URLs in TV memory.
     var keys=Object.keys(s.map);if(keys.length>320){keys.sort(function(a,b){return Number(a)-Number(b)});for(var z=0;z<keys.length-260;z++)delete s.map[keys[z]];}
     var uKeys=Object.keys(s.uriToSeq);if(uKeys.length>250){for(var u=0;u<uKeys.length-150;u++)delete s.uriToSeq[uKeys[u]];}
-    if(chunks.length>0){
-      var pfStart=s.transcodeToH264?chunks[Math.max(0,chunks.length-4)].seq:chunks[0].seq;
+    if(!skipPrefetch&&chunks.length>0){
+      var pfStart=chunks[Math.max(0,chunks.length-3)].seq;
       prefetchLiveSegments(s,pfStart,s.transcodeToH264?1:2);
     }
     return {playlist:output.join('\n')+'\n',chunks:chunks,target:headDur,live:live};
   }
-  function refresh(s){
+  function refresh(s,skipPrefetch){
     var req=s.session.manifestRequest();return request(req,'text',s.abort.signal).then(function(text){
       if(s.tr)s.tr('M3U8:' + text.slice(0, 150).replace(/\r?\n/g, ' '));
-      var data=mediaManifest(s,text,req.url);
+      var data=mediaManifest(s,text,req.url,skipPrefetch);
       if(data.variant){
         var v=data.variant;
         // Provider authorizes both the main manifest and its official variant URI.
         return request(s.session.segmentRequest(v),'text',s.abort.signal).then(function(t){
           if(s.tr)s.tr('VM3U8:' + t.slice(0, 150).replace(/\r?\n/g, ' '));
-          var p=mediaManifest(s,t,v);if(p.variant)throw Error('Manifest HLS anidado no compatible.');
+          var p=mediaManifest(s,t,v,skipPrefetch);if(p.variant)throw Error('Manifest HLS anidado no compatible.');
+          if(skipPrefetch&&!p.passthrough){s._initialPlaylist={data:p,ts:Date.now()};}
           return p;
         });
-      }return data;
+      }
+      if(skipPrefetch&&!data.passthrough){s._initialPlaylist={data:data,ts:Date.now()};}
+      return data;
     });
   }
-  function getSegment(s,n){
+  function getSegment(s,n,skipPrefetch){
     var url=s.map[n];if(!url)return Promise.reject(Error('El fragmento '+n+' ya salió de la ventana de emisión.'));
-    prefetchLiveSegments(s,n+1,s.transcodeToH264?1:6);
+    if(!skipPrefetch)prefetchLiveSegments(s,n+1,s.transcodeToH264?1:3);
     if(s.segCache&&s.segCache[n]){
       var c=s.segCache[n];
       if(c instanceof ArrayBuffer)return Promise.resolve(c);
@@ -250,7 +253,9 @@
           cb.onSuccess({url:url,data:data,code:200},self.stats,context,null);
         }).catch(function(err){
           if(self.aborted||playing!==s)return;
-          if(w.XuperRelay.isExpiredMedia(err)&&!renewed){
+          var nowPt=Date.now();
+          if(w.XuperRelay.isExpiredMedia(err)&&(!renewed||!s._ptRenewTs||(nowPt-s._ptRenewTs)>20000)){
+            s._ptRenewTs=nowPt;
             return renewLiveSession(s).then(function(){loadReal(true);},function(e){cb.onError({code:e.status||0,text:errorMessage(e)},context,null,self.stats);});
           }
           cb.onError({code:err.status||0,text:errorMessage(err)},context,null,self.stats);
@@ -259,7 +264,15 @@
       loadReal(false);return;
     }
     if(!s||url.indexOf(MEDIA)!==0){cb.onError({code:0,text:'URL HLS no controlada por Cactus Live'},context,null,self.stats);return;}
-    var task=seq?getSegment(s,Number(seq[1])):refresh(s).then(function(x){return x.playlist;});
+    var task;
+    if(seq){
+      task=getSegment(s,Number(seq[1]));
+    }else if(url===MEDIA+'/playlist.m3u8'&&s._initialPlaylist&&(Date.now()-s._initialPlaylist.ts)<4500){
+      var cachedInit=s._initialPlaylist.data;s._initialPlaylist=null;
+      task=Promise.resolve(cachedInit.playlist);
+    }else{
+      task=refreshWithSelfHeal(s,false).then(function(x){return x.playlist;});
+    }
     task.then(function(data){if(self.aborted||playing!==s)return;
       self.stats.loading.first=self.stats.loading.end=now();self.stats.loaded=self.stats.total=typeof data==='string'?data.length:data.byteLength;
       self.stats.chunkCount=1;cb.onSuccess({url:url,data:data,code:200},self.stats,context,null);
@@ -349,7 +362,7 @@
     var t=d.getElementById('player-title');if(t)t.textContent=title||'TV en vivo';
     var styleEl=d.getElementById('cactus-live-15-style');
     if(!styleEl){styleEl=d.createElement('style');styleEl.id='cactus-live-15-style';d.head.appendChild(styleEl);}
-    styleEl.textContent='#screen-player.cactus-live-15 #player-video,#player.cactus-live-15 #video{display:block!important;position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;object-fit:contain;background:#000;z-index:1!important}'+
+    styleEl.textContent='#screen-player.cactus-live-15 #player-video:not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3),#player.cactus-live-15 #video:not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3){display:block!important;position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;object-fit:contain;background:#000;z-index:1!important}'+
      '#screen-player.cactus-live-15 .player-frame{display:none!important}'+
      '#player.cactus-live-15 #player-ui{display:none!important}'+
      '#cactus-live-status{position:absolute;bottom:92px;left:20px;z-index:30!important;color:#fff;font:600 16px/1.3 Arial,sans-serif;background:rgba(9,12,28,0.82);padding:8px 14px;border-radius:8px;border:1px solid rgba(58,102,254,0.65);pointer-events:none}';
@@ -680,6 +693,12 @@
                 processChunk(0);
               }).catch(function(rErr){
                 if(s.tr)s.tr('refErr:'+rErr.message);
+                if(w.XuperRelay&&w.XuperRelay.isExpiredMedia(rErr)&&(!s._mseRenewTs||(Date.now()-s._mseRenewTs)>20000)){
+                  s._mseRenewTs=Date.now();
+                  return renewLiveSession(s).catch(function(){}).then(function(){
+                    if(!s.stopped&&playing===s&&s.ms===ms)setTimeout(liveStep,400);
+                  });
+                }
                 if(!s.stopped&&playing===s&&s.ms===ms)setTimeout(liveStep,2000);
               });
             }
@@ -696,10 +715,10 @@
       function bootHls(){
         if(s.stopped||playing!==s)return;
         if(s.hls){w.XuperRelay.destroyHls(s.video);s.hls=null;}
-        var h=new w.Hls({loader:LiveLoader,enableWorker:false,lowLatencyMode:false,
-          maxBufferLength:s.transcodeToH264?30:60,maxMaxBufferLength:s.transcodeToH264?60:120,backBufferLength:20,
-          liveSyncDurationCount:s.transcodeToH264?4:6,
-          liveMaxLatencyDurationCount:16,maxLiveSyncPlaybackRate:1.0,manifestLoadingTimeOut:15000,
+        var h=new w.Hls({loader:LiveLoader,enableWorker:false,lowLatencyMode:false,startFragPrefetch:true,
+          maxBufferLength:s.transcodeToH264?25:40,maxMaxBufferLength:s.transcodeToH264?50:80,backBufferLength:20,
+          liveSyncDurationCount:s.transcodeToH264?3:4,
+          liveMaxLatencyDurationCount:12,maxLiveSyncPlaybackRate:1.0,manifestLoadingTimeOut:15000,
           manifestLoadingMaxRetry:5,manifestLoadingRetryDelay:500,fragLoadingTimeOut:s.transcodeToH264?35000:20000,
           fragLoadingMaxRetry:5,fragLoadingRetryDelay:500,nudgeOffset:0.1,nudgeMaxRetry:5,
           liveDurationInfinity:true,highBufferWatchdogPeriod:2});
@@ -751,8 +770,8 @@
       bootHls();
     });
   }
-  function refreshWithSelfHeal(s){
-    return refresh(s).catch(function(firstErr){
+  function refreshWithSelfHeal(s,skipPrefetch){
+    return refresh(s,skipPrefetch).catch(function(firstErr){
       if(s.stopped||playing!==s)throw firstErr;
       note(s,'Renovando señal del canal…');
       return direct.connect().then(function(c){
@@ -770,7 +789,7 @@
           }else if(s.rawItem){
             s.session=c.stream.createCflSession('live',s.rawItem,slb);
           }
-          return refresh(s);
+          return refresh(s,skipPrefetch);
         });
       }).catch(function(){throw firstErr;});
     });
@@ -803,16 +822,16 @@
     s._lastCt=null;s._stallTicks=0;
     render(s,s.title);
     note(s,'Conectando con el canal real…');
-    return refreshWithSelfHeal(s).then(function(info){
+    return refreshWithSelfHeal(s,true).then(function(info){
       if(info.passthrough)return h264Start(s);
-      var chunks=info.chunks,startIdx=chunks.length>6?chunks.length-6:(chunks.length>3?chunks.length-3:0),first=chunks[startIdx];
+      var chunks=info.chunks,startIdx=chunks.length>3?chunks.length-3:0,first=chunks[startIdx];
       if(!first)throw Error('El canal no entregó segmentos disponibles.');
-      return getSegment(s,first.seq).then(function(bytes){
+      return getSegment(s,first.seq,true).then(function(bytes){
         if(playing!==s)throw Error('Sintonización cancelada.');
         var result=null,finalBytes=bytes,finalSeq=first.seq;
         if(w.CactusFmp4&&bytes.byteLength>=376){try{result=w.CactusFmp4.demux(new Uint8Array(bytes));}catch(e){}}
         var nextChunk=(!result||!result.video)?(chunks[startIdx+1]||chunks[startIdx-1]||null):null;
-        var nextProm=nextChunk?getSegment(s,nextChunk.seq).then(function(bytes2){
+        var nextProm=nextChunk?getSegment(s,nextChunk.seq,true).then(function(bytes2){
           var u1=new Uint8Array(bytes),u2=new Uint8Array(bytes2);
           var comb=new Uint8Array(u1.length+u2.length);
           if(nextChunk.seq>first.seq){comb.set(u1,0);comb.set(u2,u1.length);finalSeq=nextChunk.seq;}

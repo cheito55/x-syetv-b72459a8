@@ -1,4 +1,4 @@
-/* Xuper Eclectic Tizen AVPlay Engine v2.0.19 */
+/* X-SyEtv Tizen AVPlay Engine v2.0.19 */
 (function (window, document) {
   'use strict';
   var av = null, obj = null, active = false, session = 0, tick = null, hideTimer = null, toastTimer = null, startTimeout = null;

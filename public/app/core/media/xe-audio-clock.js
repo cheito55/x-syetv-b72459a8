@@ -1,4 +1,4 @@
-/* Xuper Eclectic AAC Audio Continuity Clock v2.0.30
+/* X-SyEtv AAC Audio Continuity Clock v2.0.30
  * Normaliza marcas de tiempo PES AAC y rellena huecos breves con silencio sintético.
  */
 (function(w){'use strict';

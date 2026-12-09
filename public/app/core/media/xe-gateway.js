@@ -1,4 +1,4 @@
-/* Xuper Eclectic Media Gateway v2.0.19 */
+/* X-SyEtv Media Gateway v2.0.19 */
 (function (w) {
   'use strict';
   var client = null, connecting = null, refreshing = null, storagePrefix = 'cactus.direct.v1.';
@@ -53,7 +53,7 @@
     if (!w.XuperApi || !w.XuperDevice || !w.XuperSession || !w.XuperCatalog || !w.XuperLive)
       throw Error('Faltan los módulos de consulta del catálogo.');
     var device = new w.XuperDevice.Device({storage:isolatedStore()});
-    var api = new w.XuperApi.Api({ timeout: 14000, minInterval: 100, fetch:monitoredFetch });
+    var api = new w.XuperApi.Api({ timeout: 20000, minInterval: 100, fetch:monitoredFetch });
     api.device = device;
     var session = new w.XuperSession.Session(api, device);
     var refreshPromise = null;

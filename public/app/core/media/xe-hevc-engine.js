@@ -1,4 +1,4 @@
-/* Xuper Eclectic HEVC Transmux Engine v2.0.19 */
+/* X-SyEtv HEVC Transmux Engine v2.0.19 */
 (function(w,d){'use strict';
   var active=null, mediaClass=w.MediaSource||w.WebKitMediaSource;
   function say(s,msg){
@@ -80,8 +80,9 @@
       clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;
       if(s.ended)throw e;
       if(w.XuperRelay.isExpiredMedia(e)){
-        if(s._authRetried||!s.source||!s.source.sessionOpts)throw e;
-        s._authRetried=true;
+        var nowHevc=Date.now();
+        if((s._authRetryTs&&(nowHevc-s._authRetryTs)<20000)||!s.source||!s.source.sessionOpts)throw e;
+        s._authRetryTs=nowHevc;
         return w.CactusDirect.connect().then(function(c){return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
           if(s.ended)throw Error('Reproducción cancelada');
           s.session=c.stream.createCflSession('vod',s.source.sessionOpts,slb);
@@ -201,7 +202,7 @@
     var titleEl=q('vod-infobar-title')||q('player-title');if(titleEl)titleEl.textContent=title||'Película';
     if(!q('cactus-hevc-vod-style')){
       var style=d.createElement('style');style.id='cactus-hevc-vod-style';
-      style.textContent='#screen-player:not(.is-mini).cactus-hevc-vod #player-video,#player:not(.is-mini).cactus-hevc-vod #video{display:block!important;position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:5;object-fit:contain;background:#000}'+
+      style.textContent='#screen-player:not(.is-mini).cactus-hevc-vod #player-video:not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3),#player:not(.is-mini).cactus-hevc-vod #video:not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3){display:block!important;position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:5;object-fit:contain;background:#000}'+
         'html:not(.xe-mobile) #screen-player.is-mini.cactus-hevc-vod #player-video{display:block!important;position:absolute;top:0;left:0;width:765px!important;height:430px!important;z-index:5;background:#000;object-fit:contain}'+
         'html.xe-mobile #screen-player.is-mini.cactus-hevc-vod #player-video{display:block!important;position:relative;top:0;left:0;width:100%!important;height:100%!important;z-index:5;background:#000;object-fit:contain}'+
         '#screen-player.is-mini #cactus-hevc-hint{display:none!important}'+

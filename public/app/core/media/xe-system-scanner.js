@@ -1,4 +1,4 @@
-/* Xuper Eclectic Tizen OS System Scanner & Adaptive Engine Loader v2.1.0
+/* X-SyEtv Tizen OS System Scanner & Adaptive Engine Loader v2.1.0
  * Escanea al inicio la versión exacta de Tizen OS, motor WebKit/Chromium y capacidades
  * de hardware/MSE para cargar el perfil de motor multimedia compatible con cada Smart TV.
  */
