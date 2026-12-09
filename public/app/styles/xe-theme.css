@@ -1636,7 +1636,7 @@ div, section, span { outline: none; }
 .search-empty-hint.h1 { margin-top: 60px; }  /* 40dp below the title */
 
 /* =============================================================================
-   SETTINGS  (X-SyEtv Sophisticated Edition)
+   SETTINGS  (Xuper Eclectic Sophisticated Edition)
    ============================================================================= */
 #screen-settings {
   background: radial-gradient(circle at 75% 15%, #101a2e 0%, #070a12 72%);
@@ -1817,7 +1817,7 @@ div, section, span { outline: none; }
   box-shadow: 0 0 0 3px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.6);
 }
 
-/* About X-SyEtv Panel */
+/* About Xuper Eclectic Panel */
 .about-hero-card {
   position: absolute;
   left: 52px; right: 52px; top: 184px;
@@ -14231,21 +14231,26 @@ html.xe-mobile #screen-player.is-mini #player-video.player-video.aspect-4-3 {
 }
 
 
-/* ===== Mini VOD: subtítulos por encima de controles y más abajo al ocultarse ===== */
-html.xe-mobile #screen-player.is-mini .player-subtitles,
-html.xe-mobile #screen-player.is-mini #subtitle-layer {
-  bottom: max(8px, env(safe-area-inset-bottom)) !important;
-  transition: bottom .2s ease !important;
+/* Subtítulos VOD: bajar cuando la barra de controles se oculta.
+   La clase la sincroniza xe-controller.js en los mismos eventos que muestran/ocultan la barra. */
+html.xe-mobile #screen-player:not(.is-mini) .player-subtitles,
+html.xe-mobile #screen-player:not(.is-mini) #subtitle-layer {
+  bottom: 92px !important; /* controles visibles: evitar la barra inferior */
+  transition: bottom .22s ease !important;
 }
-html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active ~ .player-subtitles,
-html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active ~ #subtitle-layer {
-  bottom: 54px !important;
+html.xe-mobile #screen-player:not(.is-mini).subtitles-controls-hidden .player-subtitles,
+html.xe-mobile #screen-player:not(.is-mini).subtitles-controls-hidden #subtitle-layer {
+  bottom: 18px !important; /* controles ocultos: subtítulo más abajo */
 }
-html:not(.xe-mobile) #screen-player.is-mini .player-subtitles .player-subtitles-text,
-html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer .player-subtitles-text {
-  bottom: 5px !important;
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-subtitles,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) #subtitle-layer {
+  bottom: 102px !important;
 }
-html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active ~ .player-subtitles .player-subtitles-text,
-html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active ~ #subtitle-layer .player-subtitles-text {
-  bottom: 56px !important;
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini).subtitles-controls-hidden .player-subtitles,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini).subtitles-controls-hidden #subtitle-layer {
+  bottom: 22px !important;
+}
+html:not(.xe-mobile) #screen-player:not(.is-mini).subtitles-controls-hidden .player-subtitles,
+html:not(.xe-mobile) #screen-player:not(.is-mini).subtitles-controls-hidden #subtitle-layer {
+  bottom: 28px;
 }
