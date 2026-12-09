@@ -14229,3 +14229,23 @@ html.xe-mobile #screen-player.is-mini #player-video.player-video.aspect-4-3 {
   -o-object-fit: fill !important;
   object-fit: fill !important;
 }
+
+
+/* ===== Mini VOD: subtítulos por encima de controles y más abajo al ocultarse ===== */
+html.xe-mobile #screen-player.is-mini .player-subtitles,
+html.xe-mobile #screen-player.is-mini #subtitle-layer {
+  bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  transition: bottom .2s ease !important;
+}
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active ~ .player-subtitles,
+html.xe-mobile #screen-player.is-mini .player-vod-infobar.is-active ~ #subtitle-layer {
+  bottom: 54px !important;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-subtitles .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini #subtitle-layer .player-subtitles-text {
+  bottom: 5px !important;
+}
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active ~ .player-subtitles .player-subtitles-text,
+html:not(.xe-mobile) #screen-player.is-mini .player-vod-infobar.is-active ~ #subtitle-layer .player-subtitles-text {
+  bottom: 56px !important;
+}
