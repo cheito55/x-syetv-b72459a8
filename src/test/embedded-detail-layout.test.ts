@@ -12,12 +12,12 @@ function px(selector: string, property: string, from = 0): number {
   return Number(match[1]);
 }
 
-describe("Ficha de película/serie en TV: fila de botones", () => {
-  const tail = theme.indexOf("TV · ficha de película/serie: fila de botones");
+describe("Ficha de película/serie en TV y PC: fila de botones", () => {
+  const tail = theme.indexOf("TV y PC · ficha de película/serie: fila de botones");
   const playerBottom = 74 + 428; // .detail-player: top 74 + height 428
   const recommendationsTop = 582; // .detail-bottom (Quizás te guste)
-  const top = px("html.xe-device-tv #screen-detail .detail-buttons", "top", tail);
-  const height = px("html.xe-device-tv #screen-detail #detail-buttons .detail-btn {", "height", tail);
+  const top = px("html.xe-device-tv #screen-detail .detail-buttons,\nhtml.xe-device-pc #screen-detail .detail-buttons", "top", tail);
+  const height = px("html.xe-device-tv #screen-detail #detail-buttons .detail-btn,\nhtml.xe-device-pc #screen-detail #detail-buttons .detail-btn {", "height", tail);
 
   it("quedó más delgada y más separada del reproductor que antes (62px a 10px del reproductor)", () => {
     expect(height).toBeLessThan(62);
@@ -30,12 +30,17 @@ describe("Ficha de película/serie en TV: fila de botones", () => {
   });
 
   it("el texto de los botones se centra con la nueva altura", () => {
-    expect(px("html.xe-device-tv #screen-detail #detail-buttons .detail-btn span", "line-height", tail)).toBe(height);
+    expect(px("html.xe-device-tv #screen-detail #detail-buttons .detail-btn span,\nhtml.xe-device-pc #screen-detail #detail-buttons .detail-btn span", "line-height", tail)).toBe(height);
   });
 
-  it("PC conserva las medidas anteriores", () => {
-    const pcTop = px("html.xe-device-tv #screen-detail .detail-buttons,\nhtml.xe-device-pc #screen-detail .detail-buttons", "top");
-    expect(pcTop).toBe(512);
-    expect(theme).toContain("html.xe-device-tv #screen-detail #detail-buttons .detail-btn,\nhtml.xe-device-pc #screen-detail #detail-buttons .detail-btn {\n  height: 62px !important;");
+  it("PC usa exactamente las mismas medidas que TV", () => {
+    const block = theme.slice(tail);
+    for (const selector of [
+      ".detail-buttons,",
+      "#detail-buttons .detail-btn,",
+      "#detail-buttons .detail-btn span,",
+    ]) {
+      expect(block).toContain(`html.xe-device-tv #screen-detail ${selector}\nhtml.xe-device-pc #screen-detail`);
+    }
   });
 });
