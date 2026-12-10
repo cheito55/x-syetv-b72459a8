@@ -59,9 +59,9 @@ export const Route = createFileRoute("/")({
     ],
     links: [
       { rel: "manifest", href: "/app/manifest.webmanifest" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png" },
-      { rel: "icon", type: "image/png", sizes: "512x512", href: "/app/pwa-icons/xsyetv-512.png" },
-      { rel: "apple-touch-icon", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png?i=2" },
+      { rel: "icon", type: "image/png", sizes: "512x512", href: "/app/pwa-icons/xsyetv-512.png?i=2" },
+      { rel: "apple-touch-icon", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png?i=2" },
     ],
   }),
   component: Index,
