@@ -14336,14 +14336,20 @@ html.xe-device-pc #screen-detail #detail-buttons .detail-btn span {
   line-height: 46px !important;
 }
 
-/* TV · inicio (Series/Películas/…): menos aire entre el título de cada fila y sus portadas,
+/* TV y PC · inicio (Series/Películas/…): menos aire entre el título de cada fila y sus portadas,
    y filas más juntas, para que al bajar entren completas (título de arriba y portadas de abajo)
-   sin recortarse. Solo TV; PC y móvil quedan como estaban. */
-html.xe-device-tv .carousel-title {
+   sin recortarse. El móvil queda como estaba. */
+html.xe-device-tv .carousel-title,
+html.xe-device-tv .carousel-section .carousel-title,
+html.xe-device-pc .carousel-title,
+html.xe-device-pc .carousel-section .carousel-title {
   min-height: 40px !important;
   line-height: 1.12 !important;
   margin: 0 0 4px !important;
 }
-html.xe-device-tv .carousel-track {
+html.xe-device-tv .carousel-track,
+html.xe-device-tv .carousel-section .carousel-track,
+html.xe-device-pc .carousel-track,
+html.xe-device-pc .carousel-section .carousel-track {
   padding: 10px 24px 24px 12px !important;
 }

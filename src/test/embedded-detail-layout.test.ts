@@ -53,20 +53,24 @@ describe("Ficha de película/serie en TV y PC: fila de botones", () => {
   });
 });
 
-describe("Inicio en TV: filas más compactas para que no se recorten", () => {
+describe("Inicio en TV y PC: filas más compactas para que no se recorten", () => {
   const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
-  const tail = theme.indexOf("TV · inicio (Series/Películas/…)");
+  const tail = theme.indexOf("TV y PC · inicio (Series/Películas/…)");
   const block = theme.slice(tail);
 
-  it("el título de cada fila queda más cerca de sus portadas (solo TV)", () => {
+  it("el título de cada fila queda más cerca de sus portadas (TV y PC, con la misma fuerza que las reglas de PC)", () => {
     expect(tail).toBeGreaterThan(0);
-    expect(block).toMatch(/html\.xe-device-tv \.carousel-title \{[^}]*margin: 0 0 4px !important;/);
-    expect(block).toMatch(/html\.xe-device-tv \.carousel-track \{[^}]*padding: 10px 24px 24px 12px !important;/);
-    expect(block).not.toContain("xe-device-pc .carousel");
+    for (const device of ["tv", "pc"]) {
+      expect(block).toContain(`html.xe-device-${device} .carousel-section .carousel-title`);
+      expect(block).toContain(`html.xe-device-${device} .carousel-section .carousel-track`);
+    }
+    expect(block).toMatch(/\.carousel-title \{[^}]*margin: 0 0 4px !important;/);
+    expect(block).toMatch(/\.carousel-track \{[^}]*padding: 10px 24px 24px 12px !important;/);
+    expect(block).not.toContain("xe-mobile");
   });
 
-  it("la separación entre filas en TV baja de 548 y PC/móvil conservan la suya", () => {
-    expect(controller).toContain("function xeShelfPitch(){ return xeIsTv()?480:(xeIsTvOrPc()?548:430); }");
+  it("la separación entre filas en TV y PC baja de 548 y el móvil conserva la suya", () => {
+    expect(controller).toContain("function xeShelfPitch(){ return xeIsTvOrPc()?480:430; }");
     expect(controller.match(/startY \+= xeShelfPitch\(\);/g)).toHaveLength(2);
     expect(controller).not.toContain("startY += (xeIsTvOrPc()?548:430);");
   });
