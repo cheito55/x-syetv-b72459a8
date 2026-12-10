@@ -216,6 +216,7 @@
   var channelCacheTs = 0;
   var masterRefreshInflight = null;
   var homeCache = {};
+  var homeShelvesCache = {};
   var itemAudioCache = {};
   var itemAudioKeys = [];
   var itemSubtitleCache = {};
@@ -241,6 +242,7 @@
     channelCacheAdultState = null;
     masterRefreshInflight = null;
     homeCache = {};
+    homeShelvesCache = {};
     homeCacheAdultState = null;
     itemAudioCache = {};
     itemAudioKeys = [];
@@ -567,7 +569,7 @@
       var rootCheck = params.root || 'movies';
       var homeAdultNow = isAdultContentEnabled();
       if (homeCacheAdultState !== null && homeCacheAdultState !== homeAdultNow) {
-        homeCache = {};
+        homeCache = {}; homeShelvesCache = {};
       }
       homeCacheAdultState = homeAdultNow;
       if ((rootCheck === 'adult' || rootCheck === 'adultos') && !homeAdultNow) {
@@ -577,7 +579,7 @@
       }
       if (homeCache[rootCheck] && homeCache[rootCheck].length > 0) {
         return setTimeout(function () {
-          callback(null, { returnValue: true, root: rootCheck, items: homeCache[rootCheck] });
+          callback(null, { returnValue: true, root: rootCheck, items: homeCache[rootCheck], shelves: homeShelvesCache[rootCheck] || [] });
         }, 0);
       }
       if (rootCheck === 'free') {
@@ -657,16 +659,38 @@
           // Columnas "recomendadas" que el portal arma y renueva solo (cada 1-2 días): son las mismas
           // que muestra la app original en cada pestaña. Van PRIMERO para que mande su orden.
           var fetchRecommended = function(code, pgSize) {
-            if (!client || !client.catalog || !client.catalog.getNextColumns) return Promise.resolve([]);
+            var none = { assets: [], cols: [] };
+            if (!client || !client.catalog || !client.catalog.getNextColumns) return Promise.resolve(none);
             return client.catalog.getNextColumns(code, 1, pgSize || 20).then(function(r) {
-              var cols = (r && r.recommendList) || [], raw = [];
+              var cols = (r && r.recommendList) || [], assets = [], keep = [];
               for (var c = 0; c < cols.length; c++) {
-                if (cols[c] && !/tr[aá]iler/i.test(cols[c].name || '') && Array.isArray(cols[c].assetList)) {
-                  raw = raw.concat(cols[c].assetList);
+                var col = cols[c];
+                if (col && !/tr[aá]iler/i.test(col.name || '') && Array.isArray(col.assetList)) {
+                  assets = assets.concat(col.assetList);
+                  keep.push({ name: String(col.name || col.title || '').replace(/^\s+|\s+$/g, ''), assetList: col.assetList });
                 }
               }
-              return raw;
-            }).catch(function() { return []; });
+              return { assets: assets, cols: keep };
+            }).catch(function() { return none; });
+          };
+          // Filas con el nombre que les pone el portal (Netflix, HBO Max, Familia, Suspenso…), tal como
+          // las muestra la app original. Solo entran títulos que ya se mapearon (sin adultos si está apagado).
+          var homeShelves = [];
+          var shelfAdultRegex = /18\+|\+18|adult|er[oó]t|hentai|xxx|sensual|ecchi/i;
+          var buildShelves = function(cols, mapped) {
+            var have = {}, out = [], names = {};
+            for (var mi = 0; mi < mapped.length; mi++) have[mapped[mi].id] = true;
+            for (var ci = 0; ci < (cols || []).length; ci++) {
+              var nm = cols[ci].name;
+              if (!nm || (shelfAdultRegex.test(nm) && !/adult\s*swim/i.test(nm)) || names[nm.toLowerCase()]) continue;
+              var ids = [], seenIds = {}, list = cols[ci].assetList || [];
+              for (var ai = 0; ai < list.length; ai++) {
+                var sid = String((list[ai] && (list[ai].contentId || list[ai].id)) || '');
+                if (sid && have[sid] && !seenIds[sid]) { seenIds[sid] = true; ids.push(sid); }
+              }
+              if (ids.length >= 3) { names[nm.toLowerCase()] = true; out.push({ name: nm, ids: ids.slice(0, 24) }); }
+            }
+            return out.slice(0, 16);
           };
           var mapServerNode = function(a, catTag, forceKind) {
             if (!a || !(a.contentId || a.id)) return null;
@@ -719,23 +743,25 @@
 
           var homePromise;
           if (rootName === 'movies' || rootName === 'pelicula') {
-            homePromise = Promise.all([fetchShelf(76264, 45), fetchShelf(76263, 45), fetchShelf(79105, 35), fetchRecommended('masnew_movies', 20)]).then(function(lists) {
-              var raw = [].concat(lists[3] || [], lists[0] || [], lists[1] || [], lists[2] || []);
+            homePromise = Promise.all([fetchShelf(76264, 45), fetchShelf(76263, 45), fetchShelf(79105, 35), fetchRecommended('masnew_movies', 30)]).then(function(lists) {
+              var raw = [].concat(lists[3].assets, lists[0] || [], lists[1] || [], lists[2] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var m = mapServerNode(raw[i], 'pelicula', 'película');
                 if (m) out.push(m);
               }
+              homeShelves = buildShelves(lists[3].cols, out);
               return out;
             });
           } else if (rootName === 'series' || rootName === 'serie') {
-            homePromise = Promise.all([fetchShelf(76237, 45), fetchShelf(76235, 45), fetchRecommended('masnew_series', 20)]).then(function(lists) {
-              var raw = [].concat(lists[2] || [], lists[0] || [], lists[1] || []);
+            homePromise = Promise.all([fetchShelf(76237, 45), fetchShelf(76235, 45), fetchRecommended('masnew_series', 30)]).then(function(lists) {
+              var raw = [].concat(lists[2].assets, lists[0] || [], lists[1] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var s = mapServerNode(raw[i], 'serie', 'serie');
                 if (s) out.push(s);
               }
+              homeShelves = buildShelves(lists[2].cols, out);
               return out;
             });
           } else if (rootName === 'featured' || rootName === 'destacado') {
@@ -743,42 +769,51 @@
               fetchShelf(79105, 30),
               fetchShelf(76264, 20),
               fetchShelf(76237, 20),
-              fetchRecommended('masnew_featured', 15)
+              fetchRecommended('masnew_featured', 30)
             ]).then(function(resArr) {
-              var raw = [].concat(resArr[3] || [], resArr[0] || [], resArr[1] || [], resArr[2] || []);
+              var raw = [].concat(resArr[3].assets, resArr[0] || [], resArr[1] || [], resArr[2] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var f = mapServerNode(raw[i], 'destacado', null);
                 if (f) out.push(f);
               }
+              homeShelves = buildShelves(resArr[3].cols, out);
               return out;
             });
           } else if (rootName === 'anime') {
-            homePromise = Promise.all([fetchShelf(76210, 40), fetchShelf(76209, 40), fetchRecommended('masnew_anime', 20)]).then(function(lists) {
-              var raw = [].concat(lists[2] || [], lists[0] || [], lists[1] || []);
+            homePromise = Promise.all([fetchShelf(76210, 40), fetchShelf(76209, 40), fetchRecommended('masnew_anime', 30)]).then(function(lists) {
+              var raw = [].concat(lists[2].assets, lists[0] || [], lists[1] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var an = mapServerNode(raw[i], 'anime', null);
                 if (an) out.push(an);
               }
+              homeShelves = buildShelves(lists[2].cols, out);
               return out;
             });
           } else if (rootName === 'kids' || rootName === 'infantil') {
             homePromise = Promise.all([
-              client.catalog.getNextColumns('masnew_kids', 1, 20).catch(function(){ return null; }),
+              fetchRecommended('masnew_kids', 30),
               fetchShelf(76794, 40)
             ]).then(function(resArr) {
-              var raw = [];
-              var kCols = (resArr[0] && resArr[0].recommendList) || [];
-              for (var c = 0; c < kCols.length; c++) {
-                if (kCols[c] && kCols[c].assetList) raw = raw.concat(kCols[c].assetList);
-              }
-              raw = raw.concat(resArr[1] || []);
+              var raw = [].concat(resArr[0].assets, resArr[1] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var kd = mapServerNode(raw[i], 'infantil', null);
                 if (kd) out.push(kd);
               }
+              homeShelves = buildShelves(resArr[0].cols, out);
+              return out;
+            });
+          } else if (rootName === 'explorar') {
+            // Pestaña Explorar: las columnas por género y por plataforma (Netflix, HBO, Prime Video, Familia…)
+            homePromise = fetchRecommended('masnew_explorar', 60).then(function(rec) {
+              var out = [];
+              for (var i = 0; i < rec.assets.length; i++) {
+                var ex = mapServerNode(rec.assets[i], 'explorar', null);
+                if (ex) out.push(ex);
+              }
+              homeShelves = buildShelves(rec.cols, out);
               return out;
             });
           } else if (rootName === 'adult' || rootName === 'adultos') {
@@ -898,7 +933,7 @@
                 merged.push(liveItems[i]);
               }
             }
-            for (var j = 0; j < localFallback.length; j++) {
+            for (var j = 0; j < (rootName === 'explorar' ? 0 : localFallback.length); j++) {
               var bid = String(localFallback[j].id);
               if (!seen[bid]) {
                 seen[bid] = true;
@@ -906,7 +941,8 @@
               }
             }
             homeCache[rootName] = merged;
-            return callback(null, { returnValue: true, root: rootName, items: merged });
+            homeShelvesCache[rootName] = homeShelves;
+            return callback(null, { returnValue: true, root: rootName, items: merged, shelves: homeShelves });
           }).catch(function(err) {
             console.warn('[home live fetch fallback]', rootName, err && err.message);
             var fallback = getBundledHome(rootName);

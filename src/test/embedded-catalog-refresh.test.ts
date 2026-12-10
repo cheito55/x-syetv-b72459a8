@@ -5,7 +5,7 @@ const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8"
 const bridge = readFileSync("public/app/core/shell/xe-bridge.js", "utf8");
 
 type Item = { id: string; category?: string; _catOrder?: Record<string, number> };
-type HomeReply = { returnValue?: boolean; items?: Item[]; fallback?: boolean };
+type HomeReply = { returnValue?: boolean; items?: Item[]; fallback?: boolean; shelves?: Array<{ name: string; ids: string[] }> };
 
 /** Carga N() y sus ayudantes tal cual están en el controlador, con un portal simulado. */
 function load(opts: { u: Item[]; replies: Record<string, HomeReply | "error"> }) {
@@ -30,7 +30,7 @@ function load(opts: { u: Item[]; replies: Record<string, HomeReply | "error"> })
     else timers.push({ ms, fn });
     return 0;
   };
-  const roots = ["featured", "movies", "series", "anime", "kids", "free"];
+  const roots = ["featured", "movies", "series", "anime", "kids", "explorar", "free"];
   const factory = new Function(
     "u",
     "y",
@@ -38,10 +38,14 @@ function load(opts: { u: Item[]; replies: Record<string, HomeReply | "error"> })
     "P",
     "getActiveVodRoots",
     "setTimeout",
+    "xeShelves",
+    "xeSaveShelves",
+    "window",
     `${source}; return { N: N, keep: xeKeepRootFromCurrent };`,
   );
-  const api = factory(opts.u, y, D, (e: Record<string, Item[]>) => applied.push(e), () => roots, fakeTimeout);
-  return { ...api, timers, applied, y };
+  const shelves: Record<string, unknown> = {};
+  const api = factory(opts.u, y, D, (e: Record<string, Item[]>) => applied.push(e), () => roots, fakeTimeout, shelves, () => {}, {});
+  return { ...api, timers, applied, y, shelves };
 }
 
 const live = (ids: string[]): HomeReply => ({ returnValue: true, items: ids.map((id) => ({ id })) });
@@ -135,7 +139,7 @@ describe("Inicio: puente y arranque", () => {
   });
 
   it("el inicio se vuelve a dibujar tras una actualización en vivo solo si cambió algo y el foco está en el menú", () => {
-    expect(controller).toContain('("portal"!==t||xeCatalogSig()!==__sigBefore&&xeCanRefreshHomeNow())');
+    expect(controller).toContain('("portal"!==t||(xeCatalogSig()!==__sigBefore||window.__xeShelvesChanged)&&xeCanRefreshHomeNow())');
     expect(controller).toContain('function xeCanRefreshHomeNow(){try{if("home"!==ke.screen)return!1;var f=ke.focus;return!f||void 0!==f._tab}catch(e){return!1}}');
   });
 });
@@ -146,15 +150,121 @@ describe("Inicio: mismas columnas recomendadas que la app original", () => {
     for (const code of ["masnew_movies", "masnew_series", "masnew_anime", "masnew_featured"]) {
       expect(bridge).toContain(`fetchRecommended('${code}'`);
     }
-    expect(bridge).toContain("var raw = [].concat(lists[3] || [], lists[0] || [], lists[1] || [], lists[2] || []);"); // películas
-    expect(bridge).toContain("var raw = [].concat(lists[2] || [], lists[0] || [], lists[1] || []);"); // series y anime
-    expect(bridge).toContain("var raw = [].concat(resArr[3] || [], resArr[0] || [], resArr[1] || [], resArr[2] || []);"); // destacados
+    expect(bridge).toContain("var raw = [].concat(lists[3].assets, lists[0] || [], lists[1] || [], lists[2] || []);"); // películas
+    expect(bridge).toContain("var raw = [].concat(lists[2].assets, lists[0] || [], lists[1] || []);"); // series y anime
+    expect(bridge).toContain("var raw = [].concat(resArr[3].assets, resArr[0] || [], resArr[1] || [], resArr[2] || []);"); // destacados
   });
 
   it("si una columna recomendada no existe o falla, las listas fijas siguen funcionando", () => {
     const helper = bridge.slice(bridge.indexOf("var fetchRecommended"), bridge.indexOf("var mapServerNode"));
-    expect(helper).toContain(".catch(function() { return []; })");
+    expect(helper).toContain(".catch(function() { return none; })");
     expect(helper).toContain("tr[aá]iler");
   });
 });
 
+describe("Inicio y Explorar: filas con el nombre que les pone el portal (género y plataforma)", () => {
+  const shelfSrc = bridge.slice(bridge.indexOf("var shelfAdultRegex"), bridge.indexOf("var mapServerNode"));
+  const buildShelves = new Function(`${shelfSrc}; return buildShelves;`)() as (
+    cols: Array<{ name: string; assetList: Array<{ contentId: string }> }>,
+    mapped: Array<{ id: string }>,
+  ) => Array<{ name: string; ids: string[] }>;
+  const assets = (...ids: string[]) => ids.map((contentId) => ({ contentId }));
+  const mapped = (...ids: string[]) => ids.map((id) => ({ id }));
+
+  it("arma una fila por columna del portal con su nombre, en su orden y sin repetir títulos", () => {
+    const out = buildShelves(
+      [
+        { name: "Netflix", assetList: assets("1", "2", "2", "3", "4") },
+        { name: "Familia", assetList: assets("5", "6", "7") },
+        { name: "Netflix", assetList: assets("8", "9", "10") }, // nombre repetido: se ignora
+      ],
+      mapped("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"),
+    );
+    expect(out).toEqual([
+      { name: "Netflix", ids: ["1", "2", "3", "4"] },
+      { name: "Familia", ids: ["5", "6", "7"] },
+    ]);
+  });
+
+  it("descarta filas de adultos, filas casi vacías y títulos que no se pudieron mostrar", () => {
+    const out = buildShelves(
+      [
+        { name: "Contenido +18", assetList: assets("1", "2", "3") },
+        { name: "Adult Swim", assetList: assets("4", "5", "6") },
+        { name: "Suspenso", assetList: assets("7", "8") }, // menos de 3
+        { name: "Drama", assetList: assets("9", "10", "11", "12") },
+      ],
+      mapped("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"), // el 12 no se mapeó
+    );
+    expect(out.map((x) => x.name)).toEqual(["Adult Swim", "Drama"]);
+    expect(out[1].ids).toEqual(["9", "10", "11"]);
+  });
+
+  it("el puente tiene la raíz explorar (masnew_explorar) y manda las filas junto con los títulos", () => {
+    expect(bridge).toContain("rootName === 'explorar'");
+    expect(bridge).toContain("fetchRecommended('masnew_explorar', 60)");
+    expect(bridge).toContain("items: merged, shelves: homeShelves");
+    expect(bridge).toContain("items: homeCache[rootCheck], shelves: homeShelvesCache[rootCheck] || []");
+  });
+
+  it("N() guarda las filas de cada categoría que llegó en vivo y conserva las anteriores si falla", () => {
+    const t = load({
+      u: [],
+      replies: {
+        featured: { ...live(["f1"]), shelves: [{ name: "Netflix", ids: ["f1", "f2", "f3"] }] },
+        movies: live(["m1"]),
+        series: live(["s1"]),
+        anime: live(["a1"]),
+        kids: live(["k1"]),
+        explorar: { ...live(["e1"]), shelves: [{ name: "HBO Max", ids: ["e1", "e2", "e3"] }] },
+        free: live(["g1"]),
+      },
+    });
+    t.N();
+    expect(t.shelves.destacado).toEqual([{ name: "Netflix", ids: ["f1", "f2", "f3"] }]);
+    expect(t.shelves.explorar).toEqual([{ name: "HBO Max", ids: ["e1", "e2", "e3"] }]);
+    expect(t.shelves.pelicula).toBeUndefined();
+  });
+
+  it("las pestañas usan esas filas (con su título) y si no hay, siguen con las filas de siempre", () => {
+    for (const ck of ["destacado", "pelicula", "serie", "infantil", "anime"]) {
+      expect(controller).toContain(`xeOtHome(e,t,"${ck}",`);
+    }
+    expect(controller).toContain("function xeOtHome(e,t,ck,title){var n=t.slice(6),rows=xeShelfRows(ck,12);if(rows.length>=2)return Ot(e,rows[0].items,860,title,rows);n.length&&Ot(e,n,860,title)}");
+    expect(controller).toContain("function Ot(e, t, i, a, ov) {");
+    expect(controller).toContain("rowTitles.push(ov[oi].title);");
+    expect(controller).toContain('"Más títulos para descubrir"'); // filas de siempre como respaldo
+  });
+
+  it("Explorar usa las filas del portal en vez de buscar «netflix» en los títulos", () => {
+    expect(controller).toContain('var xr = xeShelfRows("explorar", 14);');
+    expect(controller).toContain("sections.push({title: xr[xi].title, items: xr[xi].items});");
+    expect(controller).toContain("var filtered = sec.items ? sec.items.slice() :");
+  });
+
+  it("el caché del catálogo guarda primero lo que usan las filas y la raíz explorar se refresca", () => {
+    expect(controller).toContain('"kids","explorar","free"]');
+    expect(controller).toContain("(i<220||want[String(it.id)])");
+    expect(controller).toContain("xuper_home_shelves_v1");
+  });
+
+  it("xeShelfRows resuelve los ids contra el catálogo, respeta el orden del portal y omite filas casi vacías", () => {
+    const src = controller.slice(controller.indexOf("function xeShelfRows"), controller.indexOf("function saveCachedCatalog"));
+    const u = ["1", "2", "3", "4", "5"].map((id) => ({ id, title: `T${id}` }));
+    const xeShelves = {
+      explorar: [
+        { name: "Prime Video", ids: ["3", "1", "2", "99"] }, // el 99 no está en el catálogo
+        { name: "Suspenso", ids: ["4", "99"] }, // queda con 1 título: se omite
+        { name: "Familia", ids: ["5", "4", "2"] },
+      ],
+    };
+    const xeShelfRows = new Function("u", "xeShelves", `${src}; return xeShelfRows;`)(u, xeShelves) as (
+      ck: string,
+      max?: number,
+    ) => Array<{ title: string; items: Array<{ id: string }> }>;
+    const rows = xeShelfRows("explorar", 14);
+    expect(rows.map((r) => r.title)).toEqual(["Prime Video", "Familia"]);
+    expect(rows[0].items.map((i) => i.id)).toEqual(["3", "1", "2"]);
+    expect(xeShelfRows("pelicula")).toEqual([]);
+  });
+});
