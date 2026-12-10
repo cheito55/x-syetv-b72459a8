@@ -658,19 +658,53 @@
           };
           // Columnas "recomendadas" que el portal arma y renueva solo (cada 1-2 días): son las mismas
           // que muestra la app original en cada pestaña. Van PRIMERO para que mande su orden.
+          // Las columnas recomendadas del portal traen un assetList de adelanto que NO siempre es propio de
+          // cada columna (varias plataformas repetían las mismas portadas). El contenido real de cada una se
+          // pide con su columnId, igual que las listas fijas. Si no llega a tiempo y su adelanto es idéntico
+          // al de otra columna, se descarta esa fila en vez de mostrar portadas repetidas.
+          var resolveColumns = function(cols) {
+            var firstKey = function(list) {
+              var ks = [];
+              for (var k = 0; k < Math.min(5, (list || []).length); k++) ks.push(String(list[k] && (list[k].contentId || list[k].id)));
+              return ks.join('|');
+            };
+            var count = {}, queue = [], idx = 0, started = Date.now();
+            for (var ci = 0; ci < cols.length; ci++) {
+              var fk = firstKey(cols[ci].assetList);
+              count[fk] = (count[fk] || 0) + 1;
+              if (cols[ci].id && queue.length < 14) queue.push(cols[ci]);
+            }
+            var worker = function() {
+              if (idx >= queue.length || Date.now() - started > 8000) return Promise.resolve();
+              var col = queue[idx++];
+              return fetchShelf(col.id, 24).then(function(list) {
+                if (list && list.length) { col.assetList = list; col.resolved = true; }
+              }).then(worker);
+            };
+            return Promise.all([worker(), worker(), worker(), worker()]).then(function() {
+              return cols.filter(function(c) { return c.resolved || count[firstKey(c.assetList)] < 2; });
+            });
+          };
           var fetchRecommended = function(code, pgSize) {
             var none = { assets: [], cols: [] };
             if (!client || !client.catalog || !client.catalog.getNextColumns) return Promise.resolve(none);
             return client.catalog.getNextColumns(code, 1, pgSize || 20).then(function(r) {
-              var cols = (r && r.recommendList) || [], assets = [], keep = [];
+              var cols = (r && r.recommendList) || [], keep = [];
               for (var c = 0; c < cols.length; c++) {
                 var col = cols[c];
                 if (col && !/tr[aá]iler/i.test(col.name || '') && Array.isArray(col.assetList)) {
-                  assets = assets.concat(col.assetList);
-                  keep.push({ name: String(col.name || col.title || '').replace(/^\s+|\s+$/g, ''), assetList: col.assetList });
+                  keep.push({
+                    id: col.columnId || col.id || '',
+                    name: String(col.name || col.title || '').replace(/^\s+|\s+$/g, ''),
+                    assetList: col.assetList
+                  });
                 }
               }
-              return { assets: assets, cols: keep };
+              return resolveColumns(keep).then(function(good) {
+                var assets = [];
+                for (var g = 0; g < good.length; g++) assets = assets.concat(good[g].assetList);
+                return { assets: assets, cols: good };
+              });
             }).catch(function() { return none; });
           };
           // Filas con el nombre que les pone el portal (Netflix, HBO Max, Familia, Suspenso…), tal como

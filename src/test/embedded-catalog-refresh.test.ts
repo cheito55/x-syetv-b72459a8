@@ -274,5 +274,44 @@ describe("Inicio y Explorar: filas con el nombre que les pone el portal (género
     // si adultos está apagado, el puente no mapea títulos adultos ni filas con nombre de adultos
     expect(bridge).toContain("if (nodeAdult && !isAdultContentEnabled()) return null;");
   });
+
+  describe("cada fila trae SU contenido (no un adelanto repetido entre plataformas)", () => {
+    const src = bridge.slice(bridge.indexOf("var resolveColumns"), bridge.indexOf("var fetchRecommended"));
+    type Col = { id: string; name: string; assetList: Array<{ contentId: string }>; resolved?: boolean };
+    const mk = (fetchShelf: (id: string, n: number) => Promise<Array<{ contentId: string }>>) =>
+      new Function("fetchShelf", "Date", `${src}; return resolveColumns;`)(fetchShelf, Date) as (cols: Col[]) => Promise<Col[]>;
+    const list = (...ids: string[]) => ids.map((contentId) => ({ contentId }));
+    const generic = () => list("1", "2", "3", "4", "5", "6");
+
+    it("pide a cada columna su propio contenido por columnId y reemplaza el adelanto", async () => {
+      const asked: string[] = [];
+      const resolve = mk(async (id) => {
+        asked.push(id);
+        return { prime: list("p1", "p2", "p3"), apple: list("a1", "a2", "a3"), hulu: list("h1", "h2", "h3") }[id as "prime"];
+      });
+      const out = await resolve([
+        { id: "prime", name: "Prime Video Movie", assetList: generic() },
+        { id: "apple", name: "Apple TV+ Movie", assetList: generic() },
+        { id: "hulu", name: "Hulu Movie", assetList: generic() },
+      ]);
+      expect(asked.sort()).toEqual(["apple", "hulu", "prime"]);
+      expect(out.map((c) => c.assetList[0].contentId)).toEqual(["p1", "a1", "h1"]);
+    });
+
+    it("si una columna no responde y su adelanto es idéntico al de otras, descarta esa fila; si es único, la conserva", async () => {
+      const resolve = mk(async (id) => (id === "prime" ? list("p1", "p2", "p3") : []));
+      const out = await resolve([
+        { id: "prime", name: "Prime Video", assetList: generic() },
+        { id: "apple", name: "Apple TV+", assetList: generic() }, // sin respuesta + adelanto repetido → fuera
+        { id: "hulu", name: "Hulu", assetList: generic() }, // idem
+        { id: "fam", name: "Familia", assetList: list("f1", "f2", "f3") }, // sin respuesta pero adelanto propio → se queda
+      ]);
+      expect(out.map((c) => c.name)).toEqual(["Prime Video", "Familia"]);
+    });
+
+    it("el puente usa resolveColumns dentro de fetchRecommended", () => {
+      expect(bridge).toContain("return resolveColumns(keep).then(function(good) {");
+    });
+  });
 });
 
