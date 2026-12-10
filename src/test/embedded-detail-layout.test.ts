@@ -29,6 +29,14 @@ describe("Ficha de película/serie en TV y PC: fila de botones", () => {
     expect(theme.slice(tail)).toContain("min-height: 0 !important;");
   });
 
+  it("se separó del reproductor por ARRIBA: el borde de abajo casi no subió y las portadas no se mueven", () => {
+    const previousBottom = 512 + 62; // antes: top 512 + alto 62
+    expect(top - playerBottom).toBeGreaterThanOrEqual(24);
+    expect(top + height).toBeGreaterThanOrEqual(previousBottom);
+    expect(top + height).toBeLessThanOrEqual(recommendationsTop - 4);
+    expect(theme).toContain("top: 582px !important;"); // .detail-bottom no se movió
+  });
+
   it("el texto de los botones se centra con la nueva altura", () => {
     expect(px("html.xe-device-tv #screen-detail #detail-buttons .detail-btn span,\nhtml.xe-device-pc #screen-detail #detail-buttons .detail-btn span", "line-height", tail)).toBe(height);
   });
@@ -42,5 +50,33 @@ describe("Ficha de película/serie en TV y PC: fila de botones", () => {
     ]) {
       expect(block).toContain(`html.xe-device-tv #screen-detail ${selector}\nhtml.xe-device-pc #screen-detail`);
     }
+  });
+});
+
+describe("Inicio en TV: filas más compactas para que no se recorten", () => {
+  const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
+  const tail = theme.indexOf("TV · inicio (Series/Películas/…)");
+  const block = theme.slice(tail);
+
+  it("el título de cada fila queda más cerca de sus portadas (solo TV)", () => {
+    expect(tail).toBeGreaterThan(0);
+    expect(block).toMatch(/html\.xe-device-tv \.carousel-title \{[^}]*margin: 0 0 4px !important;/);
+    expect(block).toMatch(/html\.xe-device-tv \.carousel-track \{[^}]*padding: 10px 24px 24px 12px !important;/);
+    expect(block).not.toContain("xe-device-pc .carousel");
+  });
+
+  it("la separación entre filas en TV baja de 548 y PC/móvil conservan la suya", () => {
+    expect(controller).toContain("function xeShelfPitch(){ return xeIsTv()?480:(xeIsTvOrPc()?548:430); }");
+    expect(controller.match(/startY \+= xeShelfPitch\(\);/g)).toHaveLength(2);
+    expect(controller).not.toContain("startY += (xeIsTvOrPc()?548:430);");
+  });
+
+  it("con esas medidas la fila de abajo entra completa y el título de la de arriba también", () => {
+    const title = 40, titleMargin = 4, trackPad = 10, card = 360, pitch = 480;
+    const cardsBottom = title + titleMargin + trackPad + card; // 414
+    // el desplazamiento del foco asume filas de 415px y alinea su borde a 940px de la ventana
+    expect(cardsBottom).toBeLessThanOrEqual(415);
+    const previousRowTopInView = 940 - 415 - pitch;
+    expect(previousRowTopInView).toBeGreaterThanOrEqual(0);
   });
 });

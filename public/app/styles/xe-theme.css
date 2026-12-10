@@ -14315,20 +14315,35 @@ html.xe-device-tv .splash-brand-art {
 }
 
 /* TV y PC · ficha de película/serie: fila de botones (Pantalla completa, Idioma, Resolución,
-   Favorito) más delgada y un poco más abajo, para que no se pegue al reproductor.
-   Reproductor: 74 + 428 = 502px. Antes: botones en 512px (10px de aire) y 62px de alto.
-   Ahora: 520px (18px de aire) y 50px de alto → terminan en 570px, antes de "Quizás te guste" (582px). */
+   Favorito) más delgada y separada del reproductor. El borde de abajo se queda casi donde estaba
+   y lo que se achica se resta por ARRIBA, así la fila se aleja del reproductor y
+   "Quizás te guste" y las portadas no se mueven.
+   Reproductor: 74 + 428 = 502px. Antes: botones en 512px (10px de aire), 62px de alto, hasta 574px.
+   Ahora: 532px (30px de aire) y 46px de alto → terminan en 578px; las series arrancan
+   su selector de temporada en 586px y "Quizás te guste" sigue en 582px. */
 html.xe-device-tv #screen-detail .detail-buttons,
 html.xe-device-pc #screen-detail .detail-buttons {
-  top: 520px !important;
-  height: 50px !important;
+  top: 532px !important;
+  height: 46px !important;
 }
 html.xe-device-tv #screen-detail #detail-buttons .detail-btn,
 html.xe-device-pc #screen-detail #detail-buttons .detail-btn {
-  height: 50px !important;
+  height: 46px !important;
   min-height: 0 !important;
 }
 html.xe-device-tv #screen-detail #detail-buttons .detail-btn span,
 html.xe-device-pc #screen-detail #detail-buttons .detail-btn span {
-  line-height: 50px !important;
+  line-height: 46px !important;
+}
+
+/* TV · inicio (Series/Películas/…): menos aire entre el título de cada fila y sus portadas,
+   y filas más juntas, para que al bajar entren completas (título de arriba y portadas de abajo)
+   sin recortarse. Solo TV; PC y móvil quedan como estaban. */
+html.xe-device-tv .carousel-title {
+  min-height: 40px !important;
+  line-height: 1.12 !important;
+  margin: 0 0 4px !important;
+}
+html.xe-device-tv .carousel-track {
+  padding: 10px 24px 24px 12px !important;
 }

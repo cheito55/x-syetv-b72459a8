@@ -42,6 +42,6 @@ describe("Íconos de la app (arranque, launcher y iOS)", () => {
   });
 
   it("las URLs de los íconos cambian para que Android actualice la app instalada", () => {
-    for (const icon of icons) expect(icon.src).toContain("?i=2");
+    for (const icon of icons) expect(icon.src).toContain("?i=3");
   });
 });

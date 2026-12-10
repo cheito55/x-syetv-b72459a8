@@ -697,7 +697,7 @@ setupLiveTvExternalBottomBar(e);
     }
     secEl.appendChild(track);
     e.appendChild(secEl);
-    startY += (xeIsTvOrPc()?548:430);
+    startY += xeShelfPitch();
   }
   var spacer = n("div", "explore-spacer");
   spacer.style.position = "absolute";
@@ -1582,7 +1582,7 @@ function qt(e){
       }
       sec.appendChild(track);
       e.appendChild(sec);
-      startY += (xeIsTvOrPc()?548:430);
+      startY += xeShelfPitch();
     }
     var spacer = n("div", "explore-spacer");
     spacer.style.position = "absolute";
@@ -4067,6 +4067,10 @@ function xeSafeUrl(u){
 }
 function xeIsTv(){ return document.documentElement.classList.contains("xe-device-tv"); }
 function xeIsTvOrPc(){ var h=document.documentElement; return !!(h&&(h.classList.contains("xe-device-tv")||h.classList.contains("xe-device-pc"))); }
+/* Separación vertical entre filas del inicio (título + portadas). En TV las filas son más
+   compactas (título y portadas más juntos, ver xe-theme.css) para que entren completas en pantalla;
+   PC y móvil conservan sus medidas. */
+function xeShelfPitch(){ return xeIsTv()?480:(xeIsTvOrPc()?548:430); }
 function xeLiveTopPill(){
   if(typeof liveCatsDrawer === "undefined" || !liveCatsDrawer) return null;
   var p = liveCatsDrawer.querySelector(".live-cat-pill.is-selected") || liveCatsDrawer.querySelector(".live-cat-pill");
