@@ -14313,3 +14313,20 @@ html.xe-device-tv .splash-brand-art {
   bottom: 6vh !important;
   margin: 0 0 0 -25px !important;
 }
+
+/* TV · ficha de película/serie: fila de botones (Pantalla completa, Idioma, Resolución,
+   Favorito) más delgada y un poco más abajo, para que no se pegue al reproductor.
+   Reproductor: 74 + 428 = 502px. Antes: botones en 512px (10px de aire) y 62px de alto.
+   Ahora: 520px (18px de aire) y 50px de alto → terminan en 570px, antes de "Quizás te guste" (582px).
+   Solo TV: PC conserva sus medidas. */
+html.xe-device-tv #screen-detail .detail-buttons {
+  top: 520px !important;
+  height: 50px !important;
+}
+html.xe-device-tv #screen-detail #detail-buttons .detail-btn {
+  height: 50px !important;
+  min-height: 0 !important;
+}
+html.xe-device-tv #screen-detail #detail-buttons .detail-btn span {
+  line-height: 50px !important;
+}
