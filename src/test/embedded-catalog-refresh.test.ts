@@ -139,3 +139,22 @@ describe("Inicio: puente y arranque", () => {
     expect(controller).toContain('function xeCanRefreshHomeNow(){try{if("home"!==ke.screen)return!1;var f=ke.focus;return!f||void 0!==f._tab}catch(e){return!1}}');
   });
 });
+
+describe("Inicio: mismas columnas recomendadas que la app original", () => {
+  it("cada pestaña pide al portal sus columnas recomendadas (las que se renuevan solas) y las pone primero", () => {
+    expect(bridge).toContain("var fetchRecommended = function(code, pgSize)");
+    for (const code of ["masnew_movies", "masnew_series", "masnew_anime", "masnew_featured"]) {
+      expect(bridge).toContain(`fetchRecommended('${code}'`);
+    }
+    expect(bridge).toContain("var raw = [].concat(lists[3] || [], lists[0] || [], lists[1] || [], lists[2] || []);"); // películas
+    expect(bridge).toContain("var raw = [].concat(lists[2] || [], lists[0] || [], lists[1] || []);"); // series y anime
+    expect(bridge).toContain("var raw = [].concat(resArr[3] || [], resArr[0] || [], resArr[1] || [], resArr[2] || []);"); // destacados
+  });
+
+  it("si una columna recomendada no existe o falla, las listas fijas siguen funcionando", () => {
+    const helper = bridge.slice(bridge.indexOf("var fetchRecommended"), bridge.indexOf("var mapServerNode"));
+    expect(helper).toContain(".catch(function() { return []; })");
+    expect(helper).toContain("tr[aá]iler");
+  });
+});
+

@@ -654,6 +654,20 @@
               return (r && r.data && r.data.assetList) || [];
             }).catch(function() { return []; });
           };
+          // Columnas "recomendadas" que el portal arma y renueva solo (cada 1-2 días): son las mismas
+          // que muestra la app original en cada pestaña. Van PRIMERO para que mande su orden.
+          var fetchRecommended = function(code, pgSize) {
+            if (!client || !client.catalog || !client.catalog.getNextColumns) return Promise.resolve([]);
+            return client.catalog.getNextColumns(code, 1, pgSize || 20).then(function(r) {
+              var cols = (r && r.recommendList) || [], raw = [];
+              for (var c = 0; c < cols.length; c++) {
+                if (cols[c] && !/tr[aá]iler/i.test(cols[c].name || '') && Array.isArray(cols[c].assetList)) {
+                  raw = raw.concat(cols[c].assetList);
+                }
+              }
+              return raw;
+            }).catch(function() { return []; });
+          };
           var mapServerNode = function(a, catTag, forceKind) {
             if (!a || !(a.contentId || a.id)) return null;
             var titleStr = a.name || a.title || '';
@@ -705,8 +719,8 @@
 
           var homePromise;
           if (rootName === 'movies' || rootName === 'pelicula') {
-            homePromise = Promise.all([fetchShelf(76264, 45), fetchShelf(76263, 45), fetchShelf(79105, 35)]).then(function(lists) {
-              var raw = [].concat(lists[0] || [], lists[1] || [], lists[2] || []);
+            homePromise = Promise.all([fetchShelf(76264, 45), fetchShelf(76263, 45), fetchShelf(79105, 35), fetchRecommended('masnew_movies', 20)]).then(function(lists) {
+              var raw = [].concat(lists[3] || [], lists[0] || [], lists[1] || [], lists[2] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var m = mapServerNode(raw[i], 'pelicula', 'película');
@@ -715,8 +729,8 @@
               return out;
             });
           } else if (rootName === 'series' || rootName === 'serie') {
-            homePromise = Promise.all([fetchShelf(76237, 45), fetchShelf(76235, 45)]).then(function(lists) {
-              var raw = [].concat(lists[0] || [], lists[1] || []);
+            homePromise = Promise.all([fetchShelf(76237, 45), fetchShelf(76235, 45), fetchRecommended('masnew_series', 20)]).then(function(lists) {
+              var raw = [].concat(lists[2] || [], lists[0] || [], lists[1] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var s = mapServerNode(raw[i], 'serie', 'serie');
@@ -729,15 +743,9 @@
               fetchShelf(79105, 30),
               fetchShelf(76264, 20),
               fetchShelf(76237, 20),
-              client.catalog.getNextColumns('masnew_featured', 1, 15).catch(function(){ return null; })
+              fetchRecommended('masnew_featured', 15)
             ]).then(function(resArr) {
-              var raw = [].concat(resArr[0] || [], resArr[1] || [], resArr[2] || []);
-              var fCols = (resArr[3] && resArr[3].recommendList) || [];
-              for (var c = 0; c < fCols.length; c++) {
-                if (fCols[c] && !/tr[aá]iler/i.test(fCols[c].name || '') && fCols[c].assetList) {
-                  raw = raw.concat(fCols[c].assetList);
-                }
-              }
+              var raw = [].concat(resArr[3] || [], resArr[0] || [], resArr[1] || [], resArr[2] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var f = mapServerNode(raw[i], 'destacado', null);
@@ -746,8 +754,8 @@
               return out;
             });
           } else if (rootName === 'anime') {
-            homePromise = Promise.all([fetchShelf(76210, 40), fetchShelf(76209, 40)]).then(function(lists) {
-              var raw = [].concat(lists[0] || [], lists[1] || []);
+            homePromise = Promise.all([fetchShelf(76210, 40), fetchShelf(76209, 40), fetchRecommended('masnew_anime', 20)]).then(function(lists) {
+              var raw = [].concat(lists[2] || [], lists[0] || [], lists[1] || []);
               var out = [];
               for (var i = 0; i < raw.length; i++) {
                 var an = mapServerNode(raw[i], 'anime', null);
