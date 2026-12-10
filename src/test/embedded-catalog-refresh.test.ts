@@ -267,4 +267,12 @@ describe("Inicio y Explorar: filas con el nombre que les pone el portal (género
     expect(rows[0].items.map((i) => i.id)).toEqual(["3", "1", "2"]);
     expect(xeShelfRows("pelicula")).toEqual([]);
   });
+
+  it("con adultos activados, la fila +18 de Explorar se arma con todo el catálogo (no solo con los títulos del banner)", () => {
+    expect(controller).toContain('dailyRotatePool((sec.isAdultSection ? u : t).filter(sec.filter), "explorar_sec_"');
+    expect(controller).toContain('sections.push({title: "🔞 Películas para adultos (+18)", isAdultSection: true');
+    // si adultos está apagado, el puente no mapea títulos adultos ni filas con nombre de adultos
+    expect(bridge).toContain("if (nodeAdult && !isAdultContentEnabled()) return null;");
+  });
 });
+

@@ -631,7 +631,7 @@ setupLiveTvExternalBottomBar(e);
   }
   for (var sIdx = 0; sIdx < sections.length; sIdx++) {
     var sec = sections[sIdx];
-    var filtered = sec.items ? sec.items.slice() : dailyRotatePool(t.filter(sec.filter), "explorar_sec_" + (sec.isAdultSection ? "adult" : sIdx));
+    var filtered = sec.items ? sec.items.slice() : dailyRotatePool((sec.isAdultSection ? u : t).filter(sec.filter), "explorar_sec_" + (sec.isAdultSection ? "adult" : sIdx));
     if (!sec.items && !sec.isAdultSection && filtered.length < 15) {
       var extraPool = dailyRotatePool(t.filter(function(x){ return !isAdultVodItem(x); }), "explorar_fill_" + sIdx);
       for (var epIdx = 0; epIdx < extraPool.length && filtered.length < 20; epIdx++) {
