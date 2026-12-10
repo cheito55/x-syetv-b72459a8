@@ -594,7 +594,7 @@
         // Fallbacks automáticos sin arrojar excepción
         if (method === 'home') {
           var rFallback = params.root || 'movies';
-          return callback(null, { returnValue: true, root: rFallback, items: getBundledHome(rFallback) });
+          return callback(null, { returnValue: true, root: rFallback, items: getBundledHome(rFallback), fallback: true });
         }
         if (method === 'detail') {
           var bd = getBundledDetail(params.contentId);
@@ -876,6 +876,12 @@
 
           return Promise.race([homePromise, homeTimeout]).then(function(liveItems) {
             var localFallback = getBundledHome(rootName);
+            if (!liveItems || !liveItems.length) {
+              // fetchShelf() traga los errores y devuelve [] → no hubo datos en vivo. Se avisa con
+              // fallback:true para que la app no tome la lista de fábrica como la de hoy ni la guarde.
+              console.warn('[home live empty → snapshot local]', rootName);
+              return callback(null, { returnValue: true, root: rootName, items: localFallback, fallback: true });
+            }
             var seen = {}, merged = [];
             for (var i = 0; i < liveItems.length; i++) {
               var lid = String(liveItems[i].id);
@@ -896,7 +902,7 @@
           }).catch(function(err) {
             console.warn('[home live fetch fallback]', rootName, err && err.message);
             var fallback = getBundledHome(rootName);
-            return callback(null, { returnValue: true, root: rootName, items: fallback });
+            return callback(null, { returnValue: true, root: rootName, items: fallback, fallback: true });
           });
         }
 
@@ -1576,7 +1582,7 @@
       }).catch(function (err) {
         console.warn('[CactusDirect.connect rejected, using local fallback]', method, err);
         if (method === 'home') {
-          return callback(null, { returnValue: true, root: params.root || 'movies', items: getBundledHome(params.root || 'movies') });
+          return callback(null, { returnValue: true, root: params.root || 'movies', items: getBundledHome(params.root || 'movies'), fallback: true });
         }
         if (method === 'liveChannels') {
           return callback(null, { returnValue: true, channels: getBundledChannels() });
@@ -1589,7 +1595,7 @@
     } catch (syncErr) {
       console.error('[Tizen Bridge Sync Error]', method, syncErr);
       if (method === 'home') {
-        return callback(null, { returnValue: true, root: params.root || 'movies', items: getBundledHome(params.root || 'movies') });
+        return callback(null, { returnValue: true, root: params.root || 'movies', items: getBundledHome(params.root || 'movies'), fallback: true });
       }
       if (method === 'liveChannels') {
         return callback(null, { returnValue: true, channels: getBundledChannels() });
