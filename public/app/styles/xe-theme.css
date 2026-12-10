@@ -467,7 +467,7 @@ div, section, span { outline: none; }
   z-index: 1;
   left: 0; top: 0;
   width: 1280px; height: 720px;
-  background: url(../media/ui/common/xuper-official-brand.jpg) center center no-repeat;
+  background: url(../media/ui/common/xsyetv-brand.jpg) center center no-repeat;
   background-size: cover;
   opacity: .95;
   filter: blur(6px);
@@ -1636,7 +1636,7 @@ div, section, span { outline: none; }
 .search-empty-hint.h1 { margin-top: 60px; }  /* 40dp below the title */
 
 /* =============================================================================
-   SETTINGS  (Xuper Eclectic Sophisticated Edition)
+   SETTINGS  (X-SyEtv)
    ============================================================================= */
 #screen-settings {
   background: radial-gradient(circle at 75% 15%, #101a2e 0%, #070a12 72%);
@@ -1817,7 +1817,7 @@ div, section, span { outline: none; }
   box-shadow: 0 0 0 3px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.6);
 }
 
-/* About Xuper Eclectic Panel */
+/* About X-SyEtv Panel */
 .about-hero-card {
   position: absolute;
   left: 52px; right: 52px; top: 184px;
@@ -2397,7 +2397,7 @@ body.cactus-av-active #player-stage,
   position: absolute;
   left: 0; top: 0;
   width: 1920px; height: 1080px;
-  background: url(../media/ui/common/xuper-official-brand.jpg) center center no-repeat;
+  background: url(../media/ui/common/xsyetv-brand.jpg) center center no-repeat;
   background-size: cover;
   opacity: .5;
 }
@@ -10417,7 +10417,7 @@ lovable-badge,
   pointer-events: none;
   background:
     linear-gradient(180deg, rgba(11,11,11,.50), rgba(11,11,11,.76)),
-    url("/app/media/ui/common/xuper-official-brand.jpg") center center / cover no-repeat;
+    url("/app/media/ui/common/xsyetv-brand.jpg") center center / cover no-repeat;
   opacity: .22;
   filter: blur(2px) saturate(.78);
   -webkit-mask-image: radial-gradient(ellipse 94% 88% at 50% 48%, #000 28%, rgba(0,0,0,.82) 62%, rgba(0,0,0,.42) 84%, transparent 100%);
@@ -10428,7 +10428,7 @@ lovable-badge,
   #screen-home .home-atmosphere-art {
     background:
       linear-gradient(180deg, rgba(11,11,11,.54), rgba(11,11,11,.78)),
-      url("/app/media/ui/common/xuper-official-brand.jpg") center center / cover no-repeat;
+      url("/app/media/ui/common/xsyetv-brand.jpg") center center / cover no-repeat;
     opacity: .20;
     filter: blur(2px) saturate(.72);
     -webkit-mask-image: radial-gradient(ellipse 105% 90% at 50% 46%, #000 20%, rgba(0,0,0,.78) 58%, rgba(0,0,0,.38) 82%, transparent 100%);
@@ -12744,7 +12744,7 @@ html.xe-device-tv #screen-home .live-cat-pill.is-selected:not(.is-focused) .pill
 html.xe-device-tv .player-live-loader .live-loader-backdrop {
   background:
     linear-gradient(rgba(5, 8, 16, 0.38), rgba(5, 8, 16, 0.38)),
-    url(../media/ui/common/xuper-official-brand.jpg) center center / cover no-repeat,
+    url(../media/ui/common/xsyetv-brand.jpg) center center / cover no-repeat,
     #050810 !important;
 }
 /* TV/PC · fondo del mini reproductor: una sola imagen difusa, igual que en la versión móvil
@@ -13264,7 +13264,7 @@ html.xe-device-pc .live-loader-spinner {
 html.xe-device-pc .player-live-loader .live-loader-backdrop {
   background:
     linear-gradient(rgba(5, 8, 16, 0.38), rgba(5, 8, 16, 0.38)),
-    url(../media/ui/common/xuper-official-brand.jpg) center center / cover no-repeat,
+    url(../media/ui/common/xsyetv-brand.jpg) center center / cover no-repeat,
     #050810 !important;
 }
 html.xe-device-pc .filter-title-icon,

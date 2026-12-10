@@ -155,7 +155,19 @@ describe("Los cambios de la app se aplican a quien ya la tenía instalada", () =
   });
 
   it("el service worker usa una caché nueva para descartar el código viejo", () => {
-    expect(worker).not.toContain("-v15");
-    expect(worker).toContain("x-syetv-assets-v16");
+    const shell = /x-syetv-shell-v(\d+)/.exec(worker);
+    const assets = /x-syetv-assets-v(\d+)/.exec(worker);
+    expect(shell && assets && shell[1] === assets[1]).toBe(true);
+    expect(Number(shell?.[1])).toBeGreaterThanOrEqual(16);
+  });
+});
+
+describe("Marca X-SyEtv", () => {
+  it("la cabecera, el inicio y los fondos usan las imágenes de X-SyEtv", () => {
+    expect(html).toContain("/app/media/ui/common/xsyetv-logo.png");
+    expect(html).toContain("/app/media/ui/common/xsyetv-brand.jpg");
+    expect(html).not.toMatch(/xuper-official-brand|1796272946288|alt="Xuper TV"|XUPER <b>/);
+    expect(theme).not.toContain("xuper-official-brand");
+    expect(theme).not.toMatch(/Eclectic/);
   });
 });
