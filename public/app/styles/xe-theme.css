@@ -13510,9 +13510,12 @@ html.xe-device-pc #screen-home .live-bottom-bar {
 }
 
 /* ===== PC y TV · reproductor de canales adaptable a la pantalla =====
-   Ocupa el ancho libre entre el menú (272px) y la lista (440 + 24px), dejando 32px
-   de separación. Tope 1308×736 para no pasar el borde inferior de la lista; si sobra
-   ancho, queda centrado. Un navegador sin aspect-ratio conserva el tamaño anterior. */
+   Ocupa el ancho libre entre el menú y la lista (440 + 24px). La separación es de 32px
+   a ambos lados: la izquierda se mide desde el borde de los botones del menú (210px de
+   pantalla = 168px de la página) y la derecha hasta la lista. Las categorías (flecha +
+   fila) y la estrella/lupa siguen el mismo borde izquierdo y derecho del reproductor.
+   Tope 1308×736 para no pasar el borde inferior de la lista; si sobra ancho, queda
+   centrado. Un navegador sin aspect-ratio conserva el tamaño anterior (left: 272px). */
 @supports (aspect-ratio: 16 / 9) {
   html.xe-device-pc #screen-home .live-main,
   html.xe-device-pc #screen-home .live-focus,
@@ -13520,8 +13523,18 @@ html.xe-device-pc #screen-home .live-bottom-bar {
   html.xe-device-tv #screen-home .live-main,
   html.xe-device-tv #screen-home .live-focus,
   html.xe-device-tv #screen-home .live-bottom-bar {
-    left: max(272px, calc(50% - 766px)) !important;
-    width: min(calc(100% - 768px), 1308px) !important;
+    left: max(200px, calc(50% - 802px)) !important;
+    width: min(calc(100% - 696px), 1308px) !important;
+  }
+  /* Categorías: la flecha izquierda queda en el borde del reproductor y la fila empieza
+     36px después (30px de flecha + 6px), igual que antes con 272px → 308px. */
+  html.xe-device-pc #screen-home .live-cats-arrow.is-left,
+  html.xe-device-tv #screen-home .live-cats-arrow.is-left {
+    left: max(200px, calc(50% - 802px)) !important;
+  }
+  html.xe-device-pc #screen-home .live-cats-drawer,
+  html.xe-device-tv #screen-home .live-cats-drawer {
+    left: max(236px, calc(50% - 766px)) !important;
   }
   html.xe-device-pc #screen-home .live-main,
   html.xe-device-pc #screen-home .live-focus,
