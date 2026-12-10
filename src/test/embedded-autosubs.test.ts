@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
@@ -170,5 +170,23 @@ describe("Marca X-SyEtv", () => {
     expect(html).not.toMatch(/xuper-official-brand|1796272946288|alt="Xuper TV"|XUPER <b>/);
     expect(theme).not.toContain("xuper-official-brand");
     expect(theme).not.toMatch(/Eclectic/);
+  });
+
+  it("las portadas sin imagen usan el placeholder oscuro de X-SyEtv, no el gris de Xuper", () => {
+    expect(existsSync("public/app/media/ui/common/xsyetv-placeholder.png")).toBe(true);
+    expect(existsSync("public/app/media/ui/common/bg_placehoder_vertical.png")).toBe(false);
+    expect(theme).toContain("xsyetv-placeholder.png");
+    expect(controller).toContain("media/ui/common/xsyetv-placeholder.png");
+    expect(html).not.toContain("bg_placehoder_vertical");
+    expect(theme).not.toContain("bg_placehoder_vertical");
+    expect(controller).not.toContain("bg_placehoder_vertical");
+  });
+
+  it("la imagen de inicio se muestra entera con los cuatro bordes difuminados", () => {
+    const tail = theme.slice(theme.lastIndexOf("Inicio: la imagen se ve ENTERA"));
+    expect(tail).toContain("width: min(100vw, 177.78vh) !important;");
+    expect(tail).toContain("object-fit: contain !important;");
+    expect(tail).toContain("mask-composite: intersect !important;");
+    expect(tail).toMatch(/linear-gradient\(to right[^)]*\)[^;]*linear-gradient\(to bottom/);
   });
 });
