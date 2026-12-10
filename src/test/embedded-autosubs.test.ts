@@ -165,7 +165,7 @@ describe("Los cambios de la app se aplican a quien ya la tenía instalada", () =
 describe("Marca X-SyEtv", () => {
   it("la cabecera, el inicio y los fondos usan las imágenes de X-SyEtv", () => {
     expect(html).toContain("/app/media/ui/common/xsyetv-logo.png");
-    expect(html).toContain("/app/media/ui/common/xsyetv-brand.jpg");
+    expect(theme).toContain("../media/ui/common/xsyetv-brand.jpg");
     expect(html).toContain("/app/media/ui/common/xsyetv-splash.jpg");
     expect(html).not.toMatch(/xuper-official-brand|1796272946288|alt="Xuper TV"|XUPER <b>/);
     expect(theme).not.toContain("xuper-official-brand");
