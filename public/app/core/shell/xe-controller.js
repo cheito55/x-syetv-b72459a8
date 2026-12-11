@@ -461,7 +461,7 @@ function moveVodControlFocus(dir){var list=getVodBottomControls();if(!list.lengt
   else if(22===t||"DPAD_RIGHT"===n||"ArrowRight"===n||"Right"===n||"NavigationRight"===n||"GamepadDPadRight"===n||"ArrowRight"===c){t=39;}
   else if(23===t||66===t||160===t||"DPAD_CENTER"===n||"Select"===n||"OK"===n||"Enter"===n||"Accept"===n||"GamepadA"===n||"Enter"===c||"NumpadEnter"===c||"Select"===c){t=13;}
   else if(4===t||10182===t||"Back"===n||"GoBack"===n||"BrowserBack"===n||"XF86Back"===n||"Exit"===n||"BrowserBack"===c){t=461;}
-  if(461===t||10009===t){if(e.repeat&&document.documentElement.classList.contains("xe-device-tv")){e.preventDefault&&e.preventDefault();return;}if("keydown"===e.type)window.__xeLastBackKeyTs=Date.now();}
+  if(461===t||10009===t){if(e.repeat&&document.documentElement.classList.contains("xe-device-tv")){e.preventDefault&&e.preventDefault();return;}if("tizenhwkey"!==e.type&&window.__xeLastTizenHwBackTs&&Date.now()-window.__xeLastTizenHwBackTs<250){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();return;}if("keydown"===e.type||"tizenhwkey"===e.type)window.__xeLastBackKeyTs=Date.now();}
   if(window.__xsyetvDpadAvailable&&!window.__xsyetvDpadEnabled&&(37===t||38===t||39===t||40===t||13===t||461===t)){
     var _savedPref=null;try{_savedPref=localStorage.getItem("xuper.dpad_enabled");}catch(_){}
     if(_savedPref!=="0"){window.__xsyetvDpadEnabled=true;updateRemoteDpadButton();}
@@ -5017,6 +5017,9 @@ function xn(){
   var _backKeyUp=function(e){461!==(e.keyCode||e.which)&&10009!==(e.keyCode||e.which)&&"Back"!==e.key&&"GoBack"!==e.key&&"XF86Back"!==e.key||$e(e)};
   window.addEventListener("keyup",_backKeyUp,!1);
   document.addEventListener("keyup",_backKeyUp,!1);
+  var __xeLastTizenEvt=null,_onTizenHwKey=function(e){if(!e||"back"!==String(e.keyName||"").toLowerCase())return;e.preventDefault&&e.preventDefault();if(e===__xeLastTizenEvt)return;__xeLastTizenEvt=e;var now=Date.now();if(window.__xeLastBackKeyTs&&now-window.__xeLastBackKeyTs<250)return;window.__xeLastTizenHwBackTs=now;window.__xeLastBackKeyTs=now;$e({type:"tizenhwkey",keyCode:10009,which:10009,key:"Back",code:"BrowserBack",repeat:false,target:e.target||document.body,preventDefault:function(){},stopPropagation:function(){}});};
+  window.addEventListener("tizenhwkey",_onTizenHwKey,!1);
+  document.addEventListener("tizenhwkey",_onTizenHwKey,!1);
   window.addEventListener("focus",function(){if(ke.focus&&"player"!==ke.screen)syncNativeFocus(ke.focus);},!1);
   installTvBackGuard();
   document.addEventListener("click",function(e){var t=s(e.target,".focusable");t&&!t._hasDirectClick&&(Fe(t,!0),t._activate&&t._activate())});

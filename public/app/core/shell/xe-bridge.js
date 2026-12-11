@@ -192,7 +192,7 @@
       if (w.tizen && w.tizen.tvinputdevice) {
         var keys = [
           'MediaPlay', 'MediaPause', 'MediaPlayPause', 'MediaFastForward',
-          'MediaRewind', 'MediaStop', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'
+          'MediaRewind', 'MediaStop', 'Exit', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'
         ];
         for (var i = 0; i < keys.length; i++) {
           try {
