@@ -4,8 +4,14 @@ import { describe, expect, it } from "vitest";
 const controller = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
 
 describe("Botón Atrás dentro de una APK (WebView)", () => {
-  const exitSrc = controller.slice(controller.indexOf("function exitApp(){"), controller.indexOf("function je(force){"));
-  const hookSrc = controller.slice(controller.indexOf("window.xeNativeBack=function(){"), controller.indexOf("function installTvBackGuard(){"));
+  const exitSrc = controller.slice(
+    controller.indexOf("function exitApp(){"),
+    controller.indexOf("function je(force){"),
+  );
+  const hookSrc = controller.slice(
+    controller.indexOf("window.xeNativeBack=function(){"),
+    controller.indexOf("function installTvBackGuard(){"),
+  );
 
   const build = (je: (win: Record<string, unknown>, exitApp: () => void) => void) => {
     const win: Record<string, unknown> = {};
@@ -44,5 +50,21 @@ describe("Botón Atrás dentro de una APK (WebView)", () => {
     win.__xeLeaveApp = () => leaves++;
     new Function("window", `${exitSrc}; exitApp();`)(win);
     expect(leaves).toBe(1);
+  });
+});
+
+describe("Soporte Tizen WGT (tizenhwkey + tecla Exit)", () => {
+  const bridge = readFileSync("public/app/core/shell/xe-bridge.js", "utf8");
+  const avPlay = readFileSync("public/app/core/media/xe-tizen-av.js", "utf8");
+
+  it("registra Exit en tizen.tvinputdevice.registerKey", () => {
+    expect(bridge).toContain("'MediaStop', 'Exit'");
+  });
+
+  it("escucha tizenhwkey en el controlador y en AVPlay con protección anti-doble disparo", () => {
+    expect(controller).toContain('window.addEventListener("tizenhwkey",_onTizenHwKey,!1)');
+    expect(controller).toContain("__xeLastTizenHwBackTs");
+    expect(avPlay).toContain("window.addEventListener('tizenhwkey',tizenHwKey,true)");
+    expect(avPlay).toContain("__xeLastTizenHwBackTs");
   });
 });

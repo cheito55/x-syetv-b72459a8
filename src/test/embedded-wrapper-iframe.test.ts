@@ -11,7 +11,9 @@ describe("Página que contiene la app (iframe): funciona en TV viejas", () => {
     expect(render).toContain('position: "fixed"');
     expect(render).toContain('width: "100vw"');
     expect(render).toContain('height: "100vh"');
-    expect(render).toContain('style={{ display: "block", width: "100%", height: "100%", border: 0 }}');
+    expect(render).toContain(
+      'style={{ display: "block", width: "100%", height: "100%", border: 0 }}',
+    );
   });
 
   it("conserva los márgenes de seguridad (notch) y ajusta el alto real de la ventana en px", () => {
@@ -25,7 +27,15 @@ describe("Página que contiene la app (iframe): funciona en TV viejas", () => {
     expect(render).toContain('src="/app/index.html"');
     expect(render).toContain('allow="autoplay; fullscreen; encrypted-media"');
     expect(render).toContain("allowFullScreen");
-    expect(indexTsx).toContain('window.location.replace("/app/index.html" + window.location.search + window.location.hash);');
+    expect(indexTsx).toContain(
+      'window.location.replace("/app/index.html" + window.location.search + window.location.hash);',
+    );
     expect(indexTsx).toContain('window.addEventListener("keydown", forwardKey, true);');
   });
+});
+
+it("expone window.xeNativeBack en la ruta raíz y lo reenvía al iframe", () => {
+  expect(indexTsx).toContain("winWithBack.xeNativeBack = () =>");
+  expect(indexTsx).toContain("child.xeNativeBack()");
+  expect(indexTsx).toContain("delete winWithBack.xeNativeBack");
 });
