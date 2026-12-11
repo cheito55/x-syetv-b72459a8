@@ -2747,21 +2747,27 @@ function xeAutoSubsStart(){
   });
   xeSyncAutoSubsUi();
 }
-function xeAutoSubsSchedule(){
+function xeAutoSubsSchedule(delayMs){
   if(!xeAutoSubsEnabled()||!xeAutoSubsCapable())return;
   if(xeAutoSubsTimer){clearTimeout(xeAutoSubsTimer);xeAutoSubsTimer=null;}
   var key="function"===typeof xeVodKey?xeVodKey(ke.playerItem,ke.playerEpisode):"";
+  var wait="number"===typeof delayMs&&delayMs>=0?delayMs:5e3;
   /* Las pistas propias del video (HLS/MP4) pueden tardar unos segundos en aparecer: esperar antes de usar el respaldo. */
   xeAutoSubsTimer=setTimeout(function(){
     xeAutoSubsTimer=null;
     var now="function"===typeof xeVodKey?xeVodKey(ke.playerItem,ke.playerEpisode):"";
-    if(now!==key||!Gi)return;
+    if(now!==key||(Ji&&!Gi))return;
     xeAutoSubsStart();
-  },5e3);
+  },wait);
 }
 function xeAutoSubsSetEnabled(on){
   try{localStorage.setItem(XE_AUTOSUBS_KEY,on?"true":"false");}catch(err){}
   if(on){
+    Gi=true;window.__subtitlesEnabled=true;
+    try{localStorage.setItem("xuper_subtitles_enabled","true");}catch(err){}
+    if(ke.playback){ke.playback.subtitle=true;"function"===typeof saveGlobalPlaybackPrefs&&saveGlobalPlaybackPrefs();}
+    var subOnEls=[r("player-subtitles"),r("subtitle-layer")];
+    for(var soi=0;soi<subOnEls.length;soi++)if(subOnEls[soi]){subOnEls[soi].hidden=false;subOnEls[soi].style.display="";}
     if("vod"!==ke.playerMode)showPlayerToast("Subtítulos automáticos activados para películas y series sin subtítulos");
     else if(!xeAutoSubsCapable())showPlayerToast("Este dispositivo no permite subtítulos automáticos");
     else if(getAvailableSubtitleTracks(!0).length>0)showPlayerToast("Este video ya trae subtítulos; el respaldo se usará solo si no los trae");
@@ -2823,7 +2829,7 @@ function xeAppendPsvAutoSubs(row){
   };
   row.appendChild(btn);
 }
-function Ca(e){var savedSub=true;try{if(localStorage.getItem('xuper_subtitles_enabled')==='false')savedSub=false;}catch(err){}if(!savedSub||(ke.playback&&ke.playback.subtitle===false)){Gi=false;window.__subtitlesEnabled=false;oa(null);return;}Gi=true;window.__subtitlesEnabled=true;var t=getAvailableSubtitleTracks();if(!t.length){oa(null);"function"===typeof xeAutoSubsSchedule&&xeAutoSubsSchedule();return;}var hasRealOrig=!t[0].generated;if(!Qi||!Ji||(Qi.generated&&hasRealOrig)){var defSub=null;for(var si=0;si<t.length;si++){var sl=String(t[si].lang||t[si].label||"").toLowerCase();if(/es|spa|castell|latino/.test(sl)){defSub=t[si];break;}}Qi=defSub||t[0];}Qi&&xeApplySubtitleTrack(Qi);}function wa(){Wi&&clearTimeout(Wi),Wi=setTimeout(function(){xa()},8e3)}function Sa(){(hi||Xa(),hi)&&(Vi=!0,ji=!1,ui(),_a(),hi.classList.add("is-active"),zi&&zi.classList.add("shift-up"),(r("subtitle-layer")&&r("subtitle-layer").classList.add("shift-up")),ga(ke.playerItem,function(){Vi&&_a()}),wa(),I(ke.playerItem)&&Li?Fe(Li):(function(){var selAudio=Si?Si.querySelector(".psv-btn.is-selected"):null;if(selAudio)Fe(selAudio);else if(bi)Fe(bi);})())}function xa(){Wi&&(clearTimeout(Wi),Wi=null),Vi=!1,hi&&hi.classList.remove("is-active"),zi&&zi.classList.remove("shift-up");var slRem=r("subtitle-layer");slRem&&slRem.classList.remove("shift-up"),"player"!==ke.screen||ji||Fe(se)}function _a(){var e=ke.focus?s(ke.focus,".psv-row"):null,t=e?e.id:"",i=e&&ke.focus?ke.focus.textContent:"";if(ka(),function(){if(!Si)return;Si.classList.remove("is-hidden")}(),updatePsvAudio(),updatePsvSubtitles(),Ra(),Ua(),La(),Vi&&t&&hi)for(var a=hi.querySelectorAll(".psv-row"),n=0;n<a.length;n++)if(a[n].id===t){for(var r=a[n].querySelectorAll(".focusable"),o=null,l=0;l<r.length;l++)if(r[l].textContent===i){o=r[l];break}var d=o||Be(a[n]);d&&Fe(d,!0);break}}function La(){if(Vi&&hi){for(var e=hi.querySelectorAll(".psv-row"),t=0;t<e.length;t++)e[t].classList.remove("is-row-focused");var i=ke.focus?s(ke.focus,".psv-row"):null;i&&i.classList.add("is-row-focused")}}function ka(){if(gi){var e=ke.playerItem;if(e&&I(e)){if(gi.style.display="block",yi){o(yi);var t=Ia(e),i=t[ke.playerSeasonIndex]||t[0],a=i&&i.id===(e.seasonId||e.id)&&e.episodes&&e.episodes.length?e.episodes:i&&i._episodes||e.episodes||[];if(a.length){for(var r=0,l=0;l<a.length;l++)if(ke.playerEpisode&&(a[l].id===ke.playerEpisode.id||a[l].number===ke.playerEpisode.number)){r=l;break}var s=Nt(a.length);(void 0===ke.playerEpisodeRange||ke.playerEpisodeRange>=s.length)&&(ke.playerEpisodeRange=Math.floor(r/20));for(var d=s[ke.playerEpisodeRange]||s[0],c=n("div","psv-episode-numbers"),p=d.start;p<d.end;p++)(function(e,t){var i=String(void 0!==e.number&&null!==e.number?e.number:t+1),a=n("button","psv-ep-btn focusable"+(t===r?" is-selected":""),i);a._activate=function(){Da(e)},c.appendChild(a)})(a[p],p);yi.appendChild(c);for(var u=n("div","psv-episode-ranges"),f=0;f<s.length;f++)(function(e,t){var i=n("button","psv-range-btn focusable"+(e===ke.playerEpisodeRange?" is-selected":""),t.start+1+"-"+t.end);i._activate=function(){ke.playerEpisodeRange=e,ka();var t=yi.querySelector(".psv-ep-btn");t&&Fe(t)},u.appendChild(i)})(f,s[f]);yi.appendChild(u)}else yi.appendChild(n("div","psv-selection-empty","Temporadas y episodios"))}}else gi.style.display="none"}}/* Aplica el detalle de otra temporada sin perder la lista de temporadas: B() copiaría
+function Ca(e){var savedSub=true;try{if(localStorage.getItem('xuper_subtitles_enabled')==='false')savedSub=false;}catch(err){}var autoOn="function"===typeof xeAutoSubsEnabled&&xeAutoSubsEnabled();var nativeT=getAvailableSubtitleTracks(!0);if((!savedSub||(ke.playback&&ke.playback.subtitle===false))&&!(autoOn&&!Ji&&!nativeT.length)){Gi=false;window.__subtitlesEnabled=false;oa(null);return;}Gi=true;window.__subtitlesEnabled=true;var t=getAvailableSubtitleTracks();if(!t.length){oa(null);var quickDelay=(pe&&(!pe.paused||Number(pe.readyState)>=2))?1200:4500;"function"===typeof xeAutoSubsSchedule&&xeAutoSubsSchedule(quickDelay);return;}var hasRealOrig=nativeT.length>0;if(!Qi||!Ji||(Qi.generated&&hasRealOrig)){var defSub=null;for(var si=0;si<t.length;si++){var sl=String(t[si].lang||t[si].label||"").toLowerCase();if(/es|spa|castell|latino/.test(sl)){defSub=t[si];break;}}Qi=defSub||t[0];}Qi&&xeApplySubtitleTrack(Qi);}function wa(){Wi&&clearTimeout(Wi),Wi=setTimeout(function(){xa()},8e3)}function Sa(){(hi||Xa(),hi)&&(Vi=!0,ji=!1,ui(),_a(),hi.classList.add("is-active"),zi&&zi.classList.add("shift-up"),(r("subtitle-layer")&&r("subtitle-layer").classList.add("shift-up")),ga(ke.playerItem,function(){Vi&&_a()}),wa(),I(ke.playerItem)&&Li?Fe(Li):(function(){var selAudio=Si?Si.querySelector(".psv-btn.is-selected"):null;if(selAudio)Fe(selAudio);else if(bi)Fe(bi);})())}function xa(){Wi&&(clearTimeout(Wi),Wi=null),Vi=!1,hi&&hi.classList.remove("is-active"),zi&&zi.classList.remove("shift-up");var slRem=r("subtitle-layer");slRem&&slRem.classList.remove("shift-up"),"player"!==ke.screen||ji||Fe(se)}function _a(){var e=ke.focus?s(ke.focus,".psv-row"):null,t=e?e.id:"",i=e&&ke.focus?ke.focus.textContent:"";if(ka(),function(){if(!Si)return;Si.classList.remove("is-hidden")}(),updatePsvAudio(),updatePsvSubtitles(),Ra(),Ua(),La(),Vi&&t&&hi)for(var a=hi.querySelectorAll(".psv-row"),n=0;n<a.length;n++)if(a[n].id===t){for(var r=a[n].querySelectorAll(".focusable"),o=null,l=0;l<r.length;l++)if(r[l].textContent===i){o=r[l];break}var d=o||Be(a[n]);d&&Fe(d,!0);break}}function La(){if(Vi&&hi){for(var e=hi.querySelectorAll(".psv-row"),t=0;t<e.length;t++)e[t].classList.remove("is-row-focused");var i=ke.focus?s(ke.focus,".psv-row"):null;i&&i.classList.add("is-row-focused")}}function ka(){if(gi){var e=ke.playerItem;if(e&&I(e)){if(gi.style.display="block",yi){o(yi);var t=Ia(e),i=t[ke.playerSeasonIndex]||t[0],a=i&&i.id===(e.seasonId||e.id)&&e.episodes&&e.episodes.length?e.episodes:i&&i._episodes||e.episodes||[];if(a.length){for(var r=0,l=0;l<a.length;l++)if(ke.playerEpisode&&(a[l].id===ke.playerEpisode.id||a[l].number===ke.playerEpisode.number)){r=l;break}var s=Nt(a.length);(void 0===ke.playerEpisodeRange||ke.playerEpisodeRange>=s.length)&&(ke.playerEpisodeRange=Math.floor(r/20));for(var d=s[ke.playerEpisodeRange]||s[0],c=n("div","psv-episode-numbers"),p=d.start;p<d.end;p++)(function(e,t){var i=String(void 0!==e.number&&null!==e.number?e.number:t+1),a=n("button","psv-ep-btn focusable"+(t===r?" is-selected":""),i);a._activate=function(){Da(e)},c.appendChild(a)})(a[p],p);yi.appendChild(c);for(var u=n("div","psv-episode-ranges"),f=0;f<s.length;f++)(function(e,t){var i=n("button","psv-range-btn focusable"+(e===ke.playerEpisodeRange?" is-selected":""),t.start+1+"-"+t.end);i._activate=function(){ke.playerEpisodeRange=e,ka();var t=yi.querySelector(".psv-ep-btn");t&&Fe(t)},u.appendChild(i)})(f,s[f]);yi.appendChild(u)}else yi.appendChild(n("div","psv-selection-empty","Temporadas y episodios"))}}else gi.style.display="none"}}/* Aplica el detalle de otra temporada sin perder la lista de temporadas: B() copiaría
    los arreglos vacíos del item. Rechaza respuestas de otro título (catálogo de respaldo). */
 function xeApplySeasonDetail(show,season,res){if(res.item&&res.item.id&&String(res.item.id)!==String(season.id))return!1;var seasons=show.seasons;res.item&&B(show,res.item),show.seasons=res.seasons&&res.seasons.length>1?res.seasons.slice().sort(function(x,y){return(parseInt(x.number,10)||0)-(parseInt(y.number,10)||0)}):seasons,show.episodes=res.episodes||[],show.seasonId=season.id;for(var i=0;show.seasons&&i<show.seasons.length;i++)String(show.seasons[i].id)===String(season.id)&&(ke.detailSeason=i);xeEnrichEpisodeTitles(show);return!0}
 /* Los títulos del portal traen la temporada ("Serie T1"): mostrar la elegida. */
@@ -2883,10 +2889,13 @@ function xeResolveVodImdbId(item,ep){
  var yearParam=year?(isSer?"&first_air_date_year=":"&year=")+year:"";
  cache[cKey]=tmdbJson("/search/"+kindPath+"?query="+encodeURIComponent(title)+"&language=es-ES"+yearParam).then(function(d){
   var rows=(d&&d.results)||[];
-  if(!rows.length&&year)return tmdbJson("/search/"+kindPath+"?query="+encodeURIComponent(title)+"&language=en-US").then(function(d2){return(d2&&d2.results)||[];});
+  if(!rows.length&&year)return tmdbJson("/search/"+kindPath+"?query="+encodeURIComponent(title)+"&language=es-ES").then(function(d1){return(d1&&d1.results)||[];});
   return rows;
  }).then(function(rows){
-  if(!rows.length)return "";
+  if(!rows.length)return tmdbJson("/search/"+kindPath+"?query="+encodeURIComponent(title)+"&language=en-US").then(function(d2){return(d2&&d2.results)||[];});
+  return rows;
+ }).then(function(rows){
+  if(!rows.length){delete cache[cKey];return "";}
   var wanted=xeNormalizeEpisodeText(title),best=rows[0],bestSc=-1;
   for(var i=0;i<rows.length;i++){
    var row=rows[i],sc=0;
@@ -2903,9 +2912,9 @@ function xeResolveVodImdbId(item,ep){
   return tmdbJson("/"+kindPath+"/"+best.id+"/external_ids").then(function(ext){
    var id=ext&&ext.imdb_id?String(ext.imdb_id).trim():"";
    if(/^tt\d{5,12}$/.test(id)){item._xeImdbId=id;return id;}
-   return "";
+   delete cache[cKey];return "";
   });
- }).catch(function(){return "";});
+ }).catch(function(){delete cache[cKey];return "";});
  return cache[cKey];
 }
 function xeFetchSeasonNames(title,year,sn,alias){
@@ -3417,6 +3426,7 @@ function updatePsvSubtitles(){
   offBtn.appendChild(offChk);
   offBtn.appendChild(document.createTextNode("Desactivados"));
   offBtn._activate=function(){
+    "function"===typeof xeAutoSubsStop&&xeAutoSubsStop();
     Gi=false;Ji=true;window.__subtitlesEnabled=false;
     try{localStorage.setItem('xuper_subtitles_enabled','false');}catch(e){}
     if(ke.playback)ke.playback.subtitle=false;
