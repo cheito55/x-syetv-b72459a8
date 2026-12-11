@@ -316,6 +316,8 @@
     e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
     if(back){
       if(e.repeat)return;
+      if(window.__xeLastTizenHwBackTs&&Date.now()-window.__xeLastTizenHwBackTs<250)return;
+      window.__xeLastBackKeyTs=Date.now();
       if(menu){closeMenu();return;}
       if(!ui.hidden){hideHUD();return;}
       exitPlayer();return;
@@ -588,7 +590,21 @@
   }
   // Registrar en fase de carga (antes de app.js) para no romper los botones del reproductor
   // ni el zapping existente cuando el panel de controles esta oculto.
+  function tizenHwKey(e){
+    if(!active||!e||String(e.keyName||'').toLowerCase()!=='back')return;
+    if(isLive&&!menu)return;
+    e.preventDefault&&e.preventDefault();
+    if(window.__xeLastBackKeyTs&&Date.now()-window.__xeLastBackKeyTs<250)return;
+    window.__xeLastTizenHwBackTs=Date.now();
+    window.__xeLastBackKeyTs=Date.now();
+    e.stopPropagation&&e.stopPropagation();
+    if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+    if(menu){closeMenu();return;}
+    if(!ui.hidden){hideHUD();return;}
+    exitPlayer();
+  }
   window.addEventListener('keydown',keydown,true);
+  window.addEventListener('tizenhwkey',tizenHwKey,true);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   window.CactusAVPlay={
     available:available,
