@@ -169,6 +169,119 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
     expect(tizenAv).toContain("selectExternalTrackIndex");
   });
 
+  it("Ca() programa el respaldo aunque xuper_subtitles_enabled estuviera en false", () => {
+    const calls: string[] = [];
+    const storage = fakeStorage({
+      xuper_auto_subs_enabled: "true",
+      xuper_subtitles_enabled: "false",
+    });
+    const factory = new Function(
+      "localStorage",
+      "window",
+      "pe",
+      "ke",
+      "getAvailableSubtitleTracks",
+      "oa",
+      "xeApplySubtitleTrack",
+      "xeAutoSubsSchedule",
+      `let Qi = null, Gi = false, Ji = false;
+       ${section("var XE_AUTOSUBS_KEY", "function xeAutoSubsDiscardTrack")}
+       ${section("function Ca(e){", "function wa(){")}
+       return {
+         ca: Ca,
+         state: () => ({ Gi, Ji, subEnabled: window.__subtitlesEnabled }),
+       };`,
+    );
+    const win: Record<string, unknown> = {};
+    const api = factory(
+      storage,
+      win,
+      { paused: false, readyState: 4 },
+      { playerMode: "vod", playerItem: { id: "m1" }, playback: { subtitle: false } },
+      () => [],
+      () => calls.push("oa:null"),
+      () => calls.push("apply"),
+      () => calls.push("schedule"),
+    ) as {
+      ca: (item: unknown) => void;
+      state: () => { Gi: boolean; Ji: boolean; subEnabled: boolean };
+    };
+    api.ca({ id: "m1" });
+    expect(calls).toContain("schedule");
+    expect(api.state().Gi).toBe(true);
+    expect(api.state().subEnabled).toBe(true);
+  });
+
+  it("CactusTracks.attach([]) conserva _captions generado y CollateralSubtitles recupera playbackStarted", () => {
+    const trackMgr = readFileSync("public/app/core/media/xe-track-mgr.js", "utf8");
+    const layer = {
+      innerHTML: "",
+      hidden: true,
+      style: { display: "none" },
+      firstChild: null as null | unknown,
+      removeChild: () => {},
+      appendChild: function (node: { textContent?: string }) {
+        this.innerHTML = node.textContent || "cue";
+      },
+    };
+    const fakeWin: Record<string, unknown> = { __subtitlesEnabled: true };
+    const fakeDoc = {
+      getElementById: (id: string) => (id === "subtitle-layer" ? layer : null),
+      createElement: () => ({
+        className: "",
+        textContent: "",
+        appendChild: function (child: { nodeValue?: string }) {
+          if (child && child.nodeValue) this.textContent += child.nodeValue;
+        },
+      }),
+      createTextNode: (txt: string) => ({ nodeValue: txt }),
+    };
+    new Function("window", "document", trackMgr)(fakeWin, fakeDoc);
+    const CollateralSubtitles = fakeWin.CollateralSubtitles as {
+      create: (
+        video: Record<string, unknown>,
+        layerEl: unknown,
+        tracks: unknown[],
+      ) => {
+        select: (i: number) => void;
+        update: (t: number) => void;
+        destroy: () => void;
+        tracks: unknown[];
+      };
+    };
+    const CactusTracks = fakeWin.CactusTracks as {
+      attach: (video: Record<string, unknown>, tracks: unknown[]) => unknown;
+    };
+    const fakeVideo: Record<string, unknown> = {
+      paused: true,
+      readyState: 0,
+      currentTime: 0,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const caps = CollateralSubtitles.create(fakeVideo, layer, [
+      { generated: true, cues: [{ start: 1, end: 5, text: "Hola mundo" }] },
+    ]);
+    caps.tracks = [{ generated: true, cues: [{ start: 1, end: 5, text: "Hola mundo" }] }];
+    fakeVideo._captions = caps;
+    expect(CactusTracks.attach(fakeVideo, [])).toBe(caps);
+
+    fakeVideo.paused = false;
+    fakeVideo.readyState = 4;
+    fakeVideo.currentTime = 2;
+    caps.select(0);
+    caps.update(2);
+    expect(layer.hidden).toBe(false);
+    expect(layer.innerHTML).toContain("Hola mundo");
+    caps.destroy();
+  });
+
+  it("xe-auto-subs soporta código spl (Español Latino) y MyMemory como respaldo de traducción", () => {
+    const autoSubs = readFileSync("public/app/core/media/xe-auto-subs.mjs", "utf8");
+    expect(autoSubs).toContain("esl|spl|latino");
+    expect(autoSubs).toContain("api.mymemory.translated.net/get");
+  });
+
   it("no quedan restos del respaldo externo que nunca existió", () => {
     expect(controller).not.toContain("XuperSubtitleFallback");
     expect(controller).not.toContain("__xuperFallbackManual");
