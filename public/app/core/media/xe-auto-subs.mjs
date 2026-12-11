@@ -10,9 +10,10 @@
  */
 
 const MODEL_ID = "onnx-community/whisper-tiny";
-const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v2:";
-const IMDB_CACHE_PREFIX = "xsyetv-imdb-v1:";
+const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v3:";
+const IMDB_CACHE_PREFIX = "xsyetv-imdb-v2:";
 const IMDB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const SUBTITLE_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MIN_CHUNK_SECONDS = 2.5;
 const TARGET_CHUNK_SECONDS = 4.5;
 const MAX_CHUNK_SECONDS = 6.5;
@@ -43,16 +44,14 @@ function readCache(key) {
     const raw = localStorage.getItem(cacheKey(key));
     if (!raw) return { cues: [], complete: false, label: "", source: "" };
     const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.cues))
+    if (!data || !Array.isArray(data.cues)) return { cues: [], complete: false, label: "", source: "" };
+    const updated = Number(data.updated || 0);
+    if (!updated || Date.now() - updated > SUBTITLE_CACHE_TTL_MS || updated > Date.now() + 60000) {
+      try { localStorage.removeItem(cacheKey(key)); } catch (_) {}
       return { cues: [], complete: false, label: "", source: "" };
-    return {
-      cues: data.cues.filter(
-        (c) => c && Number(c.end) > Number(c.start) && typeof c.text === "string",
-      ),
-      complete: !!data.complete,
-      label: typeof data.label === "string" ? data.label : "",
-      source: typeof data.source === "string" ? data.source : "",
-    };
+    }
+    const cues = data.cues.filter((c) => c && Number.isFinite(Number(c.start)) && Number.isFinite(Number(c.end)) && Number(c.end) > Number(c.start) && typeof c.text === "string" && cleanText(c.text));
+    return { cues, complete: !!data.complete, label: typeof data.label === "string" ? data.label : "", source: typeof data.source === "string" ? data.source : "" };
   } catch (_) {
     return { cues: [], complete: false, label: "", source: "" };
   }
@@ -70,7 +69,7 @@ function writeCache(state, complete) {
   try {
     let cues = state.track.cues.slice(-5000);
     const base = {
-      version: 2,
+      version: 3,
       updated: Date.now(),
       complete: !!complete,
       label: state.track.label || "",
@@ -84,7 +83,7 @@ function writeCache(state, complete) {
       localStorage.setItem(
         cacheKey(state.cacheId),
         JSON.stringify({
-          version: 2,
+          version: 3,
           updated: Date.now(),
           complete: false,
           label: base.label,
@@ -257,46 +256,32 @@ async function fetchTextSafe(url, ms) {
 
 async function searchCinemetaImdb(query, kind, year) {
   const clean = stripTitleNoise(query);
-  if (!clean) return "";
+  const wanted = normalizeTitle(clean);
+  if (!wanted) return "";
   const type = kind === "series" ? "series" : "movie";
-  const url =
-    "https://v3-cinemeta.strem.io/catalog/" +
-    type +
-    "/top/search=" +
-    encodeURIComponent(clean) +
-    ".json";
+  const url = "https://v3-cinemeta.strem.io/catalog/" + type + "/top/search=" + encodeURIComponent(clean) + ".json";
   const data = await fetchJsonSafe(url, 6500);
   const metas = data && Array.isArray(data.metas) ? data.metas : [];
-  if (!metas.length) return "";
-
-  const wanted = normalizeTitle(clean);
   const yearNum = /^\d{4}$/.test(String(year || "")) ? Number(year) : 0;
-  let bestId = "";
-  let bestScore = 0;
-
+  const exact = [];
   for (let i = 0; i < metas.length; i++) {
     const m = metas[i] || {};
     const id = String(m.id || "").trim();
     if (!/^tt\d{5,12}$/.test(id)) continue;
-    const nm = normalizeTitle(m.name || m.originalName || "");
-    let score = i === 0 ? 35 : i < 3 ? 15 : 0;
-    if (nm && wanted) {
-      if (nm === wanted) score += 120;
-      else if (nm.indexOf(wanted) >= 0 || wanted.indexOf(nm) >= 0) score += 65;
-    }
+    const names = [m.name, m.originalName].map(normalizeTitle).filter(Boolean);
+    if (!names.includes(wanted)) continue;
     const ry = String(m.releaseInfo || m.year || "").slice(0, 4);
-    if (yearNum && /^\d{4}$/.test(ry)) {
-      const diff = Math.abs(Number(ry) - yearNum);
-      if (diff === 0) score += 60;
-      else if (diff === 1) score += 30;
-      else if (diff > 3) score -= 40;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      bestId = id;
-    }
+    const resultYear = /^\d{4}$/.test(ry) ? Number(ry) : 0;
+    if (yearNum && resultYear && Math.abs(resultYear - yearNum) > 1) continue;
+    exact.push({ id, year: resultYear });
   }
-  return bestScore >= 35 ? bestId : "";
+  if (!exact.length) return "";
+  if (yearNum) {
+    const yearMatches = exact.filter((item) => item.year && item.year === yearNum);
+    if (yearMatches.length === 1) return yearMatches[0].id;
+    if (yearMatches.length > 1 || exact.length > 1) return "";
+  } else if (exact.length > 1) return "";
+  return exact[0].id;
 }
 
 async function resolveImdbId(opts) {
@@ -389,8 +374,9 @@ function candidateLabel(sub, index, isTranslatedFromEn) {
 async function fetchCatalogCandidates(opts) {
   const imdbId = await resolveImdbId(opts);
   if (!imdbId) return [];
-  const season = Math.max(1, parseInt(opts.season, 10) || 1);
-  const episode = Math.max(1, parseInt(opts.episode, 10) || 1);
+  const season = parseInt(opts.season, 10);
+  const episode = parseInt(opts.episode, 10);
+  if (opts.isSeries && (!(season > 0) || !(episode > 0))) return [];
   const endpoint = opts.isSeries
     ? "https://opensubtitles-v3.strem.io/subtitles/series/" +
       imdbId +
@@ -491,89 +477,81 @@ async function translateToSpanish(text) {
 }
 
 async function translateBatchItems(cuesSlice) {
-  if (!cuesSlice.length) return false;
-  const joined = cuesSlice
-    .map((cue, idx) => "[[" + idx + "]] " + String(cue.text || "").replace(/\n+/g, " / "))
-    .join("\n");
+  if (!cuesSlice.length) return { translated: 0, total: 0 };
+  const originals = cuesSlice.map((cue) => String(cue.text || ""));
+  const joined = originals.map((text, idx) => "[[" + idx + "]] " + text.replace(/\n+/g, " / ")).join("\n");
   const res = await translateToSpanish(joined);
-  if (!res.translated || !res.text) return false;
-
-  const map = {};
-  const lines = res.text.split(/\r?\n/);
-  let currentIdx = -1;
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^\[\[\s*(\d+)\s*\]\]\s*(.*)$/);
-    if (m) {
-      currentIdx = Number(m[1]);
-      map[currentIdx] = m[2].replace(/\s*\/\s*/g, "\n").trim();
-    } else if (currentIdx >= 0) {
-      map[currentIdx] =
-        (map[currentIdx] ? map[currentIdx] + "\n" : "") +
-        lines[i].replace(/\s*\/\s*/g, "\n").trim();
+  const mapped = new Map();
+  if (res.translated && res.text) {
+    let malformed = false;
+    for (const line of String(res.text).split(/\r?\n/)) {
+      const marker = line.match(/^\s*\[\[\s*(\d+)\s*\]\]\s*(.*)$/);
+      if (marker) {
+        const idx = Number(marker[1]);
+        if (idx < 0 || idx >= originals.length || mapped.has(idx)) { malformed = true; break; }
+        mapped.set(idx, marker[2].trim());
+      } else if (line.trim()) { malformed = true; break; }
     }
+    if (malformed || mapped.size !== originals.length || Array.from(mapped.values()).some((v) => !v)) mapped.clear();
   }
-
-  let matched = 0;
-  for (let j = 0; j < cuesSlice.length; j++) {
-    if (map[j]) {
-      cuesSlice[j].text = map[j];
-      matched++;
+  if (mapped.size === originals.length) {
+    for (let i = 0; i < cuesSlice.length; i++) {
+      cuesSlice[i].text = mapped.get(i).replace(/\s*\/\s*/g, "\n").trim();
+      cuesSlice[i]._translatedToSpanish = true;
     }
+    return { translated: cuesSlice.length, total: cuesSlice.length };
   }
-  if (matched >= Math.ceil(cuesSlice.length * 0.7)) return true;
-
-  for (let k = 0; k < cuesSlice.length; k++) {
-    const single = await translateToSpanish(cuesSlice[k].text);
-    if (single.translated && single.text) cuesSlice[k].text = single.text;
+  let translated = 0;
+  for (let i = 0; i < cuesSlice.length; i++) {
+    const single = await translateToSpanish(originals[i]);
+    const value = single && single.translated ? cleanText(single.text) : "";
+    if (value && value.toLowerCase() !== cleanText(originals[i]).toLowerCase()) {
+      cuesSlice[i].text = value;
+      cuesSlice[i]._translatedToSpanish = true;
+      translated++;
+    } else cuesSlice[i]._translatedToSpanish = false;
   }
-  return true;
+  return { translated, total: cuesSlice.length };
 }
 
 async function progressiveTranslateEnglishTrack(state, track) {
   if (!state || !state.active || !track || !Array.isArray(track.cues) || !track.cues.length) return;
-  const cues = track.cues;
-  const nowTime =
-    typeof state.getCurrentTime === "function"
-      ? Number(state.getCurrentTime()) || 0
-      : Number(state.video && state.video.currentTime) || 0;
-
-  let pivot = 0;
-  for (let i = 0; i < cues.length; i++) {
-    if (cues[i].end >= nowTime) {
-      pivot = i;
-      break;
-    }
-  }
-
-  const batchSize = 14;
-  const ranges = [];
-  for (let s = pivot; s < cues.length; s += batchSize)
-    ranges.push([s, Math.min(cues.length, s + batchSize)]);
-  for (let s = 0; s < pivot; s += batchSize) ranges.push([s, Math.min(pivot, s + batchSize)]);
-
-  let translatedAny = false;
-  for (let r = 0; r < ranges.length; r++) {
+  const sourceCues = track.cues.map((cue) => ({ start: cue.start, end: cue.end, text: String(cue.text || "") }));
+  const nowTime = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
+  let pivot = sourceCues.findIndex((cue) => cue.end >= nowTime);
+  if (pivot < 0) pivot = 0;
+  const ordered = sourceCues.slice(pivot).concat(sourceCues.slice(0, pivot));
+  const translatedCues = [];
+  let allTranslated = true;
+  for (let offset = 0; offset < ordered.length; offset += 8) {
     if (!state.active) return;
-    const slice = cues.slice(ranges[r][0], ranges[r][1]);
+    const slice = ordered.slice(offset, offset + 8);
     try {
-      const ok = await translateBatchItems(slice);
-      if (ok) {
-        translatedAny = true;
-        if (state.manager && typeof state.manager.update === "function") {
-          const t =
-            typeof state.getCurrentTime === "function"
-              ? Number(state.getCurrentTime()) || 0
-              : Number(state.video && state.video.currentTime) || 0;
-          state.manager.update(t);
-        }
+      await translateBatchItems(slice);
+      for (const cue of slice) {
+        if (cue._translatedToSpanish && cleanText(cue.text)) translatedCues.push({ start: cue.start, end: cue.end, text: cue.text });
+        else allTranslated = false;
       }
-    } catch (_) {}
+    } catch (_) { allTranslated = false; }
     await new Promise((resolve) => setTimeout(resolve, 120));
   }
-  if (translatedAny && state.active) {
-    track.label = "Catálogo · Español (traducido)";
+  if (!state.active) return;
+  translatedCues.sort((a, b) => a.start - b.start);
+  if (translatedCues.length) {
+    track.cues = translatedCues;
+    track.label = allTranslated && translatedCues.length === sourceCues.length ? "Catálogo · Español (traducido)" : "Catálogo · Español (traducción parcial)";
     track.lang = "es";
-    writeCache(state, true);
+    track.source = "catalog-translated";
+    if (state.manager && typeof state.manager.update === "function") {
+      const t = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
+      state.manager.update(t);
+    }
+    if (allTranslated && translatedCues.length === sourceCues.length) writeCache(state, true);
+  } else {
+    track.cues = sourceCues;
+    track.label = "Catálogo · Inglés (sin traducción fiable)";
+    track.lang = "en";
+    track.source = "catalog";
   }
 }
 
@@ -636,7 +614,11 @@ function attachTrack(video, state, cached, options) {
   }
 
   if (state.track.cues.length) {
-    if (typeof state.onTrack === "function") state.onTrack(state.track);
+    if (typeof state.onTrack === "function" && state.onTrack(state.track) === false) {
+      state.active = false;
+      sessions.delete(video);
+      return;
+    }
     state.manager.select(state.track._index);
     if (typeof state.manager.update === "function") {
       const curT =
@@ -810,6 +792,10 @@ async function processChunk(state, samples, startTime, duration) {
   for (let i = 0; i < translatedParts.length; i++) {
     const part = translatedParts[i].part;
     const translated = translatedParts[i].result;
+    if (!translated.translated && !seemsSpanish(part.text)) {
+      translatedAll = false;
+      continue; // Never leak an untranslated English line into a Spanish-labelled track.
+    }
     const start = Math.max(0, startTime + Math.max(0, part.start));
     const end = Math.max(
       start + 0.5,
@@ -827,9 +813,10 @@ async function processChunk(state, samples, startTime, duration) {
     state.track.cues.push({ start, end, text: cueText });
   }
 
+  if (!state.track.cues.length) return;
   state.track.label = translatedAll
     ? "Automáticos (voz → español)"
-    : "Automáticos (voz; traducción parcial)";
+    : "Automáticos (voz → español; líneas no traducidas omitidas)";
   state.track.lang = "es";
   state.track.source = "asr";
   state.track.cues.sort((a, b) => a.start - b.start);
@@ -845,14 +832,17 @@ async function processChunk(state, samples, startTime, duration) {
     state.firstCueReady = true;
     if (typeof state.onTrack === "function") {
       try {
-        state.onTrack(state.track);
+        if (state.onTrack(state.track) === false) {
+          stopState(state, false);
+          return;
+        }
       } catch (_) {}
     }
     notify(
       state,
       translatedAll
         ? "Subtítulos automáticos rápidos activos."
-        : "Reconocimiento activo; algunos textos quedaron en su idioma original.",
+        : "Subtítulos automáticos activos; las líneas sin traducción se omitieron.",
     );
   }
 }
@@ -1068,7 +1058,10 @@ async function start(video, options) {
   sessions.set(video, state);
 
   const memHit = resolvedMemoryCache.get(state.cacheId);
-  const cached = (memHit && memHit.cues && memHit.cues.length) ? memHit : readCache(state.cacheId);
+  const diskHit = readCache(state.cacheId);
+  const cached = (memHit && memHit.complete && memHit.cues && memHit.cues.length)
+    ? memHit
+    : (diskHit.complete ? diskHit : { cues: [], complete: false, label: "", source: "" });
   attachTrack(video, state, cached, opts);
   if (cached.complete && cached.cues.length) {
     state.active = false;
@@ -1100,8 +1093,17 @@ async function start(video, options) {
           state.track.label = candidateLabel(candidates[i].sub, i, candidates[i].isEnglish);
           state.track.url = candidates[i].sub.url;
           registerAltCatalogTracks(state, candidates, i);
-          state.firstCueReady = true;
-          if (!candidates[i].isEnglish) {
+
+          // English is a translation source, never the initially displayed Spanish track.
+          if (candidates[i].isEnglish) {
+            notify(state, "Subtítulos en inglés encontrados; preparando traducción al español…");
+            await progressiveTranslateEnglishTrack(state, state.track);
+            if (!state.active) return;
+            if (state.track.lang !== "es" || !state.track.cues.length) {
+              state.track.cues = [];
+              continue;
+            }
+          } else {
             writeCache(state, true);
             resolvedMemoryCache.set(state.cacheId, {
               cues: parsedCues,
@@ -1110,30 +1112,25 @@ async function start(video, options) {
               source: "catalog",
             });
           }
-          if (typeof state.onTrack === "function") state.onTrack(state.track);
-          state.manager.select(state.track._index);
-          if (typeof state.manager.update === "function") {
-            const curTime =
-              typeof state.getCurrentTime === "function"
-                ? Number(state.getCurrentTime()) || 0
-                : Number(video && video.currentTime) || 0;
-            state.manager.update(curTime);
-          }
-          notify(
-            state,
-            candidates[i].isEnglish
-              ? "Subtítulos de catálogo cargados; traduciendo al español…"
-              : "Subtítulos gratuitos de catálogo listos.",
-          );
-          if (candidates[i].isEnglish) {
-            progressiveTranslateEnglishTrack(state, state.track).finally(() => {
-              state.active = false;
-              sessions.delete(video);
-            });
-          } else {
+
+          state.firstCueReady = true;
+          if (typeof state.onTrack === "function" && state.onTrack(state.track) === false) {
             state.active = false;
             sessions.delete(video);
+            return;
           }
+          state.manager.select(state.track._index);
+          if (typeof state.manager.update === "function") {
+            const curTime = typeof state.getCurrentTime === "function"
+              ? Number(state.getCurrentTime()) || 0
+              : Number(video && video.currentTime) || 0;
+            state.manager.update(curTime);
+          }
+          notify(state, candidates[i].isEnglish
+            ? "Subtítulos traducidos al español listos."
+            : "Subtítulos gratuitos de catálogo listos.");
+          state.active = false;
+          sessions.delete(video);
           return;
         }
       } catch (subErr) {
@@ -1178,5 +1175,5 @@ window.XeAutoSubs = {
   loadTrack,
   isAllowedCatalogUrl,
   parseSubtitleText,
-  version: "2.0.0",
+  version: "3.0.0",
 };
