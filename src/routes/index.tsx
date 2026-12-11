@@ -61,8 +61,18 @@ export const Route = createFileRoute("/")({
     scripts: [{ children: buildTvRedirectScript(TV_UA.source) }],
     links: [
       { rel: "manifest", href: "/app/manifest.webmanifest" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png?i=3" },
-      { rel: "icon", type: "image/png", sizes: "512x512", href: "/app/pwa-icons/xsyetv-512.png?i=3" },
+      {
+        rel: "icon",
+        type: "image/png",
+        sizes: "192x192",
+        href: "/app/pwa-icons/xsyetv-192.png?i=3",
+      },
+      {
+        rel: "icon",
+        type: "image/png",
+        sizes: "512x512",
+        href: "/app/pwa-icons/xsyetv-512.png?i=3",
+      },
       { rel: "apple-touch-icon", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png?i=3" },
     ],
   }),
@@ -93,6 +103,21 @@ function Index() {
     window.addEventListener("orientationchange", fitHeight);
 
     const frame = frameRef.current;
+    // Para APK móvil/tablet que cargan "/" en lugar de "/app/index.html":
+    // expone window.xeNativeBack() en el contenedor y lo reenvía al iframe.
+    const winWithBack = window as Window & { xeNativeBack?: () => boolean };
+    winWithBack.xeNativeBack = () => {
+      try {
+        const child = frame?.contentWindow as
+          (Window & { xeNativeBack?: () => boolean }) | null | undefined;
+        if (child && typeof child.xeNativeBack === "function") {
+          return child.xeNativeBack();
+        }
+      } catch {
+        /* sin acceso al iframe */
+      }
+      return false;
+    };
     const focusApp = () => {
       try {
         frame?.focus();
@@ -143,6 +168,7 @@ function Index() {
     focusApp();
 
     return () => {
+      if (winWithBack.xeNativeBack) delete winWithBack.xeNativeBack;
       window.removeEventListener("resize", fitHeight);
       window.removeEventListener("orientationchange", fitHeight);
       frame?.removeEventListener("load", focusApp);
