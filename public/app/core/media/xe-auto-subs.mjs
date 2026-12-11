@@ -237,9 +237,20 @@ async function fetchWithTimeout(url, options, ms) {
 
 async function fetchJsonSafe(url, ms) {
   if (!isAllowedCatalogUrl(url)) throw new Error("Origen no permitido");
-  const res = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, ms || 7500);
-  if (!res.ok) throw new Error("HTTP " + res.status);
-  return await res.json();
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, ms || 7500);
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Error("HTTP " + res.status);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+      if (/^HTTP 4(?!29)/.test(String(err && err.message))) break; // 404 etc.: reintentar no sirve
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+  }
+  throw lastErr || new Error("Sin respuesta");
 }
 
 async function fetchTextSafe(url, ms) {
@@ -341,7 +352,7 @@ function scoreSubtitleCandidate(sub, opts) {
 
   if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|spl|latino)/.test(lang) || /\blatino\b/.test(rel)) {
     score = 320;
-  } else if (/^(spa|es|es-es|castellano|esp|spanish)$/.test(lang)) {
+  } else if (/^(spa|spn|es|es-es|castellano|esp|spanish)$/.test(lang) || /^es-/.test(lang)) {
     score = 220;
   } else if (/^(eng|en|english)$/.test(lang)) {
     score = 80;
@@ -1033,7 +1044,8 @@ async function start(video, options) {
   const existingSession = sessions.get(video);
   if (existingSession) {
     const detached = !existingSession.isNativePlayer && existingSession.manager && video._captions !== existingSession.manager;
-    if (!detached) return;
+    const otherTitle = existingSession.cacheId !== ((options && (options.cacheKey || options.title)) || "vod");
+    if (!detached && !otherTitle) return;
     stopState(existingSession, false);
   }
 
