@@ -1,71 +1,689 @@
 /*
- * X-SyEtv - Subtítulos automáticos para VOD/series.
- * Whisper tiny se ejecuta localmente en el navegador (Transformers.js/ONNX).
- * Solo se envía texto reconocido a traductores públicos; nunca se envía el audio.
- * Es opcional: no interviene en TV en directo ni en la ruta normal de reproducción.
+ * X-SyEtv - Subtítulos automáticos gratuitos para VOD/series (bajo demanda).
+ * Capa 1 (instantánea, estilo YouTube): busca pistas .srt/.vtt gratuitas en
+ *   OpenSubtitles v3 (catálogo sincronizado) usando IMDb ID (TMDB / Cinemeta),
+ *   priorizando Español Latino / Español y traduciendo inglés por lotes si no hay español.
+ * Capa 2 (respaldo local optimizado): si no hay subtítulos en catálogo, ejecuta
+ *   Whisper tiny en el navegador (Transformers.js/ONNX cuantizado) con cortes VAD
+ *   cortos (2.5–6.5 s) en lugar de bloques largos de 20 s.
+ * Es opcional (apagado por defecto) y nunca interviene si el video ya trae pistas propias.
  */
-const MODEL_ID = 'onnx-community/whisper-tiny';
-const MODEL_CACHE_PREFIX = 'xsyetv-auto-subs-v1:';
-const CHUNK_SECONDS = 20;
+
+const MODEL_ID = "onnx-community/whisper-tiny";
+const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v2:";
+const IMDB_CACHE_PREFIX = "xsyetv-imdb-v1:";
+const IMDB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MIN_CHUNK_SECONDS = 2.5;
+const TARGET_CHUNK_SECONDS = 4.5;
+const MAX_CHUNK_SECONDS = 6.5;
+const VAD_SPEECH_RMS = 0.008;
+const VAD_PAUSE_RMS = 0.0065;
+const VAD_PAUSE_FRAMES = 2; // ~250ms de pausa natural
+const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 const TARGET_RATE = 16000;
+
 const sessions = new WeakMap();
 let pipelinePromise = null;
 
 function notify(state, message) {
-  if (state && typeof state.onStatus === 'function') {
-    try { state.onStatus(message); } catch (_) {}
+  if (state && typeof state.onStatus === "function") {
+    try {
+      state.onStatus(message);
+    } catch (_) {}
   }
 }
 
 function cacheKey(value) {
-  return MODEL_CACHE_PREFIX + encodeURIComponent(String(value || 'vod').slice(0, 180));
+  return MODEL_CACHE_PREFIX + encodeURIComponent(String(value || "vod").slice(0, 180));
 }
 
 function readCache(key) {
   try {
     const raw = localStorage.getItem(cacheKey(key));
-    if (!raw) return { cues: [], complete: false };
+    if (!raw) return { cues: [], complete: false, label: "", source: "" };
     const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.cues)) return { cues: [], complete: false };
-    return { cues: data.cues.filter(c => c && Number(c.end) > Number(c.start) && typeof c.text === 'string'), complete: !!data.complete };
-  } catch (_) { return { cues: [], complete: false }; }
+    if (!data || !Array.isArray(data.cues))
+      return { cues: [], complete: false, label: "", source: "" };
+    return {
+      cues: data.cues.filter(
+        (c) => c && Number(c.end) > Number(c.start) && typeof c.text === "string",
+      ),
+      complete: !!data.complete,
+      label: typeof data.label === "string" ? data.label : "",
+      source: typeof data.source === "string" ? data.source : "",
+    };
+  } catch (_) {
+    return { cues: [], complete: false, label: "", source: "" };
+  }
 }
 
 function writeCache(state, complete) {
-  if (!state || !state.cacheId || !state.track) return;
+  if (
+    !state ||
+    !state.cacheId ||
+    !state.track ||
+    !Array.isArray(state.track.cues) ||
+    !state.track.cues.length
+  )
+    return;
   try {
     let cues = state.track.cues.slice(-5000);
-    let payload = JSON.stringify({ version: 1, updated: Date.now(), complete: !!complete, cues });
-    try { localStorage.setItem(cacheKey(state.cacheId), payload); }
-    catch (_) {
-      cues = cues.slice(-Math.max(100, Math.floor(cues.length * 0.7)));
-      localStorage.setItem(cacheKey(state.cacheId), JSON.stringify({ version: 1, updated: Date.now(), complete: false, cues }));
+    const base = {
+      version: 2,
+      updated: Date.now(),
+      complete: !!complete,
+      label: state.track.label || "",
+      source: state.track.source || "asr",
+      cues,
+    };
+    try {
+      localStorage.setItem(cacheKey(state.cacheId), JSON.stringify(base));
+    } catch (_) {
+      cues = cues.slice(-Math.max(100, Math.floor(cues.length * 0.65)));
+      localStorage.setItem(
+        cacheKey(state.cacheId),
+        JSON.stringify({
+          version: 2,
+          updated: Date.now(),
+          complete: false,
+          label: base.label,
+          source: base.source,
+          cues,
+        }),
+      );
     }
-  } catch (_) { /* El almacenamiento es una mejora; no debe afectar al video. */ }
+  } catch (_) {
+    /* El almacenamiento es una mejora; no debe afectar al video. */
+  }
+}
+
+function readImdbCache(key) {
+  if (!key) return "";
+  try {
+    const raw = localStorage.getItem(IMDB_CACHE_PREFIX + encodeURIComponent(key.slice(0, 140)));
+    if (!raw) return "";
+    const data = JSON.parse(raw);
+    if (!data || !/^tt\d{5,12}$/.test(String(data.id || ""))) return "";
+    if (Date.now() - Number(data.ts || 0) > IMDB_CACHE_TTL_MS) return "";
+    return String(data.id);
+  } catch (_) {
+    return "";
+  }
+}
+
+function writeImdbCache(key, imdbId) {
+  if (!key || !/^tt\d{5,12}$/.test(String(imdbId || ""))) return;
+  try {
+    localStorage.setItem(
+      IMDB_CACHE_PREFIX + encodeURIComponent(key.slice(0, 140)),
+      JSON.stringify({ id: String(imdbId), ts: Date.now() }),
+    );
+  } catch (_) {}
+}
+
+function isAllowedCatalogUrl(rawUrl) {
+  try {
+    const str = String(rawUrl || "").trim();
+    if (!str || /[\r\n]/.test(str)) return false;
+    const u = new URL(str);
+    if (u.protocol !== "https:" || u.username || u.password) return false;
+    const host = String(u.hostname || "").toLowerCase();
+    return (
+      host === "opensubtitles-v3.strem.io" ||
+      host === "v3-cinemeta.strem.io" ||
+      /^subs\d*\.strem\.io$/.test(host) ||
+      host === "dl.opensubtitles.org"
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+function cleanText(value) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .replace(/<[^>]*>/g, "")
+    .trim();
+}
+
+function cleanCueBlock(value) {
+  return String(value || "")
+    .replace(/<br\s*\/?>|\\N/gi, "\n")
+    .replace(/<\/?[a-z][^<>]*>|<\d[\d:.]*>/gi, "")
+    .replace(/\{\\[^}]*\}/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, "&")
+    .replace(/[ \t]*\n\s*/g, "\n")
+    .trim();
+}
+
+function parseSubTime(str) {
+  if (!str) return 0;
+  const m = String(str)
+    .trim()
+    .match(/(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?/);
+  if (!m) return 0;
+  const h = m[1] ? parseInt(m[1], 10) : 0;
+  const mn = parseInt(m[2], 10) || 0;
+  const sc = parseInt(m[3], 10) || 0;
+  const ms = parseInt(m[4] ? (m[4] + "00").slice(0, 3) : "0", 10) || 0;
+  return h * 3600 + mn * 60 + sc + ms / 1000;
+}
+
+function parseSubtitleText(text) {
+  if (window.CollateralSubtitles && typeof window.CollateralSubtitles.parse === "function") {
+    const parsed = window.CollateralSubtitles.parse(text);
+    if (Array.isArray(parsed) && parsed.length) return parsed;
+  }
+  const cues = [];
+  if (!text || typeof text !== "string") return cues;
+  const norm = text
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/^\uFEFF?WEBVTT[^\n]*\n+/i, "");
+  const blocks = norm.split(/\n\s*\n/);
+  for (let b = 0; b < blocks.length; b++) {
+    const lines = blocks[b].trim().split("\n");
+    if (!lines.length) continue;
+    let tIdx = -1;
+    for (let l = 0; l < lines.length; l++) {
+      if (lines[l].indexOf("-->") !== -1) {
+        tIdx = l;
+        break;
+      }
+    }
+    if (tIdx === -1) continue;
+    const parts = lines[tIdx].split("-->");
+    if (parts.length < 2) continue;
+    const start = parseSubTime(parts[0]);
+    const end = parseSubTime(parts[1]);
+    if (!(end > start)) continue;
+    const cueText = cleanCueBlock(lines.slice(tIdx + 1).join("\n"));
+    if (cueText) cues.push({ start, end, text: cueText });
+  }
+  return cues;
+}
+
+function normalizeTitle(v) {
+  let s = String(v || "").toLowerCase();
+  if (s.normalize) s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return s.replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function stripTitleNoise(raw) {
+  return String(raw || "")
+    .replace(/\((?:19|20)\d{2}\)|\[[^\]]+\]/g, " ")
+    .replace(/\b(?:4k|uhd|hd|fhd|latino|castellano|subtitulado|dual|vose)\b/gi, " ")
+    .replace(/[\s\-–_]+(?:T|S|Temp\.?|Temporada)\s*\d+\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function fetchWithTimeout(url, options, ms) {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), ms || 8000) : null;
+  try {
+    const opts = Object.assign({}, options || {});
+    if (controller) opts.signal = controller.signal;
+    return await fetch(url, opts);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchJsonSafe(url, ms) {
+  if (!isAllowedCatalogUrl(url)) throw new Error("Origen no permitido");
+  const res = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, ms || 7500);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return await res.json();
+}
+
+async function fetchTextSafe(url, ms) {
+  if (!isAllowedCatalogUrl(url)) throw new Error("Origen de subtítulo no permitido");
+  const res = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, ms || 9000);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const lenHeader = Number(res.headers && res.headers.get ? res.headers.get("content-length") : 0);
+  if (lenHeader > MAX_SUBTITLE_BYTES) throw new Error("Subtítulo demasiado grande");
+  const text = await res.text();
+  if (!text || text.length > MAX_SUBTITLE_BYTES)
+    throw new Error("Subtítulo inválido o excede límite");
+  return text;
+}
+
+async function searchCinemetaImdb(query, kind, year) {
+  const clean = stripTitleNoise(query);
+  if (!clean) return "";
+  const type = kind === "series" ? "series" : "movie";
+  const url =
+    "https://v3-cinemeta.strem.io/catalog/" +
+    type +
+    "/top/search=" +
+    encodeURIComponent(clean) +
+    ".json";
+  const data = await fetchJsonSafe(url, 6500);
+  const metas = data && Array.isArray(data.metas) ? data.metas : [];
+  if (!metas.length) return "";
+
+  const wanted = normalizeTitle(clean);
+  const yearNum = /^\d{4}$/.test(String(year || "")) ? Number(year) : 0;
+  let bestId = "";
+  let bestScore = 0;
+
+  for (let i = 0; i < metas.length; i++) {
+    const m = metas[i] || {};
+    const id = String(m.id || "").trim();
+    if (!/^tt\d{5,12}$/.test(id)) continue;
+    const nm = normalizeTitle(m.name || m.originalName || "");
+    let score = i === 0 ? 35 : i < 3 ? 15 : 0;
+    if (nm && wanted) {
+      if (nm === wanted) score += 120;
+      else if (nm.indexOf(wanted) >= 0 || wanted.indexOf(nm) >= 0) score += 65;
+    }
+    const ry = String(m.releaseInfo || m.year || "").slice(0, 4);
+    if (yearNum && /^\d{4}$/.test(ry)) {
+      const diff = Math.abs(Number(ry) - yearNum);
+      if (diff === 0) score += 60;
+      else if (diff === 1) score += 30;
+      else if (diff > 3) score -= 40;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestId = id;
+    }
+  }
+  return bestScore >= 35 ? bestId : "";
+}
+
+async function resolveImdbId(opts) {
+  const direct = String(opts.imdbId || "").trim();
+  if (/^tt\d{5,12}$/.test(direct)) return direct;
+
+  const kind = opts.isSeries ? "series" : "movie";
+  const year = /^\d{4}$/.test(String(opts.year || "")) ? String(opts.year) : "";
+  const titleKey = stripTitleNoise(opts.originalTitle || opts.title || "");
+  const metaCacheKey = kind + ":" + normalizeTitle(titleKey || opts.title || "") + ":" + year;
+  const cachedImdb = readImdbCache(metaCacheKey);
+  if (cachedImdb) return cachedImdb;
+
+  if (typeof opts.resolveImdbId === "function") {
+    try {
+      const fromTmdb = String((await opts.resolveImdbId()) || "").trim();
+      if (/^tt\d{5,12}$/.test(fromTmdb)) {
+        writeImdbCache(metaCacheKey, fromTmdb);
+        return fromTmdb;
+      }
+    } catch (_) {}
+  }
+
+  const queries = [opts.originalTitle, opts.title, opts.alias]
+    .map(stripTitleNoise)
+    .filter((q, idx, arr) => q && arr.indexOf(q) === idx);
+
+  for (let i = 0; i < queries.length; i++) {
+    try {
+      const found = await searchCinemetaImdb(queries[i], kind, year);
+      if (found) {
+        writeImdbCache(metaCacheKey, found);
+        return found;
+      }
+    } catch (_) {}
+  }
+  return "";
+}
+
+function scoreSubtitleCandidate(sub, opts) {
+  if (!sub || typeof sub !== "object") return -1;
+  const url = String(sub.url || "").trim();
+  if (!isAllowedCatalogUrl(url)) return -1;
+  const fileName = String(sub.subtitleFileName || sub.releaseName || "").toLowerCase();
+  if (
+    /\.(sub|idx|sup|rar|zip|7z)([?#]|$)/i.test(fileName) ||
+    /\.(sub|idx|sup|rar|zip|7z)([?#]|$)/i.test(url)
+  ) {
+    return -1;
+  }
+
+  const lang = String(sub.lang || "")
+    .toLowerCase()
+    .replace(/_/g, "-");
+  const rel = (String(sub.movieReleaseName || "") + " " + fileName).toLowerCase();
+  let score = 0;
+
+  if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|latino)/.test(lang) || /\blatino\b/.test(rel)) {
+    score = 320;
+  } else if (/^(spa|es|es-es|castellano|esp|spanish)$/.test(lang)) {
+    score = 220;
+  } else if (/^(eng|en|english)$/.test(lang)) {
+    score = 80;
+  } else {
+    return -1;
+  }
+
+  if (/\.srt$/i.test(fileName) || /\.vtt$/i.test(fileName)) score += 25;
+  if (/\b(web-?dl|webrip|bluray|bdrip|brrip|hdrip)\b/i.test(rel)) score += 15;
+  if (/\b(cam|hdcam|ts|telesync|hc)\b/i.test(rel)) score -= 35;
+  if (opts.isSeries && Number(sub.season) > 0 && Number(sub.episode) > 0) {
+    if (Number(sub.season) === Number(opts.season) && Number(sub.episode) === Number(opts.episode))
+      score += 20;
+  }
+  return score;
+}
+
+function candidateLabel(sub, index, isTranslatedFromEn) {
+  const lang = String(sub.lang || "")
+    .toLowerCase()
+    .replace(/_/g, "-");
+  const num = index > 0 ? " #" + (index + 1) : "";
+  if (isTranslatedFromEn) return "Catálogo · Inglés → español" + num;
+  if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|latino)/.test(lang))
+    return "Catálogo · Español Latino" + num;
+  if (/^es-es|castellano/.test(lang)) return "Catálogo · Español" + num;
+  return "Catálogo · Español" + num;
+}
+
+async function fetchCatalogCandidates(opts) {
+  const imdbId = await resolveImdbId(opts);
+  if (!imdbId) return [];
+  const season = Math.max(1, parseInt(opts.season, 10) || 1);
+  const episode = Math.max(1, parseInt(opts.episode, 10) || 1);
+  const endpoint = opts.isSeries
+    ? "https://opensubtitles-v3.strem.io/subtitles/series/" +
+      imdbId +
+      ":" +
+      season +
+      ":" +
+      episode +
+      ".json"
+    : "https://opensubtitles-v3.strem.io/subtitles/movie/" + imdbId + ".json";
+
+  const data = await fetchJsonSafe(endpoint, 8000);
+  const raw = data && Array.isArray(data.subtitles) ? data.subtitles : [];
+  const scored = [];
+  for (let i = 0; i < raw.length; i++) {
+    const score = scoreSubtitleCandidate(raw[i], opts);
+    if (score > 0) scored.push({ sub: raw[i], score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  const spanish = scored.filter((item) => item.score >= 150);
+  if (spanish.length)
+    return spanish.slice(0, 3).map((item) => ({ sub: item.sub, isEnglish: false }));
+  return scored.slice(0, 2).map((item) => ({ sub: item.sub, isEnglish: true }));
+}
+
+function seemsSpanish(text) {
+  const sample = String(text || "").toLowerCase();
+  if (!sample) return false;
+  if (/[áéíóúñ¿¡]/i.test(sample)) return true;
+  const matches = sample.match(
+    /\b(que|para|pero|esta|est[aá]s|como|esto|hola|bueno|gracias|porque|donde|cuando|todos|tengo|quiero|puedo|nada|algo|muy|aqu[ií]|entonces|tambien|siempre)\b/g,
+  );
+  return !!(matches && matches.length >= 2);
+}
+
+function isWhisperHallucination(text) {
+  const s = cleanText(text);
+  if (!s || s.length < 2) return true;
+  if (/^[\[\(].*[\]\)]$/.test(s)) return true;
+  if (
+    /^(music|musica|música|aplausos|applause|laughter|risas|silence|silencio|\.+|-+|♪+)$/i.test(s)
+  )
+    return true;
+  if (/subt[ií]tulos (?:realizados|creados|por)|amara\.org|suscr[ií]bete/i.test(s)) return true;
+  if (/^([^\w\s])\1*$/.test(s)) return true;
+  return false;
+}
+
+async function translateToSpanish(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return { text: clean, translated: false };
+  try {
+    const url =
+      "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q=" +
+      encodeURIComponent(clean);
+    const response = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, 7000);
+    if (response.ok) {
+      const data = await response.json();
+      const translated =
+        Array.isArray(data) && Array.isArray(data[0])
+          ? data[0]
+              .map((row) => (row && row[0]) || "")
+              .join("")
+              .trim()
+          : "";
+      if (translated) return { text: translated, translated: true };
+    }
+  } catch (_) {}
+  try {
+    const response = await fetchWithTimeout(
+      "https://translate.argosopentech.com/translate",
+      {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ q: clean, source: "auto", target: "es", format: "text" }),
+      },
+      8000,
+    );
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.translatedText)
+        return { text: String(data.translatedText), translated: true };
+    }
+  } catch (_) {}
+  return { text: clean, translated: false };
+}
+
+async function translateBatchItems(cuesSlice) {
+  if (!cuesSlice.length) return false;
+  const joined = cuesSlice
+    .map((cue, idx) => "[[" + idx + "]] " + String(cue.text || "").replace(/\n+/g, " / "))
+    .join("\n");
+  const res = await translateToSpanish(joined);
+  if (!res.translated || !res.text) return false;
+
+  const map = {};
+  const lines = res.text.split(/\r?\n/);
+  let currentIdx = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\[\[\s*(\d+)\s*\]\]\s*(.*)$/);
+    if (m) {
+      currentIdx = Number(m[1]);
+      map[currentIdx] = m[2].replace(/\s*\/\s*/g, "\n").trim();
+    } else if (currentIdx >= 0) {
+      map[currentIdx] =
+        (map[currentIdx] ? map[currentIdx] + "\n" : "") +
+        lines[i].replace(/\s*\/\s*/g, "\n").trim();
+    }
+  }
+
+  let matched = 0;
+  for (let j = 0; j < cuesSlice.length; j++) {
+    if (map[j]) {
+      cuesSlice[j].text = map[j];
+      matched++;
+    }
+  }
+  if (matched >= Math.ceil(cuesSlice.length * 0.7)) return true;
+
+  for (let k = 0; k < cuesSlice.length; k++) {
+    const single = await translateToSpanish(cuesSlice[k].text);
+    if (single.translated && single.text) cuesSlice[k].text = single.text;
+  }
+  return true;
+}
+
+async function progressiveTranslateEnglishTrack(state, track) {
+  if (!state || !state.active || !track || !Array.isArray(track.cues) || !track.cues.length) return;
+  const cues = track.cues;
+  const nowTime =
+    typeof state.getCurrentTime === "function"
+      ? Number(state.getCurrentTime()) || 0
+      : Number(state.video && state.video.currentTime) || 0;
+
+  let pivot = 0;
+  for (let i = 0; i < cues.length; i++) {
+    if (cues[i].end >= nowTime) {
+      pivot = i;
+      break;
+    }
+  }
+
+  const batchSize = 14;
+  const ranges = [];
+  for (let s = pivot; s < cues.length; s += batchSize)
+    ranges.push([s, Math.min(cues.length, s + batchSize)]);
+  for (let s = 0; s < pivot; s += batchSize) ranges.push([s, Math.min(pivot, s + batchSize)]);
+
+  let translatedAny = false;
+  for (let r = 0; r < ranges.length; r++) {
+    if (!state.active) return;
+    const slice = cues.slice(ranges[r][0], ranges[r][1]);
+    try {
+      const ok = await translateBatchItems(slice);
+      if (ok) {
+        translatedAny = true;
+        if (state.manager && typeof state.manager.update === "function") {
+          const t =
+            typeof state.getCurrentTime === "function"
+              ? Number(state.getCurrentTime()) || 0
+              : Number(state.video && state.video.currentTime) || 0;
+          state.manager.update(t);
+        }
+      }
+    } catch (_) {}
+    await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+  if (translatedAny && state.active) {
+    track.label = "Catálogo · Español (traducido)";
+    track.lang = "es";
+    writeCache(state, true);
+  }
+}
+
+function attachTrack(video, state, cached, options) {
+  const layer =
+    document.getElementById("subtitle-layer") || document.getElementById("player-subtitles");
+  if (!window.CollateralSubtitles || !layer)
+    throw new Error("El reproductor no permite mostrar pistas externas.");
+
+  if (options && typeof options.attachTracks === "function") {
+    state.manager = options.attachTracks();
+  } else if (video._captions && typeof video._captions.select === "function") {
+    state.manager = video._captions;
+  } else {
+    state.manager = window.CollateralSubtitles.create(video, layer, []);
+    video._captions = state.manager;
+    state.manager._selected = -1;
+    const originalSelect = state.manager.select;
+    state.manager.select = function (index) {
+      state.manager._selected = Number(index);
+      return originalSelect(index);
+    };
+  }
+
+  const tracks = state.manager.tracks || (state.manager.tracks = []);
+  let existingIndex = -1;
+  for (let i = 0; i < tracks.length; i++) {
+    if (
+      tracks[i] &&
+      tracks[i].generated &&
+      tracks[i].cacheId === state.cacheId &&
+      !tracks[i].catalogAlt
+    ) {
+      existingIndex = i;
+      break;
+    }
+  }
+
+  if (existingIndex >= 0) {
+    state.track = tracks[existingIndex];
+    state.track.cues = cached.cues || [];
+    if (cached.label) state.track.label = cached.label;
+    if (cached.source) state.track.source = cached.source;
+    state.track._index = existingIndex;
+  } else {
+    state.track = {
+      generated: true,
+      cacheId: state.cacheId,
+      lang: "es",
+      label: cached.label || "Automáticos (voz → español)",
+      source: cached.source || "asr",
+      format: "vtt",
+      cues: cached.cues || [],
+      _index: tracks.length,
+    };
+    tracks.push(state.track);
+  }
+
+  if (state.track.cues.length) {
+    state.manager.select(state.track._index);
+    if (typeof state.onTrack === "function") state.onTrack(state.track);
+  }
+}
+
+function registerAltCatalogTracks(state, candidates, usedIndex) {
+  if (!state || !state.manager || !Array.isArray(state.manager.tracks)) return;
+  const tracks = state.manager.tracks;
+  for (let i = 0; i < candidates.length; i++) {
+    if (i === usedIndex) continue;
+    const item = candidates[i];
+    const url = item && item.sub && item.sub.url;
+    if (!url || !isAllowedCatalogUrl(url)) continue;
+    const already = tracks.some((t) => t && t.generated && t.url === url);
+    if (already) continue;
+    tracks.push({
+      generated: true,
+      catalogAlt: true,
+      cacheId: state.cacheId,
+      lang: item.isEnglish ? "en" : "es",
+      label: candidateLabel(item.sub, i, item.isEnglish),
+      source: "catalog",
+      url,
+      format: "srt",
+      _index: tracks.length,
+    });
+  }
 }
 
 async function getTranscriber(state) {
   if (!pipelinePromise) {
     pipelinePromise = (async () => {
-      notify(state, 'Descargando el motor de reconocimiento gratuito…');
-      const transformers = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2');
+      notify(state, "Sin subtítulos en catálogo; descargando reconocimiento gratuito…");
+      const transformers =
+        await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2");
       if (transformers.env) {
         transformers.env.allowLocalModels = false;
         transformers.env.useBrowserCache = true;
       }
       const pipeline = transformers.pipeline;
-      if (typeof pipeline !== 'function') throw new Error('No se pudo cargar el motor Whisper.');
+      if (typeof pipeline !== "function") throw new Error("No se pudo cargar el motor Whisper.");
       if (navigator.gpu) {
         try {
-          notify(state, 'Preparando reconocimiento acelerado…');
-          return await pipeline('automatic-speech-recognition', MODEL_ID, { device: 'webgpu' });
+          notify(state, "Preparando reconocimiento acelerado…");
+          return await pipeline("automatic-speech-recognition", MODEL_ID, { device: "webgpu" });
         } catch (gpuError) {
-          console.warn('[X-SyEtv auto subtitles] WebGPU no disponible; se probará CPU/WASM.', gpuError);
+          console.warn(
+            "[X-SyEtv auto subtitles] WebGPU no disponible; se probará CPU cuantizado.",
+            gpuError,
+          );
         }
       }
-      notify(state, 'Preparando reconocimiento en el procesador…');
-      return await pipeline('automatic-speech-recognition', MODEL_ID);
-    })().catch(error => {
+      notify(state, "Preparando reconocimiento optimizado en CPU…");
+      try {
+        return await pipeline("automatic-speech-recognition", MODEL_ID, { dtype: "q8" });
+      } catch (q8Error) {
+        console.warn(
+          "[X-SyEtv auto subtitles] q8 no disponible; usando configuración estándar.",
+          q8Error,
+        );
+        return await pipeline("automatic-speech-recognition", MODEL_ID);
+      }
+    })().catch((error) => {
       pipelinePromise = null;
       throw error;
     });
@@ -99,54 +717,25 @@ function joinParts(parts, length) {
   return result;
 }
 
-async function fetchWithTimeout(url, options, ms) {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), ms || 9000) : null;
-  try {
-    const opts = Object.assign({}, options || {});
-    if (controller) opts.signal = controller.signal;
-    return await fetch(url, opts);
-  } finally { if (timer) clearTimeout(timer); }
-}
-
-async function translateToSpanish(text) {
-  const clean = String(text || '').trim();
-  if (!clean) return { text: clean, translated: false };
-  // Google Translate web endpoint: gratuito y sin clave, pero no es una API con SLA.
-  try {
-    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q=' + encodeURIComponent(clean);
-    const response = await fetchWithTimeout(url, { method: 'GET', mode: 'cors' }, 8000);
-    if (response.ok) {
-      const data = await response.json();
-      const translated = Array.isArray(data) && Array.isArray(data[0]) ? data[0].map(row => row && row[0] || '').join('').trim() : '';
-      if (translated) return { text: translated, translated: true };
-    }
-  } catch (_) {}
-  // Instancia pública comunitaria como respaldo. Puede limitar o suspender el acceso.
-  try {
-    const response = await fetchWithTimeout('https://translate.argosopentech.com/translate', {
-      method: 'POST', mode: 'cors', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: clean, source: 'auto', target: 'es', format: 'text' })
-    }, 9000);
-    if (response.ok) {
-      const data = await response.json();
-      if (data && data.translatedText) return { text: String(data.translatedText), translated: true };
-    }
-  } catch (_) {}
-  return { text: clean, translated: false };
-}
-
-function cleanText(value) {
-  return String(value || '').replace(/\s+/g, ' ').replace(/<[^>]*>/g, '').trim();
+function computeRms(samples) {
+  if (!samples || !samples.length) return 0;
+  let energy = 0;
+  const step = Math.max(1, Math.floor(samples.length / 8000));
+  let count = 0;
+  for (let i = 0; i < samples.length; i += step) {
+    energy += samples[i] * samples[i];
+    count++;
+  }
+  return Math.sqrt(energy / Math.max(1, count));
 }
 
 function splitFallbackText(text, duration) {
-  const sentences = String(text || '').match(/[^.!?。！？]+[.!?。！？]?/g) || [text];
+  const sentences = String(text || "").match(/[^.!?。！？]+[.!?。！？]?/g) || [text];
   const clean = sentences.map(cleanText).filter(Boolean);
   const total = clean.reduce((sum, item) => sum + Math.max(1, item.length), 0);
   let cursor = 0;
-  return clean.map(item => {
-    const span = duration * Math.max(1, item.length) / Math.max(1, total);
+  return clean.map((item) => {
+    const span = (duration * Math.max(1, item.length)) / Math.max(1, total);
     const cue = { start: cursor, end: cursor + span, text: item };
     cursor += span;
     return cue;
@@ -154,85 +743,95 @@ function splitFallbackText(text, duration) {
 }
 
 async function processChunk(state, samples, startTime, duration) {
-  if (!state.active || !samples || samples.length < TARGET_RATE * 2) return;
-  let energy = 0;
-  const energyStep = Math.max(1, Math.floor(samples.length / 12000));
-  for (let i = 0; i < samples.length; i += energyStep) energy += samples[i] * samples[i];
-  if (Math.sqrt(energy / Math.max(1, Math.ceil(samples.length / energyStep))) < 0.004) return;
+  if (!state.active || !samples || samples.length < TARGET_RATE) return;
+  if (computeRms(samples) < 0.004) return;
   const transcriber = await getTranscriber(state);
   if (!state.active) return;
   const audio = resampleTo16k(samples, state.sampleRate);
-  const result = await transcriber(audio, { return_timestamps: true, task: 'transcribe' });
+  const result = await transcriber(audio, {
+    return_timestamps: true,
+    chunk_length_s: 10,
+    stride_length_s: 1.5,
+    task: "transcribe",
+  });
   if (!state.active) return;
+
   let parts = [];
   if (result && Array.isArray(result.chunks) && result.chunks.length) {
-    parts = result.chunks.map(item => {
-      const ts = item.timestamp || item.timestamps || [];
-      const a = Number(ts[0]);
-      const b = Number(ts[1]);
-      return { start: isFinite(a) ? a : 0, end: isFinite(b) && b > a ? b : duration, text: cleanText(item.text) };
-    }).filter(item => item.text);
+    parts = result.chunks
+      .map((item) => {
+        const ts = item.timestamp || item.timestamps || [];
+        const a = Number(ts[0]);
+        const b = Number(ts[1]);
+        return {
+          start: isFinite(a) ? a : 0,
+          end: isFinite(b) && b > a ? b : duration,
+          text: cleanText(item.text),
+        };
+      })
+      .filter((item) => !isWhisperHallucination(item.text));
   }
-  if (!parts.length && result && result.text) parts = splitFallbackText(cleanText(result.text), duration);
+  if (!parts.length && result && result.text && !isWhisperHallucination(result.text)) {
+    parts = splitFallbackText(cleanText(result.text), duration);
+  }
   if (!parts.length) return;
 
-  const translatedParts = await Promise.all(parts.map(async part => ({ part, result: await translateToSpanish(part.text) })));
+  const translatedParts = await Promise.all(
+    parts.map(async (part) => {
+      if (seemsSpanish(part.text)) return { part, result: { text: part.text, translated: true } };
+      return { part, result: await translateToSpanish(part.text) };
+    }),
+  );
   if (!state.active) return;
+
   let translatedAll = true;
   for (let i = 0; i < translatedParts.length; i++) {
     const part = translatedParts[i].part;
     const translated = translatedParts[i].result;
     const start = Math.max(0, startTime + Math.max(0, part.start));
-    const end = Math.max(start + 0.35, Math.min(startTime + duration, startTime + Math.max(part.start + 0.35, part.end)));
+    const end = Math.max(
+      start + 0.5,
+      Math.min(startTime + duration + 0.4, startTime + Math.max(part.start + 0.5, part.end)),
+    );
     if (!translated.translated) translatedAll = false;
     const cueText = cleanText(translated.text);
-    if (!cueText) continue;
-    const duplicate = state.track.cues.some(existing => Math.abs(existing.start - start) < 1.25 && Math.abs(existing.end - end) < 2.5);
+    if (!cueText || isWhisperHallucination(cueText)) continue;
+    const duplicate = state.track.cues.some(
+      (existing) =>
+        Math.abs(existing.start - start) < 1.0 &&
+        (existing.text === cueText || Math.abs(existing.end - end) < 1.6),
+    );
     if (duplicate) continue;
     state.track.cues.push({ start, end, text: cueText });
   }
-  state.track.label = translatedAll ? 'Automáticos (voz → español)' : 'Automáticos (voz; traducción parcial)';
-  state.track.lang = 'es';
+
+  state.track.label = translatedAll
+    ? "Automáticos (voz → español)"
+    : "Automáticos (voz; traducción parcial)";
+  state.track.lang = "es";
+  state.track.source = "asr";
   state.track.cues.sort((a, b) => a.start - b.start);
   writeCache(state, false);
-  if (state.video._captions && state.video._captions.update) state.video._captions.update(Number(state.video.currentTime) || 0);
+
+  const curTime =
+    typeof state.getCurrentTime === "function"
+      ? Number(state.getCurrentTime()) || 0
+      : Number(state.video && state.video.currentTime) || 0;
+  if (state.video._captions && state.video._captions.update) state.video._captions.update(curTime);
+
   if (!state.firstCueReady && state.track.cues.length) {
     state.firstCueReady = true;
-    if (typeof state.onTrack === 'function') {
-      try { state.onTrack(state.track); } catch (_) {}
+    if (typeof state.onTrack === "function") {
+      try {
+        state.onTrack(state.track);
+      } catch (_) {}
     }
-    notify(state, translatedAll ? 'Subtítulos automáticos en español activos.' : 'Reconocimiento activo; algunos textos quedaron en su idioma original.');
-  }
-}
-
-function attachTrack(video, state, cached) {
-  const layer = document.getElementById('subtitle-layer') || document.getElementById('player-subtitles');
-  if (!window.CollateralSubtitles || !layer) throw new Error('El reproductor no permite mostrar pistas externas.');
-  if (video._captions && typeof video._captions.select === 'function') {
-    state.manager = video._captions;
-  } else {
-    state.manager = window.CollateralSubtitles.create(video, layer, []);
-    video._captions = state.manager;
-    state.manager._selected = -1;
-    const originalSelect = state.manager.select;
-    state.manager.select = function (index) { state.manager._selected = Number(index); return originalSelect(index); };
-  }
-  const tracks = state.manager.tracks || (state.manager.tracks = []);
-  let existingIndex = -1;
-  for (let i = 0; i < tracks.length; i++) {
-    if (tracks[i] && tracks[i].generated && tracks[i].cacheId === state.cacheId) { existingIndex = i; break; }
-  }
-  if (existingIndex >= 0) {
-    state.track = tracks[existingIndex];
-    state.track.cues = cached || [];
-    state.track._index = existingIndex;
-  } else {
-    state.track = { generated: true, cacheId: state.cacheId, lang: 'es', label: 'Automáticos (voz → español)', format: 'vtt', cues: cached || [], _index: tracks.length };
-    tracks.push(state.track);
-  }
-  if (state.track.cues.length) {
-    state.manager.select(state.track._index);
-    if (typeof state.onTrack === 'function') state.onTrack(state.track);
+    notify(
+      state,
+      translatedAll
+        ? "Subtítulos automáticos rápidos activos."
+        : "Reconocimiento activo; algunos textos quedaron en su idioma original.",
+    );
   }
 }
 
@@ -240,105 +839,266 @@ function stopState(state, complete) {
   if (!state || !state.active) return;
   state.active = false;
   if (state.processor) state.processor.onaudioprocess = null;
-  try { if (state.source) state.source.disconnect(); } catch (_) {}
-  try { if (state.processor) state.processor.disconnect(); } catch (_) {}
-  try { if (state.silentGain) state.silentGain.disconnect(); } catch (_) {}
-  try { if (state.stream) state.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
-  try { if (state.audioContext && state.audioContext.close) state.audioContext.close(); } catch (_) {}
+  try {
+    if (state.source) state.source.disconnect();
+  } catch (_) {}
+  try {
+    if (state.processor) state.processor.disconnect();
+  } catch (_) {}
+  try {
+    if (state.silentGain) state.silentGain.disconnect();
+  } catch (_) {}
+  try {
+    if (state.stream) state.stream.getTracks().forEach((track) => track.stop());
+  } catch (_) {}
+  try {
+    if (state.audioContext && state.audioContext.close) state.audioContext.close();
+  } catch (_) {}
   if (state.video) {
-    state.video.removeEventListener('seeking', state.onSeeking);
-    state.video.removeEventListener('ended', state.onEnded);
-    state.video.removeEventListener('emptied', state.onReload);
-    state.video.removeEventListener('loadstart', state.onReload);
+    if (state.onSeeking) state.video.removeEventListener("seeking", state.onSeeking);
+    if (state.onEnded) state.video.removeEventListener("ended", state.onEnded);
+    if (state.onReload) {
+      state.video.removeEventListener("emptied", state.onReload);
+      state.video.removeEventListener("loadstart", state.onReload);
+    }
     sessions.delete(state.video);
   }
   writeCache(state, !!complete);
 }
 
-async function start(video, options) {
-  if (!video || typeof video.captureStream !== 'function' && typeof video.mozCaptureStream !== 'function') {
-    throw new Error('Este dispositivo no permite capturar el audio del reproductor. Los subtítulos originales siguen disponibles.');
+async function startLocalAsr(video, state) {
+  if (
+    state.isNativePlayer ||
+    (typeof video.captureStream !== "function" && typeof video.mozCaptureStream !== "function")
+  ) {
+    notify(state, "Sin subtítulos gratuitos en catálogo para este título.");
+    stopState(state, false);
+    return;
   }
+  if (video.isEncrypted || video.mediaKeys) {
+    notify(
+      state,
+      "Sin subtítulos en catálogo; el contenido protegido (DRM) no permite reconocimiento local.",
+    );
+    stopState(state, false);
+    return;
+  }
+
+  const stream = (video.captureStream || video.mozCaptureStream).call(video);
+  const audioTracks = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
+  if (!audioTracks.length) {
+    throw new Error("No se encontró subtítulo en catálogo ni se pudo capturar audio (CORS/DRM).");
+  }
+
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass)
+    throw new Error("Este navegador no ofrece Web Audio para reconocimiento local.");
+
+  const context = new AudioContextClass();
+  await context.resume();
+  const source = context.createMediaStreamSource(stream);
+  const processor = context.createScriptProcessor(4096, 1, 1);
+  const silentGain = context.createGain();
+  silentGain.gain.value = 0;
+  source.connect(processor);
+  processor.connect(silentGain);
+  silentGain.connect(context.destination);
+
+  state.stream = stream;
+  state.audioContext = context;
+  state.source = source;
+  state.processor = processor;
+  state.silentGain = silentGain;
+  state.sampleRate = context.sampleRate || 48000;
+
+  const minSamples = Math.floor(state.sampleRate * MIN_CHUNK_SECONDS);
+  const targetSamples = Math.floor(state.sampleRate * TARGET_CHUNK_SECONDS);
+  const maxSamples = Math.floor(state.sampleRate * MAX_CHUNK_SECONDS);
+
+  async function runNext() {
+    if (state.processing || !state.queue.length || !state.active) return;
+    state.processing = true;
+    const task = state.queue.shift();
+    try {
+      await processChunk(state, task.samples, task.start, task.duration);
+    } catch (error) {
+      console.warn("[X-SyEtv auto subtitles] chunk failed", error);
+      if (!state.errorNotified) {
+        state.errorNotified = true;
+        notify(state, "No se pudo procesar un fragmento; se continuará intentando.");
+      }
+    }
+    state.processing = false;
+    if (state.active && state.queue.length) runNext();
+  }
+
+  function flushBuffer() {
+    const samples = joinParts(state.parts, state.sampleCount);
+    const dur = samples.length / state.sampleRate;
+    const end = Math.max(0, Number(video.currentTime) || 0);
+    const startAt = Math.max(0, end - dur);
+    state.parts = [];
+    state.sampleCount = 0;
+    state.hasSpeech = false;
+    state.silentFrames = 0;
+    if (dur >= 1.5 && computeRms(samples) >= 0.004) {
+      while (state.queue.length >= 2) state.queue.shift(); // Prioriza siempre el audio en curso
+      state.queue.push({ samples, start: startAt, duration: dur });
+      runNext();
+    }
+  }
+
+  processor.onaudioprocess = (event) => {
+    if (!state.active || video.paused || video.seeking || video.ended) return;
+    const input = event.inputBuffer.getChannelData(0);
+    const rms = computeRms(input);
+
+    if (!state.hasSpeech) {
+      if (rms < VAD_SPEECH_RMS) return; // Descarta silencio puro antes de empezar a hablar
+      state.hasSpeech = true;
+    }
+
+    state.parts.push(new Float32Array(input));
+    state.sampleCount += input.length;
+
+    if (rms < VAD_PAUSE_RMS) state.silentFrames = (state.silentFrames || 0) + 1;
+    else state.silentFrames = 0;
+
+    const hitNaturalPause =
+      state.sampleCount >= minSamples && state.silentFrames >= VAD_PAUSE_FRAMES;
+    const hitTargetPause = state.sampleCount >= targetSamples && state.silentFrames >= 1;
+    const hitMaxCap = state.sampleCount >= maxSamples;
+
+    if (hitNaturalPause || hitTargetPause || hitMaxCap) flushBuffer();
+  };
+
+  state.onSeeking = () => {
+    state.parts = [];
+    state.sampleCount = 0;
+    state.hasSpeech = false;
+    state.silentFrames = 0;
+    state.queue = [];
+  };
+  state.onEnded = () => {
+    const last = state.track.cues[state.track.cues.length - 1];
+    const complete = Number(video.duration) > 0 && last && last.end >= Number(video.duration) - 60;
+    stopState(state, !!complete);
+  };
+  state.onReload = () => stopState(state, false);
+
+  video.addEventListener("seeking", state.onSeeking);
+  video.addEventListener("ended", state.onEnded, { once: true });
+  video.addEventListener("emptied", state.onReload, { once: true });
+  video.addEventListener("loadstart", state.onReload, { once: true });
+
+  notify(
+    state,
+    state.track.cues.length
+      ? "Continuando subtítulos rápidos desde este punto…"
+      : "Reconocimiento rápido en vivo preparado; aparecerán conforme hablen.",
+  );
+}
+
+async function start(video, options) {
+  if (!video) return;
   if (sessions.has(video)) return;
-  if (video.isEncrypted || video.mediaKeys) throw new Error('El contenido protegido (DRM) no permite reconocimiento local.');
+
   const opts = options || {};
-  const state = { video, active: true, onStatus: opts.onStatus, onTrack: opts.onTrack, cacheId: opts.cacheKey || opts.title || 'vod', sampleRate: 48000, parts: [], sampleCount: 0, processing: false, queue: [], firstCueReady: false };
+  const state = {
+    video,
+    active: true,
+    onStatus: opts.onStatus,
+    onTrack: opts.onTrack,
+    getCurrentTime: opts.getCurrentTime,
+    isNativePlayer: !!opts.isNativePlayer,
+    cacheId: opts.cacheKey || opts.title || "vod",
+    sampleRate: 48000,
+    parts: [],
+    sampleCount: 0,
+    hasSpeech: false,
+    silentFrames: 0,
+    processing: false,
+    queue: [],
+    firstCueReady: false,
+  };
   sessions.set(video, state);
+
   const cached = readCache(state.cacheId);
-  attachTrack(video, state, cached.cues);
+  attachTrack(video, state, cached, opts);
   if (cached.complete && cached.cues.length) {
     state.active = false;
     sessions.delete(video);
-    notify(state, 'Subtítulos automáticos recuperados de la caché.');
+    notify(
+      state,
+      cached.source === "catalog"
+        ? "Subtítulos de catálogo recuperados."
+        : "Subtítulos automáticos recuperados de la caché.",
+    );
     return;
   }
   if (cached.cues.length) state.firstCueReady = true;
-  try {
-    const stream = (video.captureStream || video.mozCaptureStream).call(video);
-    const audioTracks = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
-    if (!audioTracks.length) throw new Error('No se pudo capturar el audio de esta fuente. Puede estar bloqueado por CORS o DRM.');
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) throw new Error('Este navegador no ofrece Web Audio para el reconocimiento.');
-    const context = new AudioContextClass();
-    await context.resume();
-    const source = context.createMediaStreamSource(stream);
-    const processor = context.createScriptProcessor(4096, 1, 1);
-    const silentGain = context.createGain();
-    silentGain.gain.value = 0;
-    source.connect(processor);
-    processor.connect(silentGain);
-    silentGain.connect(context.destination);
-    state.stream = stream;
-    state.audioContext = context;
-    state.source = source;
-    state.processor = processor;
-    state.silentGain = silentGain;
-    state.sampleRate = context.sampleRate || 48000;
-    const targetSamples = Math.floor(state.sampleRate * CHUNK_SECONDS);
 
-    async function runNext() {
-      if (state.processing || !state.queue.length || !state.active) return;
-      state.processing = true;
-      const task = state.queue.shift();
-      try { await processChunk(state, task.samples, task.start, task.duration); }
-      catch (error) { console.warn('[X-SyEtv auto subtitles] chunk failed', error); if (!state.errorNotified) { state.errorNotified = true; notify(state, 'No se pudo procesar un fragmento; se continuará intentando.'); } }
-      state.processing = false;
-      if (state.active && state.queue.length) runNext();
+  try {
+    const candidates = await fetchCatalogCandidates(opts);
+    if (!state.active) return;
+
+    for (let i = 0; i < candidates.length; i++) {
+      if (!state.active) return;
+      try {
+        const rawText = await fetchTextSafe(candidates[i].sub.url, 9000);
+        if (!state.active) return;
+        const parsedCues = parseSubtitleText(rawText);
+        if (parsedCues && parsedCues.length >= 3) {
+          state.track.cues = parsedCues;
+          state.track.source = "catalog";
+          state.track.lang = candidates[i].isEnglish ? "en" : "es";
+          state.track.label = candidateLabel(candidates[i].sub, i, candidates[i].isEnglish);
+          state.track.url = candidates[i].sub.url;
+          registerAltCatalogTracks(state, candidates, i);
+          state.manager.select(state.track._index);
+          state.firstCueReady = true;
+          if (!candidates[i].isEnglish) writeCache(state, true);
+          if (typeof state.onTrack === "function") state.onTrack(state.track);
+          notify(
+            state,
+            candidates[i].isEnglish
+              ? "Subtítulos de catálogo cargados; traduciendo al español…"
+              : "Subtítulos gratuitos de catálogo listos.",
+          );
+          if (candidates[i].isEnglish) {
+            progressiveTranslateEnglishTrack(state, state.track).finally(() => {
+              state.active = false;
+              sessions.delete(video);
+            });
+          } else {
+            state.active = false;
+            sessions.delete(video);
+          }
+          return;
+        }
+      } catch (subErr) {
+        console.warn("[X-SyEtv auto subtitles] candidato de catálogo descartado:", subErr);
+      }
     }
 
-    processor.onaudioprocess = event => {
-      if (!state.active || video.paused || video.seeking || video.ended) return;
-      const input = event.inputBuffer.getChannelData(0);
-      state.parts.push(new Float32Array(input));
-      state.sampleCount += input.length;
-      while (state.sampleCount >= targetSamples) {
-        const all = joinParts(state.parts, state.sampleCount);
-        const samples = all.slice(0, targetSamples);
-        const remain = all.slice(targetSamples);
-        state.parts = remain.length ? [remain] : [];
-        state.sampleCount = remain.length;
-        const end = Math.max(0, Number(video.currentTime) || 0);
-        const startAt = Math.max(0, end - CHUNK_SECONDS);
-        if (state.queue.length < 2) state.queue.push({ samples, start: startAt, duration: CHUNK_SECONDS });
-        runNext();
-      }
-    };
-    state.onSeeking = () => { state.parts = []; state.sampleCount = 0; };
-    state.onEnded = () => {
-      const last = state.track.cues[state.track.cues.length - 1];
-      const complete = Number(video.duration) > 0 && last && last.end >= Number(video.duration) - 60;
-      stopState(state, !!complete);
-    };
-    state.onReload = () => stopState(state, false);
-    video.addEventListener('seeking', state.onSeeking);
-    video.addEventListener('ended', state.onEnded, { once: true });
-    video.addEventListener('emptied', state.onReload, { once: true });
-    video.addEventListener('loadstart', state.onReload, { once: true });
-    notify(state, cached.cues.length ? 'Continuando subtítulos automáticos desde el punto actual…' : 'Reconocimiento preparado. Se generarán subtítulos mientras avanza la película.');
+    if (!state.active) return;
+    await startLocalAsr(video, state);
   } catch (error) {
     stopState(state, false);
     throw error;
   }
+}
+
+async function loadTrack(video, track) {
+  if (!track || !track.url || !isAllowedCatalogUrl(track.url)) return false;
+  const text = await fetchTextSafe(track.url, 9000);
+  const parsed = parseSubtitleText(text);
+  if (!parsed || !parsed.length) throw new Error("Subtítulo vacío");
+  track.cues = parsed;
+  if (video && video._captions && typeof video._captions.select === "function") {
+    video._captions.select(track._index);
+  }
+  return true;
 }
 
 function stop(video) {
@@ -351,4 +1111,12 @@ function isRunning(video) {
   return !!(state && state.active);
 }
 
-window.XeAutoSubs = { start, stop, isRunning, version: '1.0.0' };
+window.XeAutoSubs = {
+  start,
+  stop,
+  isRunning,
+  loadTrack,
+  isAllowedCatalogUrl,
+  parseSubtitleText,
+  version: "2.0.0",
+};

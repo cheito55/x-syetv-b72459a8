@@ -588,6 +588,27 @@
     externalCaptions.select(idx);
     return true;
   }
+  function ensureExternalCaptions(){
+    if(!active||!window.CollateralSubtitles)return null;
+    if(!externalCaptions){
+      captionClock=captionClock||document.createElement('span');
+      captionClock.currentTime=Number(safely(function(){return av.getCurrentTime()/1000;},0))||0;
+      externalCaptions=window.CollateralSubtitles.create(captionClock,el('subtitle-layer')||el('player-subtitles'),[],{onStatus:function(message){if(message)showToast(message,4500);}});
+      var origSelect=externalCaptions.select;
+      externalCaptions._selected=-1;
+      externalCaptions.select=function(index){externalCaptions._selected=Number(index);return origSelect(index);};
+    }
+    return externalCaptions;
+  }
+  function selectExternalTrackIndex(index){
+    if(!active||!externalCaptions||!externalCaptions.tracks)return false;
+    var idx=Number(index);
+    if(isNaN(idx)||idx<0||idx>=externalCaptions.tracks.length)return false;
+    try{av&&av.setSilentSubtitle(true);}catch(_){}
+    currentSubtitle='external:'+idx;
+    externalCaptions.select(idx);
+    return true;
+  }
   // Registrar en fase de carga (antes de app.js) para no romper los botones del reproductor
   // ni el zapping existente cuando el panel de controles esta oculto.
   function tizenHwKey(e){
@@ -620,6 +641,9 @@
     getCurrentAudioTrack:function(){return currentAudio;},
     getCurrentSubtitleTrack:function(){return currentSubtitle;},
     selectExternalSubtitle:selectExternalSubtitle,
+    ensureExternalCaptions:ensureExternalCaptions,
+    selectExternalTrackIndex:selectExternalTrackIndex,
+    getExternalCaptions:function(){return externalCaptions;},
     errorString:errorText,
     setAudioTrack:setAudioTrack,
     setSubtitleTrack:setSubtitleTrack,
