@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="X-SyEtv">
 <link rel="apple-touch-icon" sizes="180x180" href="./pwa-icons/apple-touch-icon.png?i=3">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261210i">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261210j">
 <script>
   // Registro de errores de arranque (ES5 puro: tiene que correr en Chromium 69 / Tizen 5.5).
   // En TV, si algo falla al iniciar se muestra un aviso rojo temporal en pantalla en lugar de quedar en negro.
@@ -28,10 +28,13 @@
     var isTv = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|HbbTV|Maple|BRAVIA|Android\s?TV|AndroidTV|AFT[A-Z0-9]+|TV\s?Bro|TVBro|Chromecast|CrKey|\bTV\b/i.test(ua) ||
       /[?&]layout=tv\b/i.test(q) || /[?&]debug=1\b/.test(q);
     try { if (window.localStorage.getItem("xuper.layout_mode") === "tv") isTv = true; } catch (e) {}
-    var box = null, hideTimer = 0;
-    function show() {
+    var debug = /[?&]debug=1\b/.test(q), t0 = new Date().getTime(), box = null, hideTimer = 0;
+    // El cartel rojo es solo para fallos de arranque (primeros 60 s). Despues, y para promesas rechazadas,
+    // el error queda en window.__xuperErrors (y en consola) sin tapar la pantalla; con ?debug=1 se ve siempre.
+    function show(force) {
       try {
         if (!isTv) return;
+        if (!debug && !force && new Date().getTime() - t0 > 60000) return;
         if (!box) {
           box = document.createElement("div");
           box.id = "xe-boot-error";
@@ -48,32 +51,35 @@
         hideTimer = setTimeout(function () { if (box && box.parentNode) box.parentNode.removeChild(box); box = null; }, 120000);
       } catch (e) {}
     }
-    function add(text) {
+    function add(text, quiet) {
       if (window.__xuperErrors.length >= 20) window.__xuperErrors.shift();
       window.__xuperErrors.push(text);
       try { console.error("[Global Error]", text); } catch (e) {}
-      show();
+      if (!quiet || debug) show();
     }
     window.onerror = function (msg, url, line, col, err) {
       var f = url ? String(url).split("/").pop() : "inline";
       add(msg + " en " + f + ":" + line);
     };
     window.addEventListener("unhandledrejection", function (ev) {
-      var r = ev && ev.reason;
-      add("Promesa rechazada: " + (r && r.message ? r.message : r));
+      var r = ev && ev.reason, st = "";
+      try { if (r && r.stack) st = " @ " + String(r.stack).split("\n").slice(1, 3).join(" | ").replace(/\s+/g, " ").slice(0, 200); } catch (e) {}
+      add("Promesa rechazada: " + (r && r.message ? r.message : r) + st, true);
     });
     // Un <script> o <link> que no carga no dispara window.onerror: se captura aparte.
     window.addEventListener("error", function (ev) {
       var t = ev && ev.target;
       if (t && t !== window && (t.tagName === "SCRIPT" || t.tagName === "LINK")) {
-        add("No cargo " + String(t.src || t.href || "").split("?")[0].split("/").pop());
+        var file = String(t.src || t.href || "").split("?")[0].split("/").pop();
+        if (/\.mjs$/.test(file)) return; // subtitulos automaticos: es opcional, no es un fallo de arranque
+        add("No cargo " + file);
       }
     }, true);
     // Si la pantalla de inicio sigue puesta mucho despues, se avisa aunque no haya errores.
     setTimeout(function () {
       var sp = document.getElementById("splash-screen");
       if (sp && sp.style.display !== "none" && sp.className.indexOf("is-hidden") < 0) {
-        add("La pantalla de inicio sigue visible tras 25 s");
+        add("La pantalla de inicio sigue visible tras 25 s", false);
       }
     }, 25000);
   })();
@@ -646,47 +652,47 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 </script>
 
 <!-- Runtime Polyfills & Vendor Libraries -->
-<script src="core/media/xe-polyfill.js?v=20261210i"></script>
-<script src="core/media/xe-dom-shim.js?v=20261210i"></script>
-<script src="lib/xe-hls.min.js?v=20261210i"></script>
-<script src="lib/xe-crypto.min.js?v=20261210i"></script>
+<script src="core/media/xe-polyfill.js?v=20261210j"></script>
+<script src="core/media/xe-dom-shim.js?v=20261210j"></script>
+<script src="lib/xe-hls.min.js?v=20261210j"></script>
+<script src="lib/xe-crypto.min.js?v=20261210j"></script>
 
 <!-- Network, Auth, Catalog & Broadcast Core -->
-<script src="core/net/xe-env.js?v=20261210i"></script>
-<script src="core/net/xe-cipher.js?v=20261210i"></script>
-<script src="core/net/xe-relay.js?v=20261210i"></script>
-<script src="core/net/xe-net.js?v=20261210i"></script>
-<script src="core/net/xe-identity.js?v=20261210i"></script>
-<script src="core/net/xe-auth.js?v=20261210i"></script>
-<script src="core/net/xe-repository.js?v=20261210i"></script>
-<script src="core/net/xe-broadcast.js?v=20261210i"></script>
-<script src="core/net/xe-digest.js?v=20261210i"></script>
-<script src="core/net/xe-manifest.js?v=20261210i"></script>
+<script src="core/net/xe-env.js?v=20261210j"></script>
+<script src="core/net/xe-cipher.js?v=20261210j"></script>
+<script src="core/net/xe-relay.js?v=20261210j"></script>
+<script src="core/net/xe-net.js?v=20261210j"></script>
+<script src="core/net/xe-identity.js?v=20261210j"></script>
+<script src="core/net/xe-auth.js?v=20261210j"></script>
+<script src="core/net/xe-repository.js?v=20261210j"></script>
+<script src="core/net/xe-broadcast.js?v=20261210j"></script>
+<script src="core/net/xe-digest.js?v=20261210j"></script>
+<script src="core/net/xe-manifest.js?v=20261210j"></script>
 
 <!-- Media Transport & Playback Engines -->
-<script src="core/media/xe-system-scanner.js?v=20261210i"></script>
-<script src="core/media/xe-gateway.js?v=20261210i"></script>
-<script src="core/media/xe-byte-buffer.js?v=20261210i"></script>
-<script src="core/media/xe-audio-clock.js?v=20261210i"></script>
-<script src="core/media/xe-isobmff-mux.js?v=20261210i"></script>
-<script src="core/media/xe-track-mgr.js?v=20261210i"></script>
-<script src="core/media/xe-hevc-engine.js?v=20261210i"></script>
-<script src="core/media/xe-vod-engine.js?v=20261210i"></script>
-<script src="core/media/xe-tizen-av.js?v=20261210i"></script>
-<script src="core/media/xe-live-engine.js?v=20261210i"></script>
-<script src="core/media/xe-watch-state.js?v=20261210i"></script>
+<script src="core/media/xe-system-scanner.js?v=20261210j"></script>
+<script src="core/media/xe-gateway.js?v=20261210j"></script>
+<script src="core/media/xe-byte-buffer.js?v=20261210j"></script>
+<script src="core/media/xe-audio-clock.js?v=20261210j"></script>
+<script src="core/media/xe-isobmff-mux.js?v=20261210j"></script>
+<script src="core/media/xe-track-mgr.js?v=20261210j"></script>
+<script src="core/media/xe-hevc-engine.js?v=20261210j"></script>
+<script src="core/media/xe-vod-engine.js?v=20261210j"></script>
+<script src="core/media/xe-tizen-av.js?v=20261210j"></script>
+<script src="core/media/xe-live-engine.js?v=20261210j"></script>
+<script src="core/media/xe-watch-state.js?v=20261210j"></script>
 
 <!-- Local Store & Runtime Configuration -->
-<script src="store/xe-vod-index.js?v=20261210i"></script>
-<script src="store/xe-featured-index.js?v=20261210i"></script>
-<script src="store/xe-live-index.js?v=20261210i"></script>
-<script src="store/xe-runtime-cfg.js?v=20261210i"></script>
+<script src="store/xe-vod-index.js?v=20261210j"></script>
+<script src="store/xe-featured-index.js?v=20261210j"></script>
+<script src="store/xe-live-index.js?v=20261210j"></script>
+<script src="store/xe-runtime-cfg.js?v=20261210j"></script>
 
 <!-- Shell Bridge & Controller -->
-<script src="core/shell/xe-bridge.js?v=20261210i"></script>
-<script src="core/shell/xe-controller.js?v=20261210i"></script>
-<script src="core/shell/xe-tv-pwa.js?v=20261210i"></script>
+<script src="core/shell/xe-bridge.js?v=20261210j"></script>
+<script src="core/shell/xe-controller.js?v=20261210j"></script>
+<script src="core/shell/xe-tv-pwa.js?v=20261210j"></script>
 <!-- Optional local VOD speech recognition; model/library are downloaded only after user activation. -->
-<script type="module" src="core/media/xe-auto-subs.mjs?v=20261210i"></script>
+<script type="module" src="core/media/xe-auto-subs.mjs?v=20261210j"></script>
 </body>
 </html>

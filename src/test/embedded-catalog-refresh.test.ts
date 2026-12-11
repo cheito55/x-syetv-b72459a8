@@ -8,7 +8,8 @@ type Item = { id: string; category?: string; _catOrder?: Record<string, number> 
 type HomeReply = { returnValue?: boolean; items?: Item[]; fallback?: boolean; shelves?: Array<{ name: string; ids: string[] }> };
 
 /** Carga N() y sus ayudantes tal cual están en el controlador, con un portal simulado. */
-function load(opts: { u: Item[]; replies: Record<string, HomeReply | "error"> }) {
+function load(opts: { u: Item[]; replies: Record<string, HomeReply | "error">; screen?: string }) {
+  const ke = { screen: opts.screen || "home" };
   const start = controller.indexOf("function N(){");
   const end = controller.indexOf("function xeCatalogSig()");
   expect(start).toBeGreaterThan(0);
@@ -41,11 +42,12 @@ function load(opts: { u: Item[]; replies: Record<string, HomeReply | "error"> })
     "xeShelves",
     "xeSaveShelves",
     "window",
+    "ke",
     `${source}; return { N: N, keep: xeKeepRootFromCurrent };`,
   );
   const shelves: Record<string, unknown> = {};
-  const api = factory(opts.u, y, D, (e: Record<string, Item[]>) => applied.push(e), () => roots, fakeTimeout, shelves, () => {}, {});
-  return { ...api, timers, applied, y, shelves };
+  const api = factory(opts.u, y, D, (e: Record<string, Item[]>) => applied.push(e), () => roots, fakeTimeout, shelves, () => {}, {}, ke);
+  return { ...api, timers, applied, y, shelves, ke };
 }
 
 const live = (ids: string[]): HomeReply => ({ returnValue: true, items: ids.map((id) => ({ id })) });
@@ -111,6 +113,16 @@ describe("Inicio: el catálogo del portal se actualiza de verdad", () => {
     expect(t.applied[0].movies.map((i: Item) => i.id)).toEqual(["m-a", "m-b"]); // orden guardado, sin «fabrica»
     expect(t.applied[0].series.map((i: Item) => i.id)).toEqual(["s1"]);
     expect(t.timers.map((x: { ms: number }) => x.ms)).toEqual([30_000]);
+  });
+
+  it("no actualiza el catálogo mientras se reproduce: espera 30 s y lo intenta de nuevo (máx. 6 veces)", () => {
+    const t = load({ u: [], replies: { movies: { returnValue: true, items: [{ id: "1" }] } }, screen: "player" });
+    t.N();
+    expect(t.y.refreshing).toBe(false);
+    expect(t.timers.map((x) => x.ms)).toEqual([30000]);
+    t.ke.screen = "home";
+    t.timers[0].fn();
+    expect(t.applied.length).toBeGreaterThan(0);
   });
 
   it("reintenta cada vez más espaciado y se detiene tras 4 intentos", () => {

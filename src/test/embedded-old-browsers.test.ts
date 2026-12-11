@@ -117,13 +117,31 @@ describe("compatibilidad con Chromium 69 (Samsung Tizen 5.5)", () => {
       expect(win.__xuperErrors).toEqual(["Unexpected token en x.js?v=1:7"]);
     });
 
-    it("captura promesas rechazadas y scripts que no cargan", () => {
+    it("un script que no carga sí muestra el cartel; una promesa rechazada solo se registra (con su origen)", () => {
       const { win, appended, listeners } = boot(TIZEN_UA);
-      listeners.unhandledrejection[0]({ reason: new Error("sin red") });
+      const err = new Error("sin red");
+      err.stack = "Error: sin red\n    at fetchShelf (xe-bridge.js:10:5)\n    at run (xe-controller.js:3:1)";
+      listeners.unhandledrejection[0]({ reason: err });
+      expect(appended).toHaveLength(0);
       listeners.error[0]({ target: { tagName: "SCRIPT", src: "http://tv/app/core/y.js?v=2" } });
-      expect(String(appended[0].textContent)).toContain("Promesa rechazada: sin red");
+      expect(appended).toHaveLength(1);
       expect(String(appended[0].textContent)).toContain("No cargo y.js");
-      expect((win.__xuperErrors as string[]).length).toBe(2);
+      const errs = win.__xuperErrors as string[];
+      expect(errs).toHaveLength(2);
+      expect(errs[0]).toContain("Promesa rechazada: sin red");
+      expect(errs[0]).toContain("xe-bridge.js:10:5");
+    });
+
+    it("un módulo opcional (.mjs) que no carga no dispara el cartel", () => {
+      const { appended, listeners } = boot(TIZEN_UA);
+      listeners.error[0]({ target: { tagName: "SCRIPT", src: "http://tv/app/core/media/xe-auto-subs.mjs?v=1" } });
+      expect(appended).toHaveLength(0);
+    });
+
+    it("con ?debug=1 también muestra las promesas rechazadas", () => {
+      const { appended, listeners } = boot(DESKTOP_UA, "?debug=1");
+      listeners.unhandledrejection[0]({ reason: new Error("x") });
+      expect(appended).toHaveLength(1);
     });
 
     it("en PC solo registra el error, sin tapar la pantalla", () => {
@@ -131,6 +149,106 @@ describe("compatibilidad con Chromium 69 (Samsung Tizen 5.5)", () => {
       (win.onerror as (...a: unknown[]) => void)("boom", "", 1, 1);
       expect(appended).toHaveLength(0);
       expect(win.__xuperErrors).toEqual(["boom en inline:1"]);
+    });
+  });
+});
+
+describe("tarjetas del inicio en Chromium 69", () => {
+  const css = readFileSync("public/app/styles/xe-theme.css", "utf8");
+  const start = css.lastIndexOf("@supports not (aspect-ratio: 1 / 1) {");
+  const block = css.slice(start);
+
+  it("el bloque de respaldo existe, va al final y usa medidas fijas 2:3 sin funciones ni gap nuevos", () => {
+    expect(start).toBeGreaterThan(0);
+    expect(block).toContain("width: 248px !important");
+    expect(block).toContain("height: 372px !important");
+    expect(block).toContain("margin-right: 24px !important");
+    expect(block).toContain("gap: 0 !important");
+    expect(block).toContain("overflow: hidden !important");
+    expect(block).toContain("min-height: 442px");
+    expect(block.slice(block.indexOf("{") + 1)).not.toMatch(/clamp\(|(^|[^-a-z])(min|max)\(|aspect-ratio\s*:|(^|[\s;{])inset\s*:|dvh/);
+    expect(block).not.toMatch(/(^|[\s;{])gap:\s*[1-9]/);
+  });
+
+  it("no toca el móvil", () => {
+    expect(block).not.toContain("xe-mobile");
+  });
+
+  describe("carga de portadas", () => {
+    const ctl = readFileSync("public/app/core/shell/xe-controller.js", "utf8");
+    const src = ctl.slice(ctl.indexOf("var xeNativeLazyImg"), ctl.indexOf("function Ze(e, t, skipLiveAutoplay)"));
+
+    const make = (opts: { native: boolean; io: boolean }) => {
+      const observed: Array<Record<string, unknown>> = [];
+      let cb: (e: unknown[]) => void = () => {};
+      const win: Record<string, unknown> = {};
+      function IO(this: unknown, fn: (e: unknown[]) => void) {
+        cb = fn;
+      }
+      IO.prototype.observe = (el: Record<string, unknown>) => observed.push(el);
+      IO.prototype.unobserve = () => {};
+      const HTMLImg = function () {} as unknown as { prototype: Record<string, unknown> };
+      if (opts.native) HTMLImg.prototype.loading = "";
+      const factory = new Function(
+        "xeSafeUrl",
+        "HTMLImageElement",
+        "IntersectionObserver",
+        `${src}; return {enqueueCatalogImg:enqueueCatalogImg};`,
+      );
+      const api = factory((u: string) => u, HTMLImg, opts.io ? IO : undefined);
+      return { api, observed, fire: (els: unknown[]) => cb(els) };
+    };
+    const card = (n: number) => {
+      const imgs: Array<Record<string, unknown>> = [];
+      let prev: Record<string, unknown> | null = null;
+      for (let i = 0; i < n; i++) {
+        const img: Record<string, unknown> = { src: "" };
+        const poster: Record<string, unknown> = { nextSibling: null, querySelector: () => img };
+        img.parentNode = poster;
+        if (prev) prev.nextSibling = poster;
+        prev = poster;
+        imgs.push(img);
+      }
+      return imgs;
+    };
+
+    it("en Chromium sin loading=lazy solo baja la portada visible y las 3 siguientes", () => {
+      const { api, observed, fire } = make({ native: false, io: true });
+      const imgs = card(8);
+      imgs.forEach((im, i) => api.enqueueCatalogImg(im, "http://p/" + i + ".jpg", false));
+      expect(imgs.every((im) => im.src === "")).toBe(true);
+      expect(observed).toHaveLength(8);
+      fire([{ isIntersecting: true, target: imgs[0] }]);
+      expect(imgs.map((im) => im.src)).toEqual([
+        "http://p/0.jpg",
+        "http://p/1.jpg",
+        "http://p/2.jpg",
+        "http://p/3.jpg",
+        "",
+        "",
+        "",
+        "",
+      ]);
+    });
+
+    it("sin IntersectionObserver carga todo como antes; con loading nativo no usa observer", () => {
+      const a = make({ native: false, io: false });
+      const [x] = card(1);
+      a.api.enqueueCatalogImg(x, "http://p/x.jpg", false);
+      expect(x.src).toBe("http://p/x.jpg");
+      const b = make({ native: true, io: true });
+      const [y] = card(1);
+      b.api.enqueueCatalogImg(y, "http://p/y.jpg", false);
+      expect(y.src).toBe("http://p/y.jpg");
+      expect(b.observed).toHaveLength(0);
+    });
+
+    it("las portadas prioritarias (eager) cargan de inmediato", () => {
+      const { api, observed } = make({ native: false, io: true });
+      const [z] = card(1);
+      api.enqueueCatalogImg(z, "http://p/z.jpg", true);
+      expect(z.src).toBe("http://p/z.jpg");
+      expect(observed).toHaveLength(0);
     });
   });
 });

@@ -14353,3 +14353,57 @@ html.xe-device-pc .carousel-track,
 html.xe-device-pc .carousel-section .carousel-track {
   padding: 10px 24px 24px 12px !important;
 }
+
+/* =============================================================================
+   Navegadores viejos (Samsung Tizen 5.5 = Chromium 69; también Chromium < 88)
+   Las reglas de TV/PC de arriba dimensionan las tarjetas con clamp() + aspect-ratio + height:auto
+   y el espacio con gap en flex. Un navegador que no las entiende las ignora: la tarjeta quedaba
+   con alto 0 (sin portada) y el título de la tarjeta subía encima del título de la fila.
+   Aquí van medidas fijas en px (2:3), margin en vez de gap y alto mínimo en filas y pistas.
+   @supports hace que los navegadores modernos ignoren todo este bloque. */
+@supports not (aspect-ratio: 1 / 1) {
+  html.xe-device-tv .carousel-section,
+  html.xe-device-pc .carousel-section {
+    min-height: 442px !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  html.xe-device-tv .carousel-track,
+  html.xe-device-tv .carousel-section .carousel-track,
+  html.xe-device-pc .carousel-track,
+  html.xe-device-pc .carousel-section .carousel-track {
+    gap: 0 !important;
+    min-height: 394px !important;
+    box-sizing: border-box !important;
+  }
+  html.xe-device-tv .carousel-item,
+  html.xe-device-tv .carousel-section .carousel-item,
+  html.xe-device-pc .carousel-item,
+  html.xe-device-pc .carousel-section .carousel-item {
+    -webkit-box-flex: 0 !important;
+    flex: 0 0 248px !important;
+    width: 248px !important;
+    min-width: 248px !important;
+    height: 372px !important;
+    min-height: 372px !important;
+    margin-right: 24px !important;
+    margin-bottom: 0 !important;
+    background-color: #1a1e28 !important;
+    will-change: auto !important;
+  }
+  html.xe-device-tv .carousel-item:last-child,
+  html.xe-device-pc .carousel-item:last-child {
+    margin-right: 0 !important;
+  }
+  html.xe-device-tv .carousel-item .p-img,
+  html.xe-device-pc .carousel-item .p-img {
+    background-color: #242c40;
+  }
+  @media (min-width: 1200px) {
+    html.xe-device-tv .carousel-section,
+    html.xe-device-pc .carousel-section {
+      padding-left: 52px !important;
+      padding-right: 46px !important;
+    }
+  }
+}
