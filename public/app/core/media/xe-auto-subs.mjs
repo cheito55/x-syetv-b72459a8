@@ -23,6 +23,7 @@ const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 const TARGET_RATE = 16000;
 
 const sessions = new WeakMap();
+const resolvedMemoryCache = new Map();
 let pipelinePromise = null;
 
 function notify(state, message) {
@@ -353,7 +354,7 @@ function scoreSubtitleCandidate(sub, opts) {
   const rel = (String(sub.movieReleaseName || "") + " " + fileName).toLowerCase();
   let score = 0;
 
-  if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|latino)/.test(lang) || /\blatino\b/.test(rel)) {
+  if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|spl|latino)/.test(lang) || /\blatino\b/.test(rel)) {
     score = 320;
   } else if (/^(spa|es|es-es|castellano|esp|spanish)$/.test(lang)) {
     score = 220;
@@ -379,7 +380,7 @@ function candidateLabel(sub, index, isTranslatedFromEn) {
     .replace(/_/g, "-");
   const num = index > 0 ? " #" + (index + 1) : "";
   if (isTranslatedFromEn) return "Catálogo · Inglés → español" + num;
-  if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|latino)/.test(lang))
+  if (/^(es-(419|mx|ar|co|pe|cl|lat)|esl|spl|latino)/.test(lang))
     return "Catálogo · Español Latino" + num;
   if (/^es-es|castellano/.test(lang)) return "Catálogo · Español" + num;
   return "Catálogo · Español" + num;
@@ -473,6 +474,17 @@ async function translateToSpanish(text) {
       const data = await response.json();
       if (data && data.translatedText)
         return { text: String(data.translatedText), translated: true };
+    }
+  } catch (_) {}
+  try {
+    const mmUrl =
+      "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(clean.slice(0, 480)) + "&langpair=en|es";
+    const response = await fetchWithTimeout(mmUrl, { method: "GET", mode: "cors" }, 7000);
+    if (response.ok) {
+      const data = await response.json();
+      const tr = data && data.responseData && data.responseData.translatedText;
+      if (tr && !/MYMEMORY WARNING/i.test(String(tr)))
+        return { text: String(tr).trim(), translated: true };
     }
   } catch (_) {}
   return { text: clean, translated: false };
@@ -576,7 +588,10 @@ function attachTrack(video, state, cached, options) {
   } else if (video._captions && typeof video._captions.select === "function") {
     state.manager = video._captions;
   } else {
-    state.manager = window.CollateralSubtitles.create(video, layer, []);
+    state.manager = window.CollateralSubtitles.create(video, layer, [], {
+      getCurrentTime: options && options.getCurrentTime,
+      onStatus: options && options.onStatus,
+    });
     video._captions = state.manager;
     state.manager._selected = -1;
     const originalSelect = state.manager.select;
@@ -621,8 +636,15 @@ function attachTrack(video, state, cached, options) {
   }
 
   if (state.track.cues.length) {
-    state.manager.select(state.track._index);
     if (typeof state.onTrack === "function") state.onTrack(state.track);
+    state.manager.select(state.track._index);
+    if (typeof state.manager.update === "function") {
+      const curT =
+        typeof state.getCurrentTime === "function"
+          ? Number(state.getCurrentTime()) || 0
+          : Number(video && video.currentTime) || 0;
+      state.manager.update(curT);
+    }
   }
 }
 
@@ -884,10 +906,19 @@ async function startLocalAsr(video, state) {
     return;
   }
 
-  const stream = (video.captureStream || video.mozCaptureStream).call(video);
+  let stream;
+  try {
+    stream = (video.captureStream || video.mozCaptureStream).call(video);
+  } catch (_captureErr) {
+    notify(state, "Sin subtítulos en catálogo para este título; el servidor del vídeo impide captura local.");
+    stopState(state, false);
+    return;
+  }
   const audioTracks = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
   if (!audioTracks.length) {
-    throw new Error("No se encontró subtítulo en catálogo ni se pudo capturar audio (CORS/DRM).");
+    notify(state, "Sin subtítulos en catálogo para este título; no se detectó audio capturable.");
+    stopState(state, false);
+    return;
   }
 
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -895,7 +926,15 @@ async function startLocalAsr(video, state) {
     throw new Error("Este navegador no ofrece Web Audio para reconocimiento local.");
 
   const context = new AudioContextClass();
-  await context.resume();
+  if (context.state === "suspended" && typeof context.resume === "function") {
+    await Promise.race([context.resume().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 500))]);
+    if (context.state === "suspended") {
+      const resumeCtx = () => { try { context.resume().catch(() => {}); } catch (_) {} };
+      document.addEventListener("pointerdown", resumeCtx, { once: true });
+      document.addEventListener("keydown", resumeCtx, { once: true });
+      video.addEventListener("playing", resumeCtx, { once: true });
+    }
+  }
   const source = context.createMediaStreamSource(stream);
   const processor = context.createScriptProcessor(4096, 1, 1);
   const silentGain = context.createGain();
@@ -1001,7 +1040,12 @@ async function startLocalAsr(video, state) {
 
 async function start(video, options) {
   if (!video) return;
-  if (sessions.has(video)) return;
+  const existingSession = sessions.get(video);
+  if (existingSession) {
+    const detached = !existingSession.isNativePlayer && existingSession.manager && video._captions !== existingSession.manager;
+    if (!detached) return;
+    stopState(existingSession, false);
+  }
 
   const opts = options || {};
   const state = {
@@ -1023,7 +1067,8 @@ async function start(video, options) {
   };
   sessions.set(video, state);
 
-  const cached = readCache(state.cacheId);
+  const memHit = resolvedMemoryCache.get(state.cacheId);
+  const cached = (memHit && memHit.cues && memHit.cues.length) ? memHit : readCache(state.cacheId);
   attachTrack(video, state, cached, opts);
   if (cached.complete && cached.cues.length) {
     state.active = false;
@@ -1055,10 +1100,25 @@ async function start(video, options) {
           state.track.label = candidateLabel(candidates[i].sub, i, candidates[i].isEnglish);
           state.track.url = candidates[i].sub.url;
           registerAltCatalogTracks(state, candidates, i);
-          state.manager.select(state.track._index);
           state.firstCueReady = true;
-          if (!candidates[i].isEnglish) writeCache(state, true);
+          if (!candidates[i].isEnglish) {
+            writeCache(state, true);
+            resolvedMemoryCache.set(state.cacheId, {
+              cues: parsedCues,
+              complete: true,
+              label: state.track.label,
+              source: "catalog",
+            });
+          }
           if (typeof state.onTrack === "function") state.onTrack(state.track);
+          state.manager.select(state.track._index);
+          if (typeof state.manager.update === "function") {
+            const curTime =
+              typeof state.getCurrentTime === "function"
+                ? Number(state.getCurrentTime()) || 0
+                : Number(video && video.currentTime) || 0;
+            state.manager.update(curTime);
+          }
           notify(
             state,
             candidates[i].isEnglish

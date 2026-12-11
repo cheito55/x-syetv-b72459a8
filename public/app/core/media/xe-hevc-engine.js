@@ -249,7 +249,7 @@
     video.addEventListener('seeking',s.onSeeking);
     active=s;
   }
-  function dispose(){
+  function dispose(preserveGenerated){
     var s=active;if(!s)return;if(w.CactusProgress)w.CactusProgress.suspend();active=null;s.ended=true;
     if(s.cancelStart)s.cancelStart();
     if(s.cancelResume)s.cancelResume();
@@ -257,7 +257,8 @@
     if(s.onKey)d.removeEventListener('keydown',s.onKey,false);
     if(s.onSeeking&&s.video)s.video.removeEventListener('seeking',s.onSeeking);
     if(s.video&&s.video._cactusAudio===s.audioAdapter)s.video._cactusAudio=null;
-    if(s.video&&s.video._captions){s.video._captions.destroy();s.video._captions=null;}
+    var keepGen=preserveGenerated&&s.video&&s.video._captions&&Array.isArray(s.video._captions.tracks)&&s.video._captions.tracks.some(function(t){return t&&t.generated;});
+    if(s.video&&s.video._captions&&!keepGen){s.video._captions.destroy();s.video._captions=null;}
     if(s.ms&&s.ms.readyState==='open')try{s.ms.endOfStream();}catch(e){}
     if(s.video){try{s.video.pause();s.video.removeAttribute('src');s.video.load();s.video.muted=s.oldMuted;}catch(e){}}
     if(s.url)try{URL.revokeObjectURL(s.url);}catch(e){}
@@ -277,7 +278,7 @@
         console.warn('[CactusHEVC] MSE no admite ' + video.codec + ', activando adaptador H.264 universal...');
         w.__browserNoHevcMse = true;
         s.source.transcodeH264 = true;
-        dispose();
+        dispose(true);
         return s.legacyStart(s.source, info);
       }
       throw Error('Este navegador no admite el códec en MSE ('+video.codec+').');

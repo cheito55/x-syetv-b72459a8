@@ -54,9 +54,17 @@
    var trackCues={},selected=-1,activeCue=null,currentXhr=null;
    var isHtmlMedia=!!(clockOrMedia&&typeof clockOrMedia.paused==='boolean');
    var playbackStarted=!isHtmlMedia||(!clockOrMedia.paused&&Number(clockOrMedia.readyState)>=2);
-   function onPlaying(){playbackStarted=true;update((clockOrMedia&&clockOrMedia.currentTime)||0);}
+   function currentClockTime(){
+    if(options&&typeof options.getCurrentTime==="function")return Number(options.getCurrentTime())||0;
+    return (clockOrMedia&&Number(clockOrMedia.currentTime))||0;
+   }
+   function syncPlaybackStarted(){
+    if(isHtmlMedia&&!playbackStarted&&clockOrMedia&&(!clockOrMedia.paused||Number(clockOrMedia.currentTime)>0)&&Number(clockOrMedia.readyState)>=2){playbackStarted=true;}
+   }
+   function onPlaying(){playbackStarted=true;update(currentClockTime());}
    function onMediaReset(){playbackStarted=false;activeCue=null;if(layer){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}}
    function update(time){
+    syncPlaybackStarted();
     if(selected<0||!layer||window.__subtitlesEnabled===false||(isHtmlMedia&&!playbackStarted)){
      if(layer&&(layer.innerHTML!==''||!layer.hidden||layer.style.display!=='none')){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
      activeCue=null;
@@ -90,8 +98,7 @@
     }
    }
    function onTimeUpdate(){
-    var t=(clockOrMedia&&clockOrMedia.currentTime)||0;
-    update(t);
+    update(currentClockTime());
    }
    if(clockOrMedia&&clockOrMedia.addEventListener){
     clockOrMedia.addEventListener('timeupdate',onTimeUpdate);
@@ -99,8 +106,7 @@
     if(isHtmlMedia){clockOrMedia.addEventListener('playing',onPlaying);clockOrMedia.addEventListener('loadstart',onMediaReset);clockOrMedia.addEventListener('emptied',onMediaReset);}
    }
    var tickInterval=setInterval(function(){
-    var t=(clockOrMedia&&Number(clockOrMedia.currentTime))||0;
-    update(t);
+    update(currentClockTime());
    },200);
    function select(index){
     index=Number(index);
@@ -111,15 +117,16 @@
      return;
     }
     window.__subtitlesEnabled=true;
+    syncPlaybackStarted();
     selected=index;
     var tr=tracks[index];
     if(tr&&Array.isArray(tr.cues)){
      trackCues[index]=tr.cues;
-     update((clockOrMedia&&clockOrMedia.currentTime)||0);
+     update(currentClockTime());
      return;
     }
     if(trackCues[index]){
-     update((clockOrMedia&&clockOrMedia.currentTime)||0);
+     update(currentClockTime());
      return;
     }
     if(tr&&tr.url){
@@ -256,7 +263,11 @@
   }
   return choice;
  }
+ function hasGeneratedCaptions(video){
+  return !!(video&&video._captions&&Array.isArray(video._captions.tracks)&&video._captions.tracks.some(function(t){return t&&t.generated;}));
+ }
  function attach(video,tracks,onStatus,preferredLanguage){
+  if((!tracks||!tracks.length)&&hasGeneratedCaptions(video))return video._captions;
   if(video._captions){video._captions.destroy();video._captions=null;}
   var layer=d.getElementById('subtitle-layer')||d.getElementById('player-subtitles');
   if(!layer||!w.CollateralSubtitles||!tracks||!tracks.length)return null;

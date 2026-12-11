@@ -397,24 +397,25 @@
     };
     panel.appendChild(ub);
   }
-  function stop() {
+  function stop(preserveGenerated) {
     restoreScreenSaver();
     clearUnmutePrompt();
     var hEl=d.getElementById('cactus-vod-hint');if(hEl&&hEl.parentNode)hEl.parentNode.removeChild(hEl);
     var spEl=d.getElementById('screen-player')||d.getElementById('player');
     if(spEl)spEl.classList.remove('cactus-browser-vod');
     d.documentElement.classList.remove('modal-open');
-    if(w.CactusHEVC && w.CactusHEVC.stop) w.CactusHEVC.stop();
+    if(w.CactusHEVC && w.CactusHEVC.stop) w.CactusHEVC.stop(preserveGenerated);
     if(!current)return;
     var s=current;s.stopped=true;if(s._startTimer){clearTimeout(s._startTimer);s._startTimer=null;}if(w.CactusProgress)w.CactusProgress.suspend();current=null;
-    try{w.XuperRelay.destroyHls(s.video);s.hls=null;if(s.video._captions){s.video._captions.destroy();s.video._captions=null;}}catch(_){}
+    var keepGen=preserveGenerated&&s.video&&s.video._captions&&Array.isArray(s.video._captions.tracks)&&s.video._captions.tracks.some(function(t){return t&&t.generated;});
+    try{w.XuperRelay.destroyHls(s.video);s.hls=null;if(s.video._captions&&!keepGen){s.video._captions.destroy();s.video._captions=null;}}catch(_){}
     d.removeEventListener('keydown',s.onKey,false);
     try{s.video.pause();s.video.removeAttribute('src');s.video.load();}catch(_){}
     if(s.panel){s.panel.classList.remove('cactus-browser-vod');}
     if(s.status)s.status.textContent='';
   }
   function start(player,info) {
-    stop();
+    stop(true);
     if (player.transcodeH264 && !w.XuperRelay.transcodeBase()) return Promise.reject(Error('Este navegador no admite HEVC y no hay un servicio de conversión configurado.'));
     keepScreenOn();
     if(!w.Hls||!w.Hls.isSupported())return Promise.reject(Error('MSE/Hls.js no está disponible en este televisor.'));
