@@ -24,7 +24,11 @@ function fakeStorage(initial: Record<string, string> = {}) {
 }
 
 describe("Respaldo de subtítulos automáticos (opcional)", () => {
-  function helpers(storage: ReturnType<typeof fakeStorage>, win: Record<string, unknown>, nativeTracks: unknown[]) {
+  function helpers(
+    storage: ReturnType<typeof fakeStorage>,
+    win: Record<string, unknown>,
+    nativeTracks: unknown[],
+  ) {
     const calls: string[] = [];
     const toasts: string[] = [];
     const factory = new Function(
@@ -47,7 +51,12 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
       storage,
       win,
       video,
-      { playerMode: "vod", playerItem: { id: "pelicula-1", title: "Película" }, playerEpisode: null, playback: {} },
+      {
+        playerMode: "vod",
+        playerItem: { id: "pelicula-1", title: "Película" },
+        playerEpisode: null,
+        playback: {},
+      },
       (nativeOnly?: boolean) => (nativeOnly ? nativeTracks : nativeTracks),
       (message: string) => toasts.push(message),
       calls,
@@ -86,7 +95,11 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
 
   it("arranca solo si el interruptor está activo y el video no trae subtítulos", () => {
     const calls: string[] = [];
-    const { api } = helpers(fakeStorage({ xuper_auto_subs_enabled: "true" }), { XeAutoSubs: engine(calls) }, []);
+    const { api } = helpers(
+      fakeStorage({ xuper_auto_subs_enabled: "true" }),
+      { XeAutoSubs: engine(calls) },
+      [],
+    );
     api.xeAutoSubsStart();
     expect(calls).toContain("start");
   });
@@ -116,7 +129,10 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
 
   it("el diálogo Idioma y subtítulos tiene el interruptor, apagado de inicio", () => {
     expect(html).toContain('id="dps-row-autosubs"');
-    const row = html.slice(html.indexOf('id="dps-row-autosubs"'), html.indexOf('id="dps-row-size"'));
+    const row = html.slice(
+      html.indexOf('id="dps-row-autosubs"'),
+      html.indexOf('id="dps-row-size"'),
+    );
     expect(row).toContain('id="dps-autosubs-switch"');
     expect(row).toContain(">OFF<");
     expect(controller).toContain('"dps-row-lang","dps-row-autosubs","dps-row-size"');
@@ -125,6 +141,32 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
   it("la sección IDIOMA del reproductor ofrece el mismo interruptor", () => {
     expect(controller).toContain("xeAppendPsvAutoSubs(row)");
     expect(controller).toContain('btn.id="psv-btn-autosubs"');
+  });
+
+  it("permite el respaldo en VOD sin captureStream (TV/iOS) para usar catálogo gratuito", () => {
+    const calls: string[] = [];
+    const { api, video } = helpers(
+      fakeStorage({ xuper_auto_subs_enabled: "true" }),
+      { XeAutoSubs: engine(calls) },
+      [],
+    );
+    delete (video as { captureStream?: unknown }).captureStream;
+    expect(api.xeAutoSubsCapable()).toBe(true);
+    api.xeAutoSubsStart();
+    expect(calls).toContain("start");
+  });
+
+  it("xe-auto-subs combina catálogo gratuito (OpenSubtitles/Cinemeta) y ASR rápido con VAD y q8", () => {
+    const autoSubs = readFileSync("public/app/core/media/xe-auto-subs.mjs", "utf8");
+    const tizenAv = readFileSync("public/app/core/media/xe-tizen-av.js", "utf8");
+    expect(autoSubs).toContain("https://opensubtitles-v3.strem.io/subtitles/");
+    expect(autoSubs).toContain("https://v3-cinemeta.strem.io/catalog/");
+    expect(autoSubs).toContain("isAllowedCatalogUrl");
+    expect(autoSubs).toContain("TARGET_CHUNK_SECONDS = 4.5");
+    expect(autoSubs).toMatch(/dtype:\s*['"]q8['"]/);
+    expect(controller).toContain("function xeResolveVodImdbId");
+    expect(tizenAv).toContain("ensureExternalCaptions");
+    expect(tizenAv).toContain("selectExternalTrackIndex");
   });
 
   it("no quedan restos del respaldo externo que nunca existió", () => {
@@ -136,8 +178,12 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
 
 describe("Subtítulos en el reproductor mini cuando se ocultan los controles", () => {
   it("móvil: baja al ocultarse y vuelve a subir al mostrarse", () => {
-    expect(theme).toContain("html.xe-mobile #screen-player.is-mini:not(.mini-controls-hidden) .player-subtitles");
-    expect(theme).toContain("html.xe-mobile #screen-player.is-mini.mini-controls-hidden .player-subtitles");
+    expect(theme).toContain(
+      "html.xe-mobile #screen-player.is-mini:not(.mini-controls-hidden) .player-subtitles",
+    );
+    expect(theme).toContain(
+      "html.xe-mobile #screen-player.is-mini.mini-controls-hidden .player-subtitles",
+    );
   });
 
   it("PC y TV: el texto baja con .mini-controls-hidden aunque el infobar conserve .is-active", () => {
