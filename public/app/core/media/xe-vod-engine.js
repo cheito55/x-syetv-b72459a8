@@ -488,7 +488,7 @@
       var p=d.getElementById('screen-player')||d.getElementById('player');
       if(p&&p.classList.contains('is-mini'))return;
       var k=ev.keyCode||ev.which;
-      if(k===10009||k===27||k===8){return;}
+      if(k===10009||k===461||k===27||k===8){return;}
       if(k===13||k===415||k===19){if(video.paused)video.play().catch(function(){});else video.pause();return;}
       if(k===37||k===39){try{video.currentTime=Math.max(0,Math.min(isFinite(video.duration)?video.duration:1e10,video.currentTime+(k===37?-10:10)));}catch(_){}return;}
     };
