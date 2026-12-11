@@ -69,6 +69,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // En TV Box / TV Stick el mando no puede "hacer clic" dentro del iframe, así que
@@ -78,6 +79,16 @@ function Index() {
       window.location.replace("/app/index.html" + window.location.search + window.location.hash);
       return () => {};
     }
+
+    // Alto exacto de la ventana en px. El navegador de algunas Samsung (Tizen) no entiende `dvh`
+    // y el iframe quedaba chico; en móvil esto también evita que la barra del navegador tape el pie.
+    const box = boxRef.current;
+    const fitHeight = () => {
+      if (box && window.innerHeight > 0) box.style.height = `${window.innerHeight}px`;
+    };
+    fitHeight();
+    window.addEventListener("resize", fitHeight);
+    window.addEventListener("orientationchange", fitHeight);
 
     const frame = frameRef.current;
     const focusApp = () => {
@@ -130,6 +141,8 @@ function Index() {
     focusApp();
 
     return () => {
+      window.removeEventListener("resize", fitHeight);
+      window.removeEventListener("orientationchange", fitHeight);
       frame?.removeEventListener("load", focusApp);
       window.removeEventListener("focus", focusApp);
       window.removeEventListener("pointerdown", focusApp, true);
@@ -140,9 +153,18 @@ function Index() {
   }, []);
 
   return (
+    // Estilos en línea (sin clases de Tailwind): los navegadores de TV viejos no entienden
+    // `h-dvh` / `inset-x-0` y dejaban el iframe chico.
     <div
-      className="fixed inset-x-0 top-0 h-dvh w-full bg-foreground"
+      ref={boxRef}
       style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: "100vw",
+        height: "100vh",
+        boxSizing: "border-box",
+        background: "#070b14",
         paddingTop: "env(safe-area-inset-top, 0px)",
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
         paddingLeft: "env(safe-area-inset-left, 0px)",
@@ -156,7 +178,7 @@ function Index() {
         allow="autoplay; fullscreen; encrypted-media"
         allowFullScreen
         tabIndex={0}
-        className="block h-full w-full border-0"
+        style={{ display: "block", width: "100%", height: "100%", border: 0 }}
       />
     </div>
   );
