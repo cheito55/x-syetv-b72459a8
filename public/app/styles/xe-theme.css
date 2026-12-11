@@ -5094,7 +5094,7 @@ body.cactus-av-active #player-stage,
   border-radius: 28px;
   font-size: 26px;
   font-weight: bold;
-  z-index: 9999 !important;
+  z-index: 12000 !important;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.85);
   opacity: 0;
   transition: opacity 0.25s ease;
