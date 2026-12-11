@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { buildTvRedirectScript } from "@/lib/tv-redirect-script";
 
 // Mismos patrones que usa public/app/core/shell/xe-bridge.js para detectar TV.
 const TV_UA =
@@ -57,6 +58,7 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    scripts: [{ children: buildTvRedirectScript(TV_UA.source) }],
     links: [
       { rel: "manifest", href: "/app/manifest.webmanifest" },
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/app/pwa-icons/xsyetv-192.png?i=3" },
