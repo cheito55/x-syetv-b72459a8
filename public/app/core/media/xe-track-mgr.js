@@ -54,8 +54,10 @@
    var trackCues={},selected=-1,activeCue=null,currentXhr=null;
    var isHtmlMedia=!!(clockOrMedia&&typeof clockOrMedia.paused==='boolean');
    var playbackStarted=!isHtmlMedia||(!clockOrMedia.paused&&Number(clockOrMedia.readyState)>=2);
+   var getTimeOverride=options&&typeof options.getCurrentTime==="function"?options.getCurrentTime:null;
+   function setGetCurrentTime(fn){getTimeOverride=typeof fn==="function"?fn:null;}
    function currentClockTime(){
-    if(options&&typeof options.getCurrentTime==="function")return Number(options.getCurrentTime())||0;
+    if(getTimeOverride)return Number(getTimeOverride())||0;
     return (clockOrMedia&&Number(clockOrMedia.currentTime))||0;
    }
    function syncPlaybackStarted(){
@@ -175,7 +177,7 @@
     if(layer){layer.innerHTML='';layer.hidden=true;layer.style.display='none';}
     activeCue=null;selected=-1;
    }
-   var inst={tracks:tracks||[],_selected:-1,select:select,destroy:destroy,update:update};
+   var inst={tracks:tracks||[],_selected:-1,select:select,destroy:destroy,update:update,setGetCurrentTime:setGetCurrentTime};
    /* una sola instancia sobre la capa de subtítulos: evita que un video anterior (mini/maximizado) siga escribiendo con otro reloj */
    if(w.__xeActiveCaptions&&w.__xeActiveCaptions!==inst){try{w.__xeActiveCaptions.destroy();}catch(_e){}}
    w.__xeActiveCaptions=inst;

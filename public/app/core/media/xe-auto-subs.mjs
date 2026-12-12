@@ -10,9 +10,9 @@
  */
 
 const MODEL_ID = "onnx-community/whisper-tiny";
-const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v4:";
+const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v5:";
 const IMDB_CACHE_PREFIX = "xsyetv-imdb-v3:";
-const LEGACY_CACHE_PREFIXES = ["xsyetv-auto-subs-v3:", "xsyetv-auto-subs-v2:", "xsyetv-auto-subs-v1:", "xsyetv-imdb-v2:", "xsyetv-imdb-v1:"];
+const LEGACY_CACHE_PREFIXES = ["xsyetv-auto-subs-v4:", "xsyetv-auto-subs-v3:", "xsyetv-auto-subs-v2:", "xsyetv-auto-subs-v1:", "xsyetv-imdb-v2:", "xsyetv-imdb-v1:"];
 const IMDB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SUBTITLE_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MIN_CHUNK_SECONDS = 2.5;
@@ -449,14 +449,32 @@ function isWhisperHallucination(text) {
   return false;
 }
 
-async function translateToSpanish(text) {
+function isValidTranslatedLine(original, translated) {
+  const src = cleanText(original);
+  const dst = cleanText(translated);
+  if (!dst) return false;
+  if (/MYMEMORY WARNING|QUOTA EXCEEDED|PLEASE SELECT TWO DISTINCT/i.test(dst)) return false;
+  if (src.toLowerCase() !== dst.toLowerCase()) return true;
+  if (/^[\d\s.,!?¿¡:;\x27"()\-♪]+$/.test(dst)) return true;
+  if (seemsSpanish(dst)) return true;
+  const words = dst.match(/[A-Za-z]{2,}/g) || [];
+  if (words.length >= 2) return false;
+  return true;
+}
+
+let deadArgosUntil = 0;
+
+async function translateToSpanish(text, sourceLang) {
   const clean = String(text || "").trim();
   if (!clean) return { text: clean, translated: false };
+  const sl = sourceLang || "auto";
   try {
     const url =
-      "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=es&dt=t&q=" +
+      "https://translate.googleapis.com/translate_a/single?client=gtx&sl=" +
+      encodeURIComponent(sl) +
+      "&tl=es&dt=t&q=" +
       encodeURIComponent(clean);
-    const response = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, 7000);
+    const response = await fetchWithTimeout(url, { method: "GET", mode: "cors" }, 6000);
     if (response.ok) {
       const data = await response.json();
       const translated =
@@ -466,35 +484,45 @@ async function translateToSpanish(text) {
               .join("")
               .trim()
           : "";
-      if (translated) return { text: translated, translated: true };
+      if (translated && isValidTranslatedLine(clean, translated)) {
+        return { text: translated, translated: true };
+      }
     }
   } catch (_) {}
-  try {
-    const response = await fetchWithTimeout(
-      "https://translate.argosopentech.com/translate",
-      {
-        method: "POST",
-        mode: "cors",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ q: clean, source: "auto", target: "es", format: "text" }),
-      },
-      8000,
-    );
-    if (response.ok) {
-      const data = await response.json();
-      if (data && data.translatedText)
-        return { text: String(data.translatedText), translated: true };
+  if (Date.now() > deadArgosUntil) {
+    try {
+      const response = await fetchWithTimeout(
+        "https://translate.argosopentech.com/translate",
+        {
+          method: "POST",
+          mode: "cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ q: clean, source: sl === "en" ? "en" : "auto", target: "es", format: "text" }),
+        },
+        3500,
+      );
+      if (response.ok) {
+        const data = await response.json();
+        if (data && data.translatedText && isValidTranslatedLine(clean, data.translatedText)) {
+          return { text: String(data.translatedText), translated: true };
+        }
+      } else {
+        deadArgosUntil = Date.now() + 180000;
+      }
+    } catch (_) {
+      deadArgosUntil = Date.now() + 180000;
     }
-  } catch (_) {}
+  }
   try {
     const mmUrl =
       "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(clean.slice(0, 480)) + "&langpair=en|es";
-    const response = await fetchWithTimeout(mmUrl, { method: "GET", mode: "cors" }, 7000);
+    const response = await fetchWithTimeout(mmUrl, { method: "GET", mode: "cors" }, 5500);
     if (response.ok) {
       const data = await response.json();
       const tr = data && data.responseData && data.responseData.translatedText;
-      if (tr && !/MYMEMORY WARNING/i.test(String(tr)))
+      if (tr && isValidTranslatedLine(clean, tr)) {
         return { text: String(tr).trim(), translated: true };
+      }
     }
   } catch (_) {}
   return { text: clean, translated: false };
@@ -506,7 +534,7 @@ let workerTranslateUrl = "";
 async function translateViaWorker(originals) {
   if (!workerTranslateUrl || !originals.length) return null;
   try {
-    const texts = originals.map((t) => String(t || "").replace(/\s*\n+\s*/g, " ").trim());
+    const texts = originals.map((t) => String(t || "").replace(/\s*\n+\s*/g, " / ").trim());
     if (texts.some((t) => !t)) return null;
     const res = await fetchWithTimeout(
       workerTranslateUrl,
@@ -516,13 +544,22 @@ async function translateViaWorker(originals) {
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ texts }),
       },
-      15000,
+      12000,
     );
     if (!res.ok) return null;
     const data = await res.json();
     const list = data && Array.isArray(data.translations) ? data.translations : null;
-    if (!list || list.length !== texts.length || list.some((t) => !String(t || "").trim())) return null;
-    return list.map((t) => String(t).trim());
+    if (!list || list.length !== texts.length) return null;
+    let okCount = 0;
+    const mapped = list.map((raw, idx) => {
+      const restored = String(raw || "").replace(/\s*\/\s*/g, "\n").trim();
+      if (restored && isValidTranslatedLine(originals[idx], restored)) {
+        okCount++;
+        return restored;
+      }
+      return "";
+    });
+    return okCount > 0 ? mapped : null;
   } catch (_) {
     return null;
   }
@@ -531,15 +568,31 @@ async function translateViaWorker(originals) {
 async function translateBatchItems(cuesSlice) {
   if (!cuesSlice.length) return { translated: 0, total: 0 };
   const originals = cuesSlice.map((cue) => String(cue.text || ""));
+  let translated = 0;
+  const missingIndices = [];
+
   const viaWorker = await translateViaWorker(originals);
   if (viaWorker) {
     for (let i = 0; i < cuesSlice.length; i++) {
-      cuesSlice[i].text = viaWorker[i];
-      cuesSlice[i]._translatedToSpanish = true;
+      if (viaWorker[i]) {
+        cuesSlice[i].text = viaWorker[i];
+        cuesSlice[i]._translatedToSpanish = true;
+        translated++;
+      } else {
+        cuesSlice[i]._translatedToSpanish = false;
+        missingIndices.push(i);
+      }
     }
-    return { translated: cuesSlice.length, total: cuesSlice.length };
+    if (!missingIndices.length) return { translated, total: cuesSlice.length };
+  } else {
+    for (let i = 0; i < cuesSlice.length; i++) {
+      cuesSlice[i]._translatedToSpanish = false;
+      missingIndices.push(i);
+    }
   }
-  const joined = originals.map((text, idx) => "[[" + idx + "]] " + text.replace(/\n+/g, " / ")).join("\n");
+
+  const pendingTexts = missingIndices.map((idx) => originals[idx]);
+  const joined = pendingTexts.map((text, pos) => "[[" + pos + "]] " + text.replace(/\n+/g, " / ")).join("\n");
   const res = await translateToSpanish(joined);
   const mapped = new Map();
   if (res.translated && res.text) {
@@ -547,29 +600,49 @@ async function translateBatchItems(cuesSlice) {
     for (const line of String(res.text).split(/\r?\n/)) {
       const marker = line.match(/^\s*\[\[\s*(\d+)\s*\]\]\s*(.*)$/);
       if (marker) {
-        const idx = Number(marker[1]);
-        if (idx < 0 || idx >= originals.length || mapped.has(idx)) { malformed = true; break; }
-        mapped.set(idx, marker[2].trim());
-      } else if (line.trim()) { malformed = true; break; }
+        const pos = Number(marker[1]);
+        if (pos < 0 || pos >= pendingTexts.length || mapped.has(pos)) {
+          malformed = true;
+          break;
+        }
+        mapped.set(pos, marker[2].trim());
+      } else if (line.trim()) {
+        malformed = true;
+        break;
+      }
     }
-    if (malformed || mapped.size !== originals.length || Array.from(mapped.values()).some((v) => !v)) mapped.clear();
+    if (malformed || !mapped.size) mapped.clear();
   }
-  if (mapped.size === originals.length) {
-    for (let i = 0; i < cuesSlice.length; i++) {
-      cuesSlice[i].text = mapped.get(i).replace(/\s*\/\s*/g, "\n").trim();
-      cuesSlice[i]._translatedToSpanish = true;
-    }
-    return { translated: cuesSlice.length, total: cuesSlice.length };
-  }
-  let translated = 0;
-  for (let i = 0; i < cuesSlice.length; i++) {
-    const single = await translateToSpanish(originals[i]);
-    const value = single && single.translated ? cleanText(single.text) : "";
-    if (value && value.toLowerCase() !== cleanText(originals[i]).toLowerCase()) {
-      cuesSlice[i].text = value;
-      cuesSlice[i]._translatedToSpanish = true;
+
+  const stillMissing = [];
+  for (let p = 0; p < missingIndices.length; p++) {
+    const origIdx = missingIndices[p];
+    const candidate = mapped.get(p) ? mapped.get(p).replace(/\s*\/\s*/g, "\n").trim() : "";
+    if (candidate && isValidTranslatedLine(originals[origIdx], candidate)) {
+      cuesSlice[origIdx].text = candidate;
+      cuesSlice[origIdx]._translatedToSpanish = true;
       translated++;
-    } else cuesSlice[i]._translatedToSpanish = false;
+    } else {
+      stillMissing.push(origIdx);
+    }
+  }
+
+  // Rescate en pequeños grupos paralelos (máx. 3) para no bloquear minutos enteros en cola
+  for (let offset = 0; offset < stillMissing.length; offset += 3) {
+    const chunk = stillMissing.slice(offset, offset + 3);
+    await Promise.all(
+      chunk.map(async (origIdx) => {
+        const single = await translateToSpanish(originals[origIdx], "en");
+        const value = single && single.translated ? cleanCueBlock(single.text) : "";
+        if (value && isValidTranslatedLine(originals[origIdx], value)) {
+          cuesSlice[origIdx].text = value;
+          cuesSlice[origIdx]._translatedToSpanish = true;
+          translated++;
+        } else {
+          cuesSlice[origIdx]._translatedToSpanish = false;
+        }
+      }),
+    );
   }
   return { translated, total: cuesSlice.length };
 }
@@ -597,58 +670,94 @@ function playbackNow(state) {
     : Number(state.video && state.video.currentTime) || 0;
 }
 
-// Traduce SIEMPRE lo más cercano al punto actual del video (se recalcula en cada lote, así sigue
-// al usuario si avanza o salta) y va completando el resto. track.cues es UN solo arreglo que se
-// modifica en el lugar: el reproductor guarda esa referencia y no vería un arreglo nuevo.
+// Traduce SIEMPRE una ventana móvil desde el punto actual del video (recalculada en cada lote,
+// así sigue al usuario si avanza/retrocede) y reintenta fallos temporales sin dejar huecos de minutos.
+// track.cues es UN solo arreglo mutado en el lugar: el reproductor conserva esa referencia.
 async function progressiveTranslateEnglishTrack(state, track, englishCues) {
   const source = Array.isArray(englishCues) && englishCues.length ? englishCues : track && track.cues;
   if (!state || !state.active || !track || !Array.isArray(source) || !source.length) return;
+  const MAX_RETRIES = 3;
   const sourceCues = source
-    .map((cue) => ({ start: cue.start, end: cue.end, text: String(cue.text || ""), tried: false }))
+    .map((cue) => ({
+      start: cue.start,
+      end: cue.end,
+      text: String(cue.text || ""),
+      done: false,
+      attempts: 0,
+      retryAt: 0,
+    }))
     .sort((a, b) => a.start - b.start);
   const live = Array.isArray(track.cues) ? track.cues : (track.cues = []);
   live.length = 0;
   let translatedCount = 0;
-  const step = workerTranslateUrl ? 16 : 8;
+  let consecutiveEmptyRounds = 0;
 
   const pickBatch = () => {
     const now = playbackNow(state);
-    let from = sourceCues.findIndex((cue) => !cue.tried && cue.end >= now);
-    if (from < 0) from = sourceCues.findIndex((cue) => !cue.tried);
+    const nowMs = Date.now();
+    const limit = translatedCount === 0 ? 8 : (workerTranslateUrl ? 12 : 8);
+    // 1) Prioriza lo que viene desde 2s atrás hacia adelante para ir siempre por delante del audio
+    let from = sourceCues.findIndex((cue) => !cue.done && cue.retryAt <= nowMs && cue.end >= now);
+    if (from < 0) from = sourceCues.findIndex((cue) => !cue.done && cue.retryAt <= nowMs);
     if (from < 0) return [];
     const batch = [];
-    for (let k = 0; k < sourceCues.length && batch.length < step; k++) {
+    for (let k = 0; k < sourceCues.length && batch.length < limit; k++) {
       const cue = sourceCues[(from + k) % sourceCues.length];
-      if (!cue.tried) batch.push(cue);
+      if (!cue.done && cue.retryAt <= nowMs) batch.push(cue);
     }
     return batch;
   };
 
-  for (let batch = pickBatch(); batch.length; batch = pickBatch()) {
-    if (!state.active) return;
+  while (state.active) {
+    let batch = pickBatch();
+    if (!batch.length) {
+      const pending = sourceCues.filter((cue) => !cue.done);
+      if (!pending.length) break;
+      const waitMs = Math.max(80, Math.min(500, Math.min(...pending.map((c) => c.retryAt)) - Date.now()));
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      batch = pickBatch();
+      if (!batch.length) continue;
+    }
+
     const slice = batch.map((cue) => ({ start: cue.start, end: cue.end, text: cue.text }));
     try {
       await translateBatchItems(slice);
     } catch (_) {}
+
     let added = 0;
     for (let k = 0; k < batch.length; k++) {
-      batch[k].tried = true;
       if (slice[k]._translatedToSpanish && cleanText(slice[k].text)) {
+        batch[k].done = true;
         live.push({ start: batch[k].start, end: batch[k].end, text: slice[k].text });
         translatedCount++;
         added++;
+      } else {
+        batch[k].attempts += 1;
+        if (batch[k].attempts >= MAX_RETRIES) {
+          batch[k].done = true;
+        } else {
+          batch[k].retryAt = Date.now() + (translatedCount === 0 ? 150 : 900 * batch[k].attempts);
+        }
       }
     }
+
     if (added) {
+      consecutiveEmptyRounds = 0;
       live.sort((a, b) => a.start - b.start);
       track.lang = "es";
       track.source = "catalog-translated";
       track.label = "Catálogo · Español (traduciendo…)";
       if (typeof state.revealTrack === "function" && state.revealTrack() === false) return;
       if (state.manager && typeof state.manager.update === "function") state.manager.update(playbackNow(state));
+    } else {
+      consecutiveEmptyRounds++;
+      if (translatedCount === 0 && consecutiveEmptyRounds >= 2) break;
+      if (consecutiveEmptyRounds >= 5) break;
     }
-    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    await new Promise((resolve) => setTimeout(resolve, added ? 80 : 180));
   }
+
   if (!state.active) return;
   if (translatedCount) {
     const complete = translatedCount === sourceCues.length;
@@ -671,11 +780,13 @@ function attachTrack(video, state, cached, options) {
     document.getElementById("subtitle-layer") || document.getElementById("player-subtitles");
   if (!window.CollateralSubtitles || !layer)
     throw new Error("El reproductor no permite mostrar pistas externas.");
-
   if (options && typeof options.attachTracks === "function") {
     state.manager = options.attachTracks();
   } else if (video._captions && typeof video._captions.select === "function") {
     state.manager = video._captions;
+    if (typeof state.manager.setGetCurrentTime === "function" && options && typeof options.getCurrentTime === "function") {
+      state.manager.setGetCurrentTime(options.getCurrentTime);
+    }
   } else {
     state.manager = window.CollateralSubtitles.create(video, layer, [], {
       getCurrentTime: options && options.getCurrentTime,
@@ -689,7 +800,6 @@ function attachTrack(video, state, cached, options) {
       return originalSelect(index);
     };
   }
-
   const tracks = state.manager.tracks || (state.manager.tracks = []);
   let existingIndex = -1;
   for (let i = 0; i < tracks.length; i++) {
@@ -703,7 +813,6 @@ function attachTrack(video, state, cached, options) {
       break;
     }
   }
-
   if (existingIndex >= 0) {
     state.track = tracks[existingIndex];
     state.track.cues = cached.cues || [];
@@ -723,7 +832,6 @@ function attachTrack(video, state, cached, options) {
     };
     tracks.push(state.track);
   }
-
   if (state.track.cues.length) {
     if (typeof state.onTrack === "function" && state.onTrack(state.track) === false) {
       state.active = false;
@@ -892,9 +1000,15 @@ async function processChunk(state, samples, startTime, duration) {
   }
   if (!parts.length) return;
 
-  const translatedParts = await Promise.all(
+  let translatedParts;
+  const needTr = parts.filter((p) => !seemsSpanish(p.text));
+  const workerAsr = needTr.length && workerTranslateUrl ? await translateViaWorker(needTr.map((p) => p.text)) : null;
+  let wCursor = 0;
+  translatedParts = await Promise.all(
     parts.map(async (part) => {
       if (seemsSpanish(part.text)) return { part, result: { text: part.text, translated: true } };
+      const wHit = workerAsr ? workerAsr[wCursor++] : "";
+      if (wHit) return { part, result: { text: wHit, translated: true } };
       return { part, result: await translateToSpanish(part.text) };
     }),
   );
