@@ -2870,6 +2870,16 @@ function xeCleanSeriesTitle(raw){
   .replace(/\s{2,}/g," ")
   .trim();
 }
+/* TMDB se consulta SIEMPRE a través del Worker (/tmdb/...): el token y la api_key viven solo como secrets
+   de Cloudflare y nunca llegan al navegador. Sin relay configurado no hay consulta (falla en silencio). */
+function xeTmdbJson(path){
+ var base=window.XuperRelay&&window.XuperRelay.relayBase?window.XuperRelay.relayBase():"";
+ if(!base||typeof fetch!=="function")return Promise.reject(Error("TMDB no disponible"));
+ return fetch(base+"/tmdb"+path,{headers:{Accept:"application/json"}}).then(function(r){
+  if(!r.ok){var err=Error("HTTP "+r.status);err.status=r.status;throw err;}
+  return r.json();
+ });
+}
 function xeResolveVodImdbId(item,ep){
  if(!item||typeof fetch!=="function")return Promise.resolve("");
  if(item._xeImdbId)return Promise.resolve(item._xeImdbId);
@@ -2884,15 +2894,7 @@ function xeResolveVodImdbId(item,ep){
  var cache=xeResolveVodImdbId.cache||(xeResolveVodImdbId.cache={});
  var cKey=(isSer?"tv:":"mv:")+xeNormalizeEpisodeText(title)+":"+year;
  if(cache[cKey])return cache[cKey];
- var bearer="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTkwOGUyOWJhYzQ3ZDZlZjMyZjI3YzQ0ZWNkYTAyYSIsIm5iZiI6MTc4OTU4Mjg0NC45MDYsInN1YiI6IjZhYWFkZGZjODQxODMxMTk5ODNkYmRiNCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.zNafJYNVHABYp1ILRbvnIv5YubCEV3t5qylPvuUz5Jw";
- var apiKey="a5908e29bac47d6ef32f27c44ecda02a";
- function tmdbJson(path){
-  var url="https://api.themoviedb.org/3"+path;
-  return fetch(url,{headers:{Authorization:"Bearer "+bearer,Accept:"application/json"}}).then(function(r){
-   if(r.status===401||r.status===403)return fetch(url+(url.indexOf("?")>=0?"&":"?")+"api_key="+encodeURIComponent(apiKey),{headers:{Accept:"application/json"}});
-   return r;
-  }).then(function(r){if(!r.ok)throw Error("HTTP "+r.status);return r.json();});
- }
+ function tmdbJson(path){return xeTmdbJson(path);}
  var kindPath=isSer?"tv":"movie";
  var yearParam=year?(isSer?"&first_air_date_year=":"&year=")+year:"";
  cache[cKey]=tmdbJson("/search/"+kindPath+"?query="+encodeURIComponent(title)+"&language=es-ES"+yearParam).then(function(d){
@@ -2926,17 +2928,9 @@ function xeResolveVodImdbId(item,ep){
  return cache[cKey];
 }
 function xeFetchSeasonNames(title,year,sn,alias){
- var bearer="eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJhNTkwOGUyOWJhYzQ3ZDZlZjMyZjI3YzQ0ZWNkYTAyYSIsIm5iZiI6MTc4OTU4Mjg0NC45MDYsInN1YiI6IjZhYWFkZGZjODQxODMxMTk5ODNkYmRiNCIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.zNafJYNVHABYp1ILRbvnIv5YubCEV3t5qylPvuUz5Jw";
- var apiKey="a5908e29bac47d6ef32f27c44ecda02a";
  var cleanAlias=xeCleanSeriesTitle(alias);
  function json(url,options){return fetch(url,options).then(function(r){if(!r.ok){var err=Error("HTTP "+r.status);err.status=r.status;throw err}return r.json()})}
- function tmdbGet(path){
-  var url="https://api.themoviedb.org/3"+path;
-  return json(url,{headers:{Authorization:"Bearer "+bearer,Accept:"application/json"}}).catch(function(err){
-   if(err.status!==401&&err.status!==403)throw err;
-   return json(url+(url.indexOf("?")>=0?"&":"?")+"api_key="+encodeURIComponent(apiKey),{headers:{Accept:"application/json"}});
-  });
- }
+ function tmdbGet(path){return xeTmdbJson(path);}
  function bestShow(shows,refTitle){
   var wanted=xeNormalizeEpisodeText(refTitle||title),altWanted=cleanAlias?xeNormalizeEpisodeText(cleanAlias):"",best=null,bestScore=0;
   for(var j=0;j<shows.length;j++){
