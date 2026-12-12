@@ -151,7 +151,6 @@ describe("Resume choice", () => {
     expect(document.getElementById("xuper-resume-dialog")).toBeNull();
   });
 
-
   it("does not show a resume prompt for ordinary episode selection", () => {
     const { item, onChoice, prompt } = resumeHarness(125);
     prompt(item, item.episodes[1], onChoice);
@@ -271,14 +270,28 @@ describe("Episode menu behavior", () => {
       className,
       children: [] as any[],
       classList: { add() {} },
-      appendChild(child: any) { this.children.push(child); return child; },
+      appendChild(child: any) {
+        this.children.push(child);
+        return child;
+      },
     });
     const episodes = makeNode();
     const close = makeNode("pe-close");
     const toggle = makeNode("pe-season-toggle");
     let focused: any = null;
     const run = new Function(
-      "qi", "ke", "document", "r", "n", "o", "Ta", "Ea", "Fe", "xeBindEpisodeToolbar", "xeEnrichEpisodeTitles", "Da",
+      "qi",
+      "ke",
+      "document",
+      "r",
+      "n",
+      "o",
+      "Ta",
+      "Ea",
+      "Fe",
+      "xeBindEpisodeToolbar",
+      "xeEnrichEpisodeTitles",
+      "Da",
       `${section("function Oa(e,t)", "function Aa(e,t)")};
        Oa({id:'show',seasonId:'show',episodes:[{id:'ep-1',number:1,episodeTitle:'El encuentro'}]}, {id:'show',number:1});
        return qi.children[0];`,
@@ -286,13 +299,20 @@ describe("Episode menu behavior", () => {
     const episode = run(
       episodes,
       { playerEpisode: null },
-      { getElementById: (id: string) => id === "pe-close" ? close : id === "pe-season-toggle" ? toggle : null },
-      () => { throw new Error("The local episode number shadowed the global element lookup"); },
+      {
+        getElementById: (id: string) =>
+          id === "pe-close" ? close : id === "pe-season-toggle" ? toggle : null,
+      },
+      () => {
+        throw new Error("The local episode number shadowed the global element lookup");
+      },
       (_tag: string, className: string) => makeNode(className),
       () => {},
       (_show: any, episode: any) => episode.episodeTitle,
       () => "42 min",
-      (element: any) => { focused = element; },
+      (element: any) => {
+        focused = element;
+      },
       () => {},
       () => {},
       () => {},
@@ -383,15 +403,7 @@ describe("Mobile live controls timeout", () => {
       "ui",
       `${section("function ci()", "function xeControlsVisible")}
        return ci;`,
-    )(
-      state,
-      () => null,
-      7000,
-      false,
-      false,
-      { paused: true },
-      hide,
-    ) as () => void;
+    )(state, () => null, 7000, false, false, { paused: true }, hide) as () => void;
     factory();
     vi.advanceTimersByTime(6999);
     expect(hide).not.toHaveBeenCalled();
@@ -400,15 +412,18 @@ describe("Mobile live controls timeout", () => {
   });
 });
 
-
 describe("Timeout isolation, subtitle re-enable, season D-pad, and TV performance", () => {
   it("clears VOD and Live startup timers on stop and guards bootHls against cancelled sessions", () => {
     const vodEngine = readFileSync("public/app/core/media/xe-vod-engine.js", "utf8");
     const liveEngine = readFileSync("public/app/core/media/xe-live-engine.js", "utf8");
     const tizenAv = readFileSync("public/app/core/media/xe-tizen-av.js", "utf8");
 
-    expect(vodEngine).toContain("if(s._startTimer){clearTimeout(s._startTimer);s._startTimer=null;}");
-    expect(vodEngine).toContain("if(state.stopped||current!==state){reject(Error('Reproducción cancelada.'));return;}");
+    expect(vodEngine).toContain(
+      "if(s._startTimer){clearTimeout(s._startTimer);s._startTimer=null;}",
+    );
+    expect(vodEngine).toContain(
+      "if(state.stopped||current!==state){reject(Error('Reproducción cancelada.'));return;}",
+    );
     expect(liveEngine).toContain("if(s._waitTimer)try{clearTimeout(s._waitTimer);}catch(_){}");
     expect(liveEngine).toContain("if(s._bootTimer)try{clearTimeout(s._bootTimer);}catch(_){}");
     expect(liveEngine).toContain("function bootHls(){\n        if(s.stopped||playing!==s)return;");
@@ -417,16 +432,24 @@ describe("Timeout isolation, subtitle re-enable, season D-pad, and TV performanc
   });
 
   it("prevents subtitle double-toggle and avoids double-layer overwrite when re-enabling captions", () => {
-    expect(controller).toContain("Di._hasDirectClick=!0;Di._activate=function(){if(Date.now()-(Di._lastToggleTs||0)<350)return;");
+    expect(controller).toContain(
+      "Di._hasDirectClick=!0;Di._activate=function(){if(Date.now()-(Di._lastToggleTs||0)<350)return;",
+    );
     expect(controller).toContain("var handledExt=false;");
     expect(controller).toContain("var matchedQi=null;");
-    expect(controller).not.toContain("subtitleTrack:-1,enableWebVTT:false});window.XuperRelay.attachHls(pe,hls)");
+    expect(controller).not.toContain(
+      "subtitleTrack:-1,enableWebVTT:false});window.XuperRelay.attachHls(pe,hls)",
+    );
   });
 
   it("delegates Left/Right from #pe-close to #pe-season-toggle and opens season list with Down", () => {
-    expect(controller).toContain('if(37===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("left")){}');
+    expect(controller).toContain(
+      'if(37===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("left")){}',
+    );
     expect(controller).toContain("tg._hasDirectClick=!0;");
-    expect(controller).toContain('if(typeof xeSeasonMenuIsOpen==="function"&&xeSeasonMenuIsOpen()&&Ei)');
+    expect(controller).toContain(
+      'if(typeof xeSeasonMenuIsOpen==="function"&&xeSeasonMenuIsOpen()&&Ei)',
+    );
   });
 
   it("uses targeted TV lightweight rules without universal wildcard selectors and bumps index.html cache versions", () => {
@@ -473,7 +496,6 @@ describe("Playback wait, old series names, mobile scaling and low-GPU TV", () =>
   });
 });
 
-
 describe("Worker v7.20.6 adaptation, long-session renew, mobile aspect, PC blue pills, and root PWA", () => {
   const relay = readFileSync("public/app/core/net/xe-relay.js", "utf8");
   const gateway = readFileSync("public/app/core/media/xe-gateway.js", "utf8");
@@ -504,14 +526,24 @@ describe("Worker v7.20.6 adaptation, long-session renew, mobile aspect, PC blue 
   });
 
   it("applies mobile aspect classes across portrait, landscape, rotated, mini-player, and Live TV format modal", () => {
-    expect(vodEngine).toContain(":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)");
-    expect(hevcEngine).toContain(":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)");
-    expect(liveEngine).toContain(":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)");
-    expect(controller).toContain('ea=["cover","contain","16-9","4-3"][ke.playback&&ke.playback.screen]||"contain"');
+    expect(vodEngine).toContain(
+      ":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)",
+    );
+    expect(hevcEngine).toContain(
+      ":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)",
+    );
+    expect(liveEngine).toContain(
+      ":not(.aspect-cover):not(.aspect-contain):not(.aspect-16-9):not(.aspect-4-3)",
+    );
+    expect(controller).toContain(
+      'ea=["cover","contain","16-9","4-3"][ke.playback&&ke.playback.screen]||"contain"',
+    );
     expect(controller).toContain('"aspect"===dpsMode');
     expect(controller).toContain('Fa(ea||"contain")');
     expect(theme).toContain('#dialog-playsettings[data-mode="aspect"]');
-    expect(theme).toContain("html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-cover");
+    expect(theme).toContain(
+      "html.xe-mobile.xe-mobile-landscape-rot #screen-player:not(.is-mini) #player-video.player-video.aspect-cover",
+    );
     expect(theme).toContain("color: #dbeafe !important;");
   });
 
@@ -522,5 +554,108 @@ describe("Worker v7.20.6 adaptation, long-session renew, mobile aspect, PC blue 
     expect(sw).toMatch(/x-syetv-shell-v\d+/);
     const tokens = new Set([...html.matchAll(/\?v=([0-9a-z]+)/g)].map((match) => match[1]));
     expect(tokens.size).toBe(1);
+  });
+});
+
+describe("TMDB episode lookup: Rebelde Way Temp.2, homonyms, year mismatch & split seasons", () => {
+  it("xeSeasonNumber parses Temp.2, Temporada 3, 2\u00AA Temporada and S04 accurately", () => {
+    const src = section("function xeSeasonNumber(item){", "function xeRefreshEpisodeNames(item){");
+    const xeSeasonNumber = new Function(src + "; return xeSeasonNumber;")() as (
+      item: Record<string, unknown>,
+    ) => number;
+    expect(
+      xeSeasonNumber({
+        id: "rw2",
+        title: "Rebelde Way Temp.2",
+        alias: "Rebelde Way S2",
+        seasons: [],
+      }),
+    ).toBe(2);
+    expect(xeSeasonNumber({ id: "s3", title: "Series Temporada 3", seasons: [] })).toBe(3);
+    expect(xeSeasonNumber({ id: "s4", title: "Mi Serie", alias: "Show S04", seasons: [] })).toBe(4);
+    expect(xeSeasonNumber({ id: "s2", title: "Otra 2\u00AA Temporada", seasons: [] })).toBe(2);
+  });
+
+  it("xeFetchSeasonNames drops year filter when year returns unrelated matches and falls back across top candidates + es-419", async () => {
+    const cleanSrc = section("function xeCleanSeriesTitle(raw){", "function xeTmdbJson(path){");
+    const normSrc = section(
+      "function xeNormalizeEpisodeText(v){",
+      "function xeEpisodeNumber(ep,index){",
+    );
+    const fetchSrc = section(
+      "function xeFetchSeasonNames(title,year,sn,alias,epOffsetHint){",
+      "function xeEnrichEpisodeTitles(",
+    );
+
+    const calls: string[] = [];
+    const fakeTmdb = async (path: string) => {
+      calls.push(path);
+      if (
+        path.startsWith("/search/tv?query=Mi%20Serie") &&
+        path.includes("first_air_date_year=2003")
+      ) {
+        return {
+          results: [
+            {
+              id: 1,
+              name: "Programa Distinto 2003",
+              original_name: "Other",
+              first_air_date: "2003-01-01",
+            },
+          ],
+        };
+      }
+      if (path === "/search/tv?query=Mi%20Serie&language=es-ES") {
+        return {
+          results: [
+            { id: 100, name: "Mi Serie", original_name: "Mi Serie", first_air_date: "2005-01-01" },
+            { id: 200, name: "Mi Serie", original_name: "Mi Serie", first_air_date: "2002-05-01" },
+          ],
+        };
+      }
+      if (
+        path === "/tv/100/season/2?language=es-ES" ||
+        path === "/tv/100/season/2?language=es-MX" ||
+        path === "/tv/100/season/2?language=en-US" ||
+        path === "/tv/100/season/2?language=es-419"
+      ) {
+        return { episodes: [] };
+      }
+      if (
+        path === "/tv/200/season/2?language=es-ES" ||
+        path === "/tv/200/season/2?language=es-MX" ||
+        path === "/tv/200/season/2?language=en-US"
+      ) {
+        return { episodes: [{ episode_number: 1, name: "Episodio 1" }] };
+      }
+      if (path === "/tv/200/season/2?language=es-419") {
+        return { episodes: [{ episode_number: 1, name: "El regreso" }] };
+      }
+      return { results: [], episodes: [] };
+    };
+
+    const xeFetchSeasonNames = new Function(
+      "xeTmdbJson",
+      "fetch",
+      normSrc + "; " + cleanSrc + "; " + fetchSrc + "; return xeFetchSeasonNames;",
+    )(fakeTmdb, async () => {
+      throw new Error("no tvmaze needed");
+    }) as (
+      title: string,
+      year: string,
+      sn: number,
+      alias?: string,
+      epOffsetHint?: number,
+    ) => Promise<Array<{ number: number; name: string }>>;
+
+    const out = await xeFetchSeasonNames("Mi Serie", "2003", 2, "", 1);
+    expect(out).toEqual([{ number: 1, name: "El regreso" }]);
+    expect(calls).toContain("/search/tv?query=Mi%20Serie&language=es-ES");
+    expect(calls).toContain("/tv/200/season/2?language=es-419");
+  });
+
+  it("xeResolveVodImdbId retries without year when year-filtered TMDB search has no valid match", () => {
+    const src = section("function xeResolveVodImdbId(item,ep){", "function xeFetchSeasonNames(");
+    expect(src).toContain("if((!rows.length||!pickImdbCandidate(rows))&&year)");
   });
 });

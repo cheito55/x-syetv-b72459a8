@@ -181,6 +181,60 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
     expect(tizenAv).toContain("selectExternalTrackIndex");
   });
 
+  it("Ca() activa el respaldo por sí solo aunque xuper_subtitles_enabled sea false y exista pista nativa en inglés", () => {
+    const calls: string[] = [];
+    const storage = fakeStorage({
+      xuper_auto_subs_enabled: "true",
+      xuper_subtitles_enabled: "false",
+    });
+    const factory = new Function(
+      "localStorage",
+      "window",
+      "pe",
+      "ke",
+      "getAvailableSubtitleTracks",
+      "oa",
+      "xeApplySubtitleTrack",
+      "xeAutoSubsSchedule",
+      `let Qi = null, Gi = false, Ji = false;
+       ${section("var XE_AUTOSUBS_KEY", "function xeAutoSubsDiscardTrack")}
+       ${section("function Ca(e){", "function wa(){")}
+       return {
+         ca: Ca,
+         state: () => ({ Gi, Ji, subEnabled: window.__subtitlesEnabled }),
+       };`,
+    );
+    const win: Record<string, unknown> = {};
+    const peMock = {
+      paused: false,
+      readyState: 4,
+      _hls: { subtitleTrack: 0, subtitleDisplay: true },
+      textTracks: [{ language: "en", mode: "showing" }],
+    };
+    const engTrack = { lang: "en", label: "Inglés", hlsIndex: 0 };
+    const api = factory(
+      storage,
+      win,
+      peMock,
+      { playerMode: "vod", playerItem: { id: "s1" }, playback: { subtitle: false } },
+      () => [engTrack],
+      () => calls.push("oa:null"),
+      () => calls.push("apply"),
+      () => calls.push("schedule"),
+    ) as {
+      ca: (item: unknown) => void;
+      state: () => { Gi: boolean; Ji: boolean; subEnabled: boolean };
+    };
+    api.ca({ id: "s1" });
+    expect(calls).toContain("schedule");
+    expect(calls).not.toContain("apply");
+    expect(peMock._hls.subtitleTrack).toBe(-1);
+    expect(peMock._hls.subtitleDisplay).toBe(false);
+    expect(peMock.textTracks[0].mode).toBe("disabled");
+    expect(api.state().Gi).toBe(true);
+    expect(api.state().subEnabled).toBe(true);
+  });
+
   it("Ca() programa el respaldo aunque xuper_subtitles_enabled estuviera en false", () => {
     const calls: string[] = [];
     const storage = fakeStorage({
