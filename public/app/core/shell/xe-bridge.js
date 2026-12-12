@@ -215,8 +215,15 @@
   var CHANNEL_CACHE_TTL = 20 * 60 * 1000;
   var channelCacheTs = 0;
   var masterRefreshInflight = null;
+  var HOME_CACHE_TTL = 30 * 60 * 1000;
+  function localDayKey() {
+    var d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  }
   var homeCache = {};
   var homeShelvesCache = {};
+  var homeCacheTs = {};
+  var homeCacheDay = {};
   var itemAudioCache = {};
   var itemAudioKeys = [];
   var itemSubtitleCache = {};
@@ -226,6 +233,7 @@
   var channelCacheAdultState = null;
   var homeCacheAdultState = null;
   var lastActiveTs = Date.now();
+  var lastActiveDay = localDayKey();
 
   function isLicenseValid(list) {
     if (!Array.isArray(list) || !list.length || !list[0] || !list[0].license) return false;
@@ -243,7 +251,16 @@
     masterRefreshInflight = null;
     homeCache = {};
     homeShelvesCache = {};
+    homeCacheTs = {};
+    homeCacheDay = {};
     homeCacheAdultState = null;
+    try {
+      if (w.dispatchEvent && d && d.createEvent) {
+        var cev = d.createEvent("Event");
+        cev.initEvent("xe-portal-cache-cleared", false, false);
+        w.dispatchEvent(cev);
+      }
+    } catch (_) {}
     itemAudioCache = {};
     itemAudioKeys = [];
     itemSubtitleCache = {};
@@ -264,10 +281,12 @@
 
   function onAppWakecheck() {
     var now = Date.now();
-    if (now - lastActiveTs > 30 * 60 * 1000) {
+    var curDay = localDayKey();
+    if (now - lastActiveTs > 30 * 60 * 1000 || curDay !== lastActiveDay) {
       clearAllCaches(true);
     }
     lastActiveTs = now;
+    lastActiveDay = curDay;
   }
 
   d.addEventListener('visibilitychange', function() {
@@ -569,7 +588,7 @@
       var rootCheck = params.root || 'movies';
       var homeAdultNow = isAdultContentEnabled();
       if (homeCacheAdultState !== null && homeCacheAdultState !== homeAdultNow) {
-        homeCache = {}; homeShelvesCache = {};
+        homeCache = {}; homeShelvesCache = {}; homeCacheTs = {}; homeCacheDay = {};
       }
       homeCacheAdultState = homeAdultNow;
       if ((rootCheck === 'adult' || rootCheck === 'adultos') && !homeAdultNow) {
@@ -577,10 +596,18 @@
           callback(null, { returnValue: true, root: rootCheck, items: [] });
         }, 0);
       }
-      if (homeCache[rootCheck] && homeCache[rootCheck].length > 0) {
+      var cacheDayOk = homeCacheDay[rootCheck] === localDayKey();
+      var cacheAgeOk = (Date.now() - (homeCacheTs[rootCheck] || 0)) < HOME_CACHE_TTL;
+      if (!params.forceRefresh && homeCache[rootCheck] && homeCache[rootCheck].length > 0 && cacheDayOk && cacheAgeOk) {
         return setTimeout(function () {
           callback(null, { returnValue: true, root: rootCheck, items: homeCache[rootCheck], shelves: homeShelvesCache[rootCheck] || [] });
         }, 0);
+      }
+      if (homeCache[rootCheck] && (!cacheDayOk || !cacheAgeOk || params.forceRefresh)) {
+        delete homeCache[rootCheck];
+        delete homeShelvesCache[rootCheck];
+        delete homeCacheTs[rootCheck];
+        delete homeCacheDay[rootCheck];
       }
       if (rootCheck === 'free') {
         var freeBundled = getBundledHome('free');
@@ -672,7 +699,7 @@
             for (var ci = 0; ci < cols.length; ci++) {
               var fk = firstKey(cols[ci].assetList);
               count[fk] = (count[fk] || 0) + 1;
-              if (cols[ci].id && queue.length < 14) queue.push(cols[ci]);
+              if (cols[ci].id && queue.length < 22) queue.push(cols[ci]);
             }
             var worker = function() {
               if (idx >= queue.length || Date.now() - started > 8000) return Promise.resolve();
@@ -692,7 +719,7 @@
               var cols = (r && r.recommendList) || [], keep = [];
               for (var c = 0; c < cols.length; c++) {
                 var col = cols[c];
-                if (col && !/tr[aá]iler/i.test(col.name || '') && Array.isArray(col.assetList)) {
+                if (col && col.name && !/tr[aá]iler/i.test(col.name || '') && Array.isArray(col.assetList)) {
                   keep.push({
                     id: col.columnId || col.id || '',
                     name: String(col.name || col.title || '').replace(/^\s+|\s+$/g, ''),
@@ -976,6 +1003,8 @@
             }
             homeCache[rootName] = merged;
             homeShelvesCache[rootName] = homeShelves;
+            homeCacheTs[rootName] = Date.now();
+            homeCacheDay[rootName] = localDayKey();
             return callback(null, { returnValue: true, root: rootName, items: merged, shelves: homeShelves });
           }).catch(function(err) {
             console.warn('[home live fetch fallback]', rootName, err && err.message);
