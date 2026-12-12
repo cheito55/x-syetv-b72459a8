@@ -5197,8 +5197,13 @@ function xn(){
   (function(){
     if(A()){
       var e=h.serviceId||"com.webosflux.xuptertv.fidelity.service";
-      try{window.webOS.service.request("luna://"+e,{method:"keepAlive",parameters:{subscribe:!0},resubscribe:!0,onSuccess:function(){},onFailure:function(){}})}catch(e){}
-      setInterval(function(){try{window.webOS.service.request("luna://"+e,{method:"heartbeat",parameters:{},onSuccess:function(){},onFailure:function(){}})}catch(e){}},15e3);
+      /* El servicio luna solo existe si el .ipk lo trae: el latido arranca únicamente si keepAlive responde
+         (antes se pedía cada 15 s a un servicio inexistente y fallaba para siempre). */
+      var __svcId=e,__hb=0;
+      try{window.webOS.service.request("luna://"+__svcId,{method:"keepAlive",parameters:{subscribe:!0},resubscribe:!0,onSuccess:function(){
+        if(__hb)return;
+        __hb=setInterval(function(){try{window.webOS.service.request("luna://"+__svcId,{method:"heartbeat",parameters:{},onSuccess:function(){},onFailure:function(){}})}catch(e2){}},15e3);
+      },onFailure:function(){}})}catch(e3){}
     }
   })();
   window.__xuper={version:"4.34.4",state:ke,vod:u,channels:z,api:g,portal:y,service:D,refreshPortal:N,reloadVod:F,skipWelcome:Xe,show:function(e){"home"===e?Xe():"detail"===e?At(u[0]):"search"===e?zt():"settings"===e?Jt():"player"===e?hn("live"):ze(e)},selectTab:function(e){Xe(),Ze(e,!0)},openDetail:function(e){At(u[e]||u[0])},openSearch:zt,openSettings:Jt,openHistory:openHistoryManager,historyManager:{open:openHistoryManager,render:renderHistoryManager},openPlayer:function(e,t){hn(e||"live",u[t]||null)},focus:function(e){var t="string"==typeof e?document.querySelector(e):e;t&&Fe(t)},key:function(e){$e({keyCode:e,preventDefault:function(){}})},search:function(e){zt(),jt(e)},settingsPanel:function(e){Jt(),Kt(e,!0)}};
