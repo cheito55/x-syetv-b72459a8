@@ -42,6 +42,7 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
       `let Qi = null, Gi = true, Ji = true;
        const r = () => null, saveGlobalPlaybackPrefs = () => {}, xeApplySubtitleTrack = () => {},
          updatePsvSubtitles = () => {}, Va = () => {}, xeSyncAutoSubsUi = () => {};
+       ${section("function xeIsSpanishSubtitleLabel", "function Ca(e)")}
        ${section("var XE_AUTOSUBS_KEY", "function xeAutoSubsDiscardTrack")}
        ${section("function xeAutoSubsStart", "function xeAutoSubsSchedule")}
        return { xeAutoSubsEnabled, xeAutoSubsCapable, xeAutoSubsStart, xeAutoSubsStop };`,
@@ -113,6 +114,17 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
     );
     api.xeAutoSubsStart();
     expect(calls).not.toContain("start");
+  });
+
+  it("si el video solo trae subtítulos en inglés, igual busca español (latino primero) o traduce", () => {
+    const calls: string[] = [];
+    const { api } = helpers(
+      fakeStorage({ xuper_auto_subs_enabled: "true" }),
+      { XeAutoSubs: engine(calls) },
+      [{ textTrackIndex: 0, lang: "en", label: "English" }],
+    );
+    api.xeAutoSubsStart();
+    expect(calls).toContain("start");
   });
 
   it("no hace nada si el navegador no ofrece el motor", () => {
