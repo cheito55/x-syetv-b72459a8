@@ -561,9 +561,10 @@ async function translateBatchItems(cuesSlice) {
   return { translated, total: cuesSlice.length };
 }
 
-async function progressiveTranslateEnglishTrack(state, track) {
-  if (!state || !state.active || !track || !Array.isArray(track.cues) || !track.cues.length) return;
-  const sourceCues = track.cues.map((cue) => ({ start: cue.start, end: cue.end, text: String(cue.text || "") }));
+async function progressiveTranslateEnglishTrack(state, track, englishCues) {
+  const source = Array.isArray(englishCues) && englishCues.length ? englishCues : track && track.cues;
+  if (!state || !state.active || !track || !Array.isArray(source) || !source.length) return;
+  const sourceCues = source.map((cue) => ({ start: cue.start, end: cue.end, text: String(cue.text || "") }));
   const nowTime = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
   let pivot = sourceCues.findIndex((cue) => cue.end >= nowTime);
   if (pivot < 0) pivot = 0;
@@ -579,6 +580,18 @@ async function progressiveTranslateEnglishTrack(state, track) {
       for (const cue of slice) {
         if (cue._translatedToSpanish && cleanText(cue.text)) translatedCues.push({ start: cue.start, end: cue.end, text: cue.text });
         else allTranslated = false;
+      }
+      // Se muestra el español apenas hay los primeros lotes (empieza por donde está el video).
+      if (translatedCues.length) {
+        track.cues = translatedCues.slice().sort((a, b) => a.start - b.start);
+        track.lang = "es";
+        track.source = "catalog-translated";
+        track.label = "Catálogo · Español (traduciendo…)";
+        if (typeof state.revealTrack === "function" && state.revealTrack() === false) return;
+        if (state.manager && typeof state.manager.update === "function") {
+          const nt = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
+          state.manager.update(nt);
+        }
       }
     } catch (_) { allTranslated = false; }
     await new Promise((resolve) => setTimeout(resolve, 120));
@@ -596,11 +609,11 @@ async function progressiveTranslateEnglishTrack(state, track) {
     }
     if (allTranslated && translatedCues.length === sourceCues.length) writeCache(state, true);
   } else {
-    track.cues = sourceCues;
-    track.label = "Catálogo · Inglés (sin traducción fiable)";
-    track.lang = "en";
+    track.cues = []; // nunca se deja el inglés sin traducir a la vista
+    track.label = "Catálogo · Español (sin traducción)";
+    track.lang = "es";
     track.source = "catalog";
-    notify(state, "No se pudo traducir al español ahora; se muestra el subtítulo en inglés.");
+    notify(state, "No se pudo traducir el subtítulo al español en este momento.");
   }
 }
 
@@ -685,6 +698,7 @@ function registerAltCatalogTracks(state, candidates, usedIndex) {
   for (let i = 0; i < candidates.length; i++) {
     if (i === usedIndex) continue;
     const item = candidates[i];
+    if (item && item.isEnglish) continue; // el inglés sin traducir nunca se ofrece como pista
     const url = item && item.sub && item.sub.url;
     if (!url || !isAllowedCatalogUrl(url)) continue;
     const already = tracks.some((t) => t && t.generated && t.url === url);
@@ -1145,15 +1159,50 @@ async function start(video, options) {
           state.track.url = candidates[i].sub.url;
           registerAltCatalogTracks(state, candidates, i);
 
-          // English is a translation source, never the initially displayed Spanish track.
+          // El inglés es solo la fuente de traducción: la pista queda vacía hasta que haya español.
           if (candidates[i].isEnglish) {
-            notify(state, "Subtítulos en inglés encontrados; preparando traducción al español…");
-            await progressiveTranslateEnglishTrack(state, state.track);
+            notify(state, "Subtítulos en inglés encontrados; traduciendo al español…");
+            const englishCues = parsedCues;
+            state.track.cues = [];
+            state.track.lang = "es";
+            state.track.source = "catalog-translated";
+            state.track.label = "Catálogo · Español (traduciendo…)";
+            let revealed = false;
+            state.revealTrack = () => {
+              if (revealed) return true;
+              revealed = true;
+              state.firstCueReady = true;
+              if (typeof state.onTrack === "function" && state.onTrack(state.track) === false) {
+                state.active = false;
+                sessions.delete(video);
+                return false;
+              }
+              state.manager.select(state.track._index);
+              return true;
+            };
+            await progressiveTranslateEnglishTrack(state, state.track, englishCues);
+            state.revealTrack = null;
             if (!state.active) return;
-            if (state.track.lang !== "es" || !state.track.cues.length) {
-              state.track.cues = [];
-              continue;
+            if (!state.track.cues.length) continue;
+            if (!revealed) {
+              state.firstCueReady = true;
+              if (typeof state.onTrack === "function" && state.onTrack(state.track) === false) {
+                state.active = false;
+                sessions.delete(video);
+                return;
+              }
+              state.manager.select(state.track._index);
             }
+            if (typeof state.manager.update === "function") {
+              const curTime = typeof state.getCurrentTime === "function"
+                ? Number(state.getCurrentTime()) || 0
+                : Number(video && video.currentTime) || 0;
+              state.manager.update(curTime);
+            }
+            notify(state, "Subtítulos traducidos al español listos.");
+            state.active = false;
+            sessions.delete(video);
+            return;
           } else {
             writeCache(state, true);
             resolvedMemoryCache.set(state.cacheId, {
@@ -1199,6 +1248,7 @@ async function start(video, options) {
 
 async function loadTrack(video, track) {
   if (!track || !track.url || !isAllowedCatalogUrl(track.url)) return false;
+  if (String(track.lang || "").toLowerCase().indexOf("en") === 0) return false;
   const text = await fetchTextSafe(track.url, 9000);
   const parsed = parseSubtitleText(text);
   if (!parsed || !parsed.length) throw new Error("Subtítulo vacío");

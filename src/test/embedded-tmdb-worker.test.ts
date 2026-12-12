@@ -53,8 +53,9 @@ describe("Traducción de subtítulos por el Worker", () => {
       mod.indexOf("const res = await translateToSpanish(joined)"),
     );
   });
-  it("avisa cuando solo queda el inglés", () => {
-    expect(mod).toContain("No se pudo traducir al español ahora");
+  it("avisa cuando no se pudo traducir y nunca deja el inglés como pista", () => {
+    expect(mod).toContain("No se pudo traducir el subtítulo al español en este momento");
+    expect(mod).not.toContain("Inglés (sin traducción fiable)");
   });
 });
 
