@@ -43,3 +43,17 @@ describe("TMDB solo a través del Worker", () => {
     await expect(none("/search/movie?query=a")).rejects.toThrow();
   });
 });
+
+describe("Traducción de subtítulos por el Worker", () => {
+  const mod = readFileSync("public/app/core/media/xe-auto-subs.mjs", "utf8");
+  it("el controlador pasa translateUrl y el módulo la usa antes de los servicios públicos", () => {
+    expect(controller).toMatch(/translateUrl:.*relayBase\(\)\+"\/translate"/);
+    expect(mod).toContain("translateViaWorker(originals)");
+    expect(mod.indexOf("translateViaWorker(originals)")).toBeLessThan(
+      mod.indexOf("const res = await translateToSpanish(joined)"),
+    );
+  });
+  it("avisa cuando solo queda el inglés", () => {
+    expect(mod).toContain("No se pudo traducir al español ahora");
+  });
+});

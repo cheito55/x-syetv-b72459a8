@@ -487,9 +487,45 @@ async function translateToSpanish(text) {
   return { text: clean, translated: false };
 }
 
+// Traducción por el Worker propio (POST /translate): evita CORS/límites de los servicios públicos desde la TV.
+let workerTranslateUrl = "";
+
+async function translateViaWorker(originals) {
+  if (!workerTranslateUrl || !originals.length) return null;
+  try {
+    const texts = originals.map((t) => String(t || "").replace(/\s*\n+\s*/g, " ").trim());
+    if (texts.some((t) => !t)) return null;
+    const res = await fetchWithTimeout(
+      workerTranslateUrl,
+      {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ texts }),
+      },
+      15000,
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = data && Array.isArray(data.translations) ? data.translations : null;
+    if (!list || list.length !== texts.length || list.some((t) => !String(t || "").trim())) return null;
+    return list.map((t) => String(t).trim());
+  } catch (_) {
+    return null;
+  }
+}
+
 async function translateBatchItems(cuesSlice) {
   if (!cuesSlice.length) return { translated: 0, total: 0 };
   const originals = cuesSlice.map((cue) => String(cue.text || ""));
+  const viaWorker = await translateViaWorker(originals);
+  if (viaWorker) {
+    for (let i = 0; i < cuesSlice.length; i++) {
+      cuesSlice[i].text = viaWorker[i];
+      cuesSlice[i]._translatedToSpanish = true;
+    }
+    return { translated: cuesSlice.length, total: cuesSlice.length };
+  }
   const joined = originals.map((text, idx) => "[[" + idx + "]] " + text.replace(/\n+/g, " / ")).join("\n");
   const res = await translateToSpanish(joined);
   const mapped = new Map();
@@ -534,9 +570,10 @@ async function progressiveTranslateEnglishTrack(state, track) {
   const ordered = sourceCues.slice(pivot).concat(sourceCues.slice(0, pivot));
   const translatedCues = [];
   let allTranslated = true;
-  for (let offset = 0; offset < ordered.length; offset += 8) {
+  const step = workerTranslateUrl ? 16 : 8;
+  for (let offset = 0; offset < ordered.length; offset += step) {
     if (!state.active) return;
-    const slice = ordered.slice(offset, offset + 8);
+    const slice = ordered.slice(offset, offset + step);
     try {
       await translateBatchItems(slice);
       for (const cue of slice) {
@@ -563,6 +600,7 @@ async function progressiveTranslateEnglishTrack(state, track) {
     track.label = "Catálogo · Inglés (sin traducción fiable)";
     track.lang = "en";
     track.source = "catalog";
+    notify(state, "No se pudo traducir al español ahora; se muestra el subtítulo en inglés.");
   }
 }
 
@@ -1050,6 +1088,7 @@ async function start(video, options) {
   }
 
   const opts = options || {};
+  workerTranslateUrl = /^https?:\/\//i.test(String(opts.translateUrl || "")) ? String(opts.translateUrl) : "";
   const state = {
     video,
     active: true,

@@ -2736,6 +2736,7 @@ function xeAutoSubsStart(){
     isNativePlayer:isNativeAv,
     getCurrentTime:isNativeAv&&window.CactusAVPlay.getCurrentPosition?function(){return window.CactusAVPlay.getCurrentPosition();}:("function"===typeof getVodCurrentTime?getVodCurrentTime:function(){return Number(pe&&pe.currentTime)||0;}),
     attachTracks:isNativeAv&&window.CactusAVPlay.ensureExternalCaptions?function(){return window.CactusAVPlay.ensureExternalCaptions();}:null,
+    translateUrl:(window.XuperRelay&&window.XuperRelay.relayBase&&window.XuperRelay.relayBase())?window.XuperRelay.relayBase()+"/translate":"",
     resolveImdbId:"function"===typeof xeResolveVodImdbId?function(){return xeResolveVodImdbId(item,ep);}:null,
     onStatus:function(message){showPlayerToast(message);},
     onTrack:function(track){
