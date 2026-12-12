@@ -252,3 +252,53 @@ describe("tarjetas del inicio en Chromium 69", () => {
     });
   });
 });
+
+describe("vigilante de la pantalla de inicio (TV)", () => {
+  const boot = inlineScripts.find((c) => c.includes("__xuperErrors")) as string;
+
+  function run(opts: { visible: boolean; booted: boolean }) {
+    const timers: Array<{ fn: () => void; ms: number }> = [];
+    const appended: Array<{ textContent: string }> = [];
+    const sp = {
+      className: "splash-screen",
+      style: { display: "" } as Record<string, string>,
+      getBoundingClientRect: () => ({ width: opts.visible ? 1920 : 0, height: opts.visible ? 1080 : 0 }),
+    };
+    const win: Record<string, unknown> = {
+      localStorage: { getItem: () => null },
+      addEventListener: () => {},
+      getComputedStyle: () => ({ display: opts.visible ? "flex" : "none", visibility: "visible", opacity: opts.visible ? "1" : "0" }),
+    };
+    if (opts.booted) win.__xuper = {};
+    const doc = {
+      getElementById: (id: string) => (id === "splash-screen" ? sp : null),
+      createElement: () => ({ setAttribute() {}, style: {}, parentNode: null, textContent: "" }),
+      documentElement: { appendChild: (el: { textContent: string }) => appended.push(el) },
+    };
+    new Function(
+      "window", "document", "navigator", "location", "setTimeout", "clearTimeout", "console",
+      boot,
+    )(
+      win, doc, { userAgent: "Mozilla/5.0 (Linux; Android 11; MiTV-AYFRO) TV" }, { search: "" },
+      (fn: () => void, ms: number) => (timers.push({ fn, ms }), timers.length),
+      () => {}, { error() {} },
+    );
+    timers.filter((t) => t.ms === 25000).forEach((t) => t.fn());
+    return { appended, sp, win };
+  }
+
+  it("no avisa si la app ya arrancó, y oculta la pantalla de inicio que quedó puesta", () => {
+    const r = run({ visible: true, booted: true });
+    expect(r.appended.length).toBe(0);
+    expect(r.sp.style.display).toBe("none");
+  });
+  it("no avisa si la pantalla de inicio ya no se ve", () => {
+    const r = run({ visible: false, booted: false });
+    expect(r.appended.length).toBe(0);
+  });
+  it("avisa solo si no arrancó y la pantalla de inicio sigue a la vista", () => {
+    const r = run({ visible: true, booted: false });
+    expect(r.appended.length).toBe(1);
+    expect(r.appended[0].textContent).toContain("sigue visible tras 25 s");
+  });
+});
