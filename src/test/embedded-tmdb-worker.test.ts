@@ -57,3 +57,13 @@ describe("Traducción de subtítulos por el Worker", () => {
     expect(mod).toContain("No se pudo traducir al español ahora");
   });
 });
+
+describe("Pistas automáticas ligadas al video actual", () => {
+  it("solo se listan las pistas generadas del mismo título/episodio y se purgan al cambiar de video", () => {
+    expect(controller).toContain("function xeAutoSubsCacheKey()");
+    expect(controller).toMatch(/genTrack\.cacheId===xeAutoSubsCacheKey\(\)/);
+    expect(controller).toMatch(/agTrack\.cacheId===xeAutoSubsCacheKey\(\)/);
+    const purges = controller.match(/xeAutoSubsDiscardTrack&&xeAutoSubsDiscardTrack\(\)/g) || [];
+    expect(purges.length).toBeGreaterThanOrEqual(2);
+  });
+});
