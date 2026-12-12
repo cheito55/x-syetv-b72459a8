@@ -2719,7 +2719,8 @@ function xeAutoSubsStart(){
   var episodeKey=String(ep&&(ep.id||ep.number||ep.seriesNumber)||"");
   var isSer="function"===typeof I?!!I(item):!!(ep||(item.episodes&&item.episodes.length)||(item.seasons&&item.seasons.length));
   var seasonNum="function"===typeof xeSeasonNumber&&item?Number(xeSeasonNumber(item))||0:0;
-  var epNum=ep?Number(ep.number||ep.seriesNumber||0):0;
+  var epNum=0;
+  if(ep){var epList=item.episodes||[],epIdx=epList.indexOf(ep);epNum=xeEpisodeNumber(ep,epIdx>=0?epIdx:0);}
   var isNativeAv=!!(window.CactusAVPlay&&window.CactusAVPlay.isActive&&window.CactusAVPlay.isActive());
   showPlayerToast("Buscando subtítulos gratuitos en catálogo…");
   window.XeAutoSubs.start(pe,{
@@ -2906,7 +2907,7 @@ function xeResolveVodImdbId(item,ep){
   return rows;
  }).then(function(rows){
   if(!rows.length){delete cache[cKey];return "";}
-  var wanted=xeNormalizeEpisodeText(title),best=rows[0],bestSc=-1;
+  var wanted=xeNormalizeEpisodeText(title),best=null,bestSc=0;
   for(var i=0;i<rows.length;i++){
    var row=rows[i],sc=0;
    var names=[row.title,row.original_title,row.name,row.original_name];
@@ -2919,6 +2920,8 @@ function xeResolveVodImdbId(item,ep){
    if(year&&ry===year)sc+=40;
    if(sc>bestSc){bestSc=sc;best=row;}
   }
+  /* Sin coincidencia de título no se adivina (evita subtítulos de otra película/serie). */
+  if(!best||bestSc<65){delete cache[cKey];return "";}
   return tmdbJson("/"+kindPath+"/"+best.id+"/external_ids").then(function(ext){
    var id=ext&&ext.imdb_id?String(ext.imdb_id).trim():"";
    if(/^tt\d{5,12}$/.test(id)){item._xeImdbId=id;return id;}
