@@ -10,8 +10,9 @@
  */
 
 const MODEL_ID = "onnx-community/whisper-tiny";
-const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v3:";
-const IMDB_CACHE_PREFIX = "xsyetv-imdb-v2:";
+const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v4:";
+const IMDB_CACHE_PREFIX = "xsyetv-imdb-v3:";
+const LEGACY_CACHE_PREFIXES = ["xsyetv-auto-subs-v3:", "xsyetv-auto-subs-v2:", "xsyetv-auto-subs-v1:", "xsyetv-imdb-v2:", "xsyetv-imdb-v1:"];
 const IMDB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SUBTITLE_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const MIN_CHUNK_SECONDS = 2.5;
@@ -34,6 +35,18 @@ function notify(state, message) {
     } catch (_) {}
   }
 }
+
+// Las cachés de versiones anteriores pueden traer subtítulos o IMDb de otro título/corte: se borran una vez.
+(function purgeLegacyCaches() {
+  try {
+    const doomed = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && LEGACY_CACHE_PREFIXES.some((p) => k.indexOf(p) === 0)) doomed.push(k);
+    }
+    doomed.forEach((k) => localStorage.removeItem(k));
+  } catch (_) {}
+})();
 
 function cacheKey(value) {
   return MODEL_CACHE_PREFIX + encodeURIComponent(String(value || "vod").slice(0, 180));
@@ -561,55 +574,91 @@ async function translateBatchItems(cuesSlice) {
   return { translated, total: cuesSlice.length };
 }
 
+// ¿Las marcas de tiempo del subtítulo encajan con la duración del video? Un archivo de otro corte
+// (con recap, comerciales o más minutos) termina mucho después/antes y se vería desfasado.
+function mediaDuration(video, opts) {
+  let d = 0;
+  try { if (opts && typeof opts.getDuration === "function") d = Number(opts.getDuration()) || 0; } catch (_) {}
+  if (!(d > 0) && video) d = Number(video.duration) || 0;
+  return Number.isFinite(d) && d > 0 ? d : 0;
+}
+
+function subtitleFitsDuration(cues, duration) {
+  if (!duration || duration < 300 || !cues || !cues.length) return null; // sin dato: no se descarta
+  let last = 0;
+  for (const cue of cues) if (cue.end > last) last = cue.end;
+  const ratio = last / duration;
+  return ratio >= 0.6 && ratio <= 1.08;
+}
+
+function playbackNow(state) {
+  return typeof state.getCurrentTime === "function"
+    ? Number(state.getCurrentTime()) || 0
+    : Number(state.video && state.video.currentTime) || 0;
+}
+
+// Traduce SIEMPRE lo más cercano al punto actual del video (se recalcula en cada lote, así sigue
+// al usuario si avanza o salta) y va completando el resto. track.cues es UN solo arreglo que se
+// modifica en el lugar: el reproductor guarda esa referencia y no vería un arreglo nuevo.
 async function progressiveTranslateEnglishTrack(state, track, englishCues) {
   const source = Array.isArray(englishCues) && englishCues.length ? englishCues : track && track.cues;
   if (!state || !state.active || !track || !Array.isArray(source) || !source.length) return;
-  const sourceCues = source.map((cue) => ({ start: cue.start, end: cue.end, text: String(cue.text || "") }));
-  const nowTime = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
-  let pivot = sourceCues.findIndex((cue) => cue.end >= nowTime);
-  if (pivot < 0) pivot = 0;
-  const ordered = sourceCues.slice(pivot).concat(sourceCues.slice(0, pivot));
-  const translatedCues = [];
-  let allTranslated = true;
+  const sourceCues = source
+    .map((cue) => ({ start: cue.start, end: cue.end, text: String(cue.text || ""), tried: false }))
+    .sort((a, b) => a.start - b.start);
+  const live = Array.isArray(track.cues) ? track.cues : (track.cues = []);
+  live.length = 0;
+  let translatedCount = 0;
   const step = workerTranslateUrl ? 16 : 8;
-  for (let offset = 0; offset < ordered.length; offset += step) {
+
+  const pickBatch = () => {
+    const now = playbackNow(state);
+    let from = sourceCues.findIndex((cue) => !cue.tried && cue.end >= now);
+    if (from < 0) from = sourceCues.findIndex((cue) => !cue.tried);
+    if (from < 0) return [];
+    const batch = [];
+    for (let k = 0; k < sourceCues.length && batch.length < step; k++) {
+      const cue = sourceCues[(from + k) % sourceCues.length];
+      if (!cue.tried) batch.push(cue);
+    }
+    return batch;
+  };
+
+  for (let batch = pickBatch(); batch.length; batch = pickBatch()) {
     if (!state.active) return;
-    const slice = ordered.slice(offset, offset + step);
+    const slice = batch.map((cue) => ({ start: cue.start, end: cue.end, text: cue.text }));
     try {
       await translateBatchItems(slice);
-      for (const cue of slice) {
-        if (cue._translatedToSpanish && cleanText(cue.text)) translatedCues.push({ start: cue.start, end: cue.end, text: cue.text });
-        else allTranslated = false;
+    } catch (_) {}
+    let added = 0;
+    for (let k = 0; k < batch.length; k++) {
+      batch[k].tried = true;
+      if (slice[k]._translatedToSpanish && cleanText(slice[k].text)) {
+        live.push({ start: batch[k].start, end: batch[k].end, text: slice[k].text });
+        translatedCount++;
+        added++;
       }
-      // Se muestra el español apenas hay los primeros lotes (empieza por donde está el video).
-      if (translatedCues.length) {
-        track.cues = translatedCues.slice().sort((a, b) => a.start - b.start);
-        track.lang = "es";
-        track.source = "catalog-translated";
-        track.label = "Catálogo · Español (traduciendo…)";
-        if (typeof state.revealTrack === "function" && state.revealTrack() === false) return;
-        if (state.manager && typeof state.manager.update === "function") {
-          const nt = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
-          state.manager.update(nt);
-        }
-      }
-    } catch (_) { allTranslated = false; }
+    }
+    if (added) {
+      live.sort((a, b) => a.start - b.start);
+      track.lang = "es";
+      track.source = "catalog-translated";
+      track.label = "Catálogo · Español (traduciendo…)";
+      if (typeof state.revealTrack === "function" && state.revealTrack() === false) return;
+      if (state.manager && typeof state.manager.update === "function") state.manager.update(playbackNow(state));
+    }
     await new Promise((resolve) => setTimeout(resolve, 120));
   }
   if (!state.active) return;
-  translatedCues.sort((a, b) => a.start - b.start);
-  if (translatedCues.length) {
-    track.cues = translatedCues;
-    track.label = allTranslated && translatedCues.length === sourceCues.length ? "Catálogo · Español (traducido)" : "Catálogo · Español (traducción parcial)";
+  if (translatedCount) {
+    const complete = translatedCount === sourceCues.length;
+    track.label = complete ? "Catálogo · Español (traducido)" : "Catálogo · Español (traducción parcial)";
     track.lang = "es";
     track.source = "catalog-translated";
-    if (state.manager && typeof state.manager.update === "function") {
-      const t = typeof state.getCurrentTime === "function" ? Number(state.getCurrentTime()) || 0 : Number(state.video && state.video.currentTime) || 0;
-      state.manager.update(t);
-    }
-    if (allTranslated && translatedCues.length === sourceCues.length) writeCache(state, true);
+    if (state.manager && typeof state.manager.update === "function") state.manager.update(playbackNow(state));
+    if (complete) writeCache(state, true);
   } else {
-    track.cues = []; // nunca se deja el inglés sin traducir a la vista
+    live.length = 0; // nunca se deja el inglés sin traducir a la vista
     track.label = "Catálogo · Español (sin traducción)";
     track.lang = "es";
     track.source = "catalog";
@@ -1124,9 +1173,14 @@ async function start(video, options) {
 
   const memHit = resolvedMemoryCache.get(state.cacheId);
   const diskHit = readCache(state.cacheId);
-  const cached = (memHit && memHit.complete && memHit.cues && memHit.cues.length)
+  let cached = (memHit && memHit.complete && memHit.cues && memHit.cues.length)
     ? memHit
     : (diskHit.complete ? diskHit : { cues: [], complete: false, label: "", source: "" });
+  if (cached.complete && cached.cues.length && subtitleFitsDuration(cached.cues, mediaDuration(video, opts)) === false) {
+    try { localStorage.removeItem(cacheKey(state.cacheId)); } catch (_) {}
+    resolvedMemoryCache.delete(state.cacheId);
+    cached = { cues: [], complete: false, label: "", source: "" };
+  }
   attachTrack(video, state, cached, opts);
   if (cached.complete && cached.cues.length) {
     state.active = false;
@@ -1145,6 +1199,7 @@ async function start(video, options) {
     const candidates = await fetchCatalogCandidates(opts);
     if (!state.active) return;
 
+    let mismatched = 0;
     for (let i = 0; i < candidates.length; i++) {
       if (!state.active) return;
       try {
@@ -1152,6 +1207,10 @@ async function start(video, options) {
         if (!state.active) return;
         const parsedCues = parseSubtitleText(rawText);
         if (parsedCues && parsedCues.length >= 3) {
+          if (subtitleFitsDuration(parsedCues, mediaDuration(video, opts)) === false) {
+            mismatched++; // otro corte del video: se vería desfasado
+            continue;
+          }
           state.track.cues = parsedCues;
           state.track.source = "catalog";
           state.track.lang = candidates[i].isEnglish ? "en" : "es";
@@ -1239,6 +1298,7 @@ async function start(video, options) {
     }
 
     if (!state.active) return;
+    if (mismatched) notify(state, "Los subtítulos del catálogo no coinciden con la duración de este video; no se muestran.");
     await startLocalAsr(video, state);
   } catch (error) {
     stopState(state, false);

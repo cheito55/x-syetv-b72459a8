@@ -17,12 +17,13 @@ function setup(workerOk: boolean) {
   const managers: Array<{ tracks: any[]; selected: number; select(i: number): void; update(): void }> = [];
   g.CollateralSubtitles = {
     create: () => {
-      const m = { tracks: [] as any[], selected: -1, select(i: number) { this.selected = i; }, update() {} };
+      const m: any = { tracks: [] as any[], selected: -1, ref: null as any, update() {} };
+      m.select = (i: number) => { m.selected = i; m.ref = m.tracks[i] && m.tracks[i].cues; };
       managers.push(m);
       return m;
     },
   };
-  const english = ["Be a good girl", "Try to be patient", "I will come back", "Goodbye now", "See you soon"];
+  const english = (globalThis as any).__english || ["Be a good girl", "Try to be patient", "I will come back", "Goodbye now", "See you soon"];
   g.fetch = async (url: string, opts?: { body?: string }) => {
     const u = String(url);
     if (u.includes("opensubtitles-v3.strem.io"))
@@ -31,6 +32,7 @@ function setup(workerOk: boolean) {
     if (u.endsWith("/translate")) {
       if (!workerOk) return new Response("{}", { status: 502 });
       const texts: string[] = JSON.parse(opts!.body!).texts;
+      ((globalThis as any).__batches ||= []).push(texts);
       return new Response(JSON.stringify({ ok: true, translations: texts.map((t) => "ES " + t) }));
     }
     return new Response("fail", { status: 500 });
@@ -44,7 +46,7 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
     await import("../../public/app/core/media/xe-auto-subs.mjs");
   });
 
-  async function run(workerOk: boolean) {
+  async function run(workerOk: boolean, extra: Record<string, unknown> = {}) {
     const { managers } = setup(workerOk);
     const api = (globalThis as any).XeAutoSubs;
     const video: any = { currentTime: 0, paused: false, captureStream: undefined };
@@ -59,6 +61,7 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
       getCurrentTime: () => 0,
       onStatus: (m: string) => messages.push(m),
       onTrack: (t: any) => (seen.push(t.cues.map((c: any) => c.text)), true),
+      ...extra,
     });
     return { managers, seen, messages };
   }
@@ -77,5 +80,36 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
     expect(seen.length).toBe(0);
     for (const m of managers) for (const t of m.tracks) expect(t.cues.length).toBe(0);
     expect(messages.join(" ")).toMatch(/No se pudo traducir/);
+  });
+
+  it("el reproductor ve las traducciones nuevas (mismo arreglo, modificado en el lugar)", async () => {
+    (globalThis as any).__english = Array.from({ length: 40 }, (_, i) => "Line " + i);
+    (globalThis as any).__batches = [];
+    const { managers } = await run(true, { cacheKey: "inplace::1" });
+    const m = managers[0];
+    expect(m.ref).toBe(m.tracks[0].cues);
+    expect(m.ref.length).toBe(40);
+    expect(m.ref.every((c: any) => c.text.startsWith("ES "))).toBe(true);
+    delete (globalThis as any).__english;
+  });
+
+  it("traduce primero lo más cercano al punto actual del video", async () => {
+    (globalThis as any).__english = Array.from({ length: 40 }, (_, i) => "Line " + i);
+    (globalThis as any).__batches = [];
+    await run(true, { cacheKey: "priority::1", getCurrentTime: () => 50 }); // la línea 25 empieza en 50 s
+    const first = (globalThis as any).__batches[0] as string[];
+    expect(first[0]).toBe("Line 25");
+    delete (globalThis as any).__english;
+  });
+
+  it("descarta subtítulos de otro corte (duración que no encaja) y no muestra nada", async () => {
+    const { seen, messages } = await run(true, { cacheKey: "dur::1", getDuration: () => 600 }); // sub dura ~10 s
+    expect(seen.length).toBe(0);
+    expect(messages.join(" ")).toMatch(/no coinciden con la duración/);
+  });
+
+  it("acepta el subtítulo cuando la duración encaja", async () => {
+    const { seen } = await run(true, { cacheKey: "dur-ok::1", getDuration: () => 12 });
+    expect(seen.length).toBe(1);
   });
 });
