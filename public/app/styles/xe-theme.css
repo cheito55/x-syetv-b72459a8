@@ -9275,6 +9275,9 @@ html.xe-mobile #mobile-bottom-nav {
    the browser viewport or TV overscan area is resized. */
 html.xe-device-pc #screen-player .player-touch-bar,
 html.xe-device-tv #screen-player .player-touch-bar {
+  left: 36px !important;
+  right: 36px !important;
+  top: 28px !important;
   left: clamp(12px, 2.2vw, 36px) !important;
   right: clamp(12px, 2.2vw, 36px) !important;
   top: clamp(10px, 2vh, 28px) !important;
@@ -9283,6 +9286,7 @@ html.xe-device-tv #screen-player .player-touch-bar {
   display: flex !important;
   flex-flow: row wrap !important;
   align-items: center !important;
+  gap: 12px !important;
   gap: clamp(5px, .65vw, 12px) !important;
   box-sizing: border-box !important;
 }
@@ -9291,8 +9295,11 @@ html.xe-device-tv #screen-player .player-touch-bar .ptb-btn {
   flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 100% !important;
-  height: clamp(36px, 5.2vh, 54px) !important;
+  height: 54px !important;
   min-height: 36px !important;
+  padding: 0 18px !important;
+  font-size: 20px !important;
+  height: clamp(36px, 5.2vh, 54px) !important;
   padding: 0 clamp(9px, 1.15vw, 18px) !important;
   font-size: clamp(13px, 1.25vw, 20px) !important;
   line-height: 1.1 !important;
@@ -9311,14 +9318,18 @@ html.xe-device-tv #screen-player .player-touch-bar .pc-header-actions {
   flex: 0 1 auto !important;
   flex-wrap: wrap !important;
   align-items: center !important;
+  gap: 10px !important;
   gap: clamp(5px, .6vw, 10px) !important;
   min-width: 0 !important;
   max-width: 100% !important;
 }
 html.xe-device-pc #screen-player .player-touch-bar .pc-header-btn,
 html.xe-device-tv #screen-player .player-touch-bar .pc-header-btn {
-  height: clamp(36px, 5vh, 50px) !important;
+  height: 50px !important;
   min-width: 0 !important;
+  padding: 0 16px !important;
+  font-size: 18px !important;
+  height: clamp(36px, 5vh, 50px) !important;
   padding: 0 clamp(8px, 1vw, 16px) !important;
   font-size: clamp(12px, 1.15vw, 18px) !important;
   white-space: nowrap !important;
@@ -11841,6 +11852,7 @@ html.xe-device-tv #screen-home .live-info .live-fullscreen svg {
 html.xe-device-tv #screen-player:not(.is-vod):not(.is-mini) .player-touch-bar,
 html.xe-device-pc #screen-player:not(.is-vod):not(.is-mini) .player-touch-bar {
   top: auto !important;
+  bottom: 22px !important; /* respaldo para motores viejos */
   bottom: clamp(10px, 2vh, 24px) !important;
 }
 html.xe-device-tv #screen-player:not(.is-vod):not(.is-mini) .player-infobar,
@@ -13590,6 +13602,15 @@ html.xe-device-tv .carousel-section .carousel-track,
 html.xe-device-pc .carousel-track,
 html.xe-device-pc .carousel-section .carousel-track {
   padding: 10px 24px 24px 12px !important;
+}
+
+/* Motores viejos (sin aspect-ratio, p. ej. Chromium 69): el "gap" de flex no existe; se separan los botones
+   de la barra del reproductor con margen. En canal maximizado la barra queda abajo, debajo de la barra del canal. */
+@supports not (aspect-ratio: 1 / 1) {
+  html.xe-device-tv #screen-player .player-touch-bar .ptb-btn,
+  html.xe-device-pc #screen-player .player-touch-bar .ptb-btn { margin-right: 12px !important; }
+  html.xe-device-tv #screen-player .player-touch-bar .ptb-btn.ptb-max,
+  html.xe-device-pc #screen-player .player-touch-bar .ptb-btn.ptb-max { margin-right: 0 !important; }
 }
 
 /* =============================================================================

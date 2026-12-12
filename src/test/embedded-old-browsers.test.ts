@@ -302,3 +302,15 @@ describe("vigilante de la pantalla de inicio (TV)", () => {
     expect(r.appended[0].textContent).toContain("sigue visible tras 25 s");
   });
 });
+
+describe("barra del reproductor en canal maximizado (TV/PC)", () => {
+  const css = readFileSync("public/app/styles/xe-theme.css", "utf8");
+  it("la barra de botones tiene posición en px antes de cada clamp() (motores sin clamp)", () => {
+    const rule = css.slice(css.indexOf("Canal maximizado: botones abajo"));
+    expect(rule.indexOf("bottom: 22px !important")).toBeGreaterThan(-1);
+    expect(rule.indexOf("bottom: 22px !important")).toBeLessThan(rule.indexOf("bottom: clamp(10px, 2vh, 24px)"));
+    const generic = css.slice(css.indexOf("html.xe-device-pc #screen-player .player-touch-bar,\nhtml.xe-device-tv #screen-player .player-touch-bar {"));
+    expect(generic.indexOf("top: 28px !important")).toBeLessThan(generic.indexOf("top: clamp(10px, 2vh, 28px)"));
+    expect(generic.indexOf("height: 54px !important")).toBeLessThan(generic.indexOf("height: clamp(36px, 5.2vh, 54px)"));
+  });
+});
