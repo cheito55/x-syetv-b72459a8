@@ -20,12 +20,10 @@ describe("Buscador de Internet (OK.ru)", () => {
     expect(html).toContain('id="ws-panel"');
   });
 
-  it("filtra por duración en el Worker y lo anuncia en pantalla (película > 50 min, serie > 15 min)", () => {
-    expect(mod).toContain("más de 50 min");
-    expect(mod).toContain("más de 15 min");
+  it("filtra por duración en el Worker y lo anuncia en pantalla (videos > 10 min)", () => {
+    expect(mod).toContain("más de 10 min");
     expect(mod).toContain("/okru/search?q=");
     expect(mod).toContain("/okru/resolve?id=");
-    expect(mod).toContain("&kind=");
   });
 
   it("no guarda cookies ni habla con ok.ru desde el navegador", () => {
