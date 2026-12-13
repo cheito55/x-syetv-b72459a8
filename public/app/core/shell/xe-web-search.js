@@ -1,21 +1,19 @@
 /* ============================================================================
    X-SyEtv · Buscador de Internet (OK.ru)
-   Pantalla #screen-websearch: caja de búsqueda + filtro Películas / Series + resultados.
+   Pantalla #screen-websearch: caja de búsqueda + resultados.
    - La búsqueda y la resolución del video las hace el Worker (/okru/search, /okru/resolve);
      el navegador no puede leer ok.ru directamente (CORS) ni guarda ninguna sesión.
-   - Películas: solo videos de más de 50 min. Series: solo videos de más de 15 min.
+   - Solo videos de más de 10 min (fuera tráilers y subidas cortadas).
    - El video se abre con el mismo reproductor/ficha del catálogo (host.openDetail).
    ES5 a propósito: debe correr en Chromium 69 (Samsung Tizen 5.5) y navegadores de TV viejos.
    ============================================================================ */
 (function (w, d) {
   "use strict";
 
-  var KIND_KEY = "xe_ws_kind";
-  var MIN_LABEL = { movie: "más de 50 min", series: "más de 15 min" };
+  var MIN_LABEL = "más de 10 min";
   var st = {
     built: false,
     host: null,
-    kind: "movie",
     query: "",
     items: [],
     seen: {},
@@ -40,13 +38,6 @@
       var base = w.XuperRelay && w.XuperRelay.relayBase ? w.XuperRelay.relayBase() : "";
       return String(base || "").replace(/\/+$/, "");
     } catch (e) { return ""; }
-  }
-
-  function savedKind() {
-    try { return localStorage.getItem(KIND_KEY) === "series" ? "series" : "movie"; } catch (e) { return "movie"; }
-  }
-  function saveKind(kind) {
-    try { localStorage.setItem(KIND_KEY, kind); } catch (e) {}
   }
 
   /* GET JSON al Worker. cb(err, data). err.status trae el HTTP si lo hubo. */
@@ -119,24 +110,6 @@
     if (el && st.host && st.host.focus) st.host.focus(el);
   }
 
-  function refreshChips() {
-    for (var i = 0; i < els.chips.length; i++) {
-      var on = els.chips[i]._kind === st.kind;
-      if (on) els.chips[i].classList.add("is-on"); else els.chips[i].classList.remove("is-on");
-      els.chips[i].setAttribute("aria-pressed", on ? "true" : "false");
-    }
-  }
-
-  function setKind(kind) {
-    if (kind !== "movie" && kind !== "series") return;
-    if (st.kind === kind) return;
-    st.kind = kind;
-    saveKind(kind);
-    refreshChips();
-    if (st.query) startSearch();
-    else setStatus("Escribe qué quieres ver. Solo se muestran videos de " + MIN_LABEL[st.kind] + ".", false);
-  }
-
   function clearResults() {
     st.items = [];
     st.seen = {};
@@ -196,7 +169,6 @@
   }
 
   function showChannel(on) {
-    els.chips[0].parentNode.style.display = on ? "none" : "";
     els.grid.style.display = on ? "none" : "";
     els.more.style.display = !on && st.hasMore ? "" : "none";
     els.chBox.style.display = on ? "" : "none";
@@ -308,7 +280,7 @@
     st.busy = true;
     els.go.classList.add("is-busy");
     setStatus(more ? "Buscando más resultados…" : "Buscando «" + st.query + "» en OK.ru…", false);
-    var path = "/okru/search?q=" + encodeURIComponent(st.query) + "&kind=" + st.kind + "&page=" + st.page;
+    var path = "/okru/search?q=" + encodeURIComponent(st.query) + "&page=" + st.page;
     getJson(path, function (err, data) {
       if (seq !== st.seq) return;
       st.busy = false;
@@ -324,10 +296,10 @@
       els.more.style.display = st.hasMore ? "" : "none";
       if (!st.items.length) {
         setStatus(st.hasMore
-          ? "Ningún video de " + MIN_LABEL[st.kind] + " en estas páginas. Prueba con «Más resultados»."
-          : "No hay videos de " + MIN_LABEL[st.kind] + " para «" + st.query + "».", false);
+          ? "Ningún video de " + MIN_LABEL + " en estas páginas. Prueba con «Más resultados»."
+          : "No hay videos de " + MIN_LABEL + " para «" + st.query + "».", false);
       } else {
-        setStatus(st.items.length + " video" + (st.items.length === 1 ? "" : "s") + " de " + MIN_LABEL[st.kind] + (added ? "" : " · no hay más nuevos"), false);
+        setStatus(st.items.length + " video" + (st.items.length === 1 ? "" : "s") + " de " + MIN_LABEL + (added ? "" : " · no hay más nuevos"), false);
       }
       if (!more && st.items.length && st.host && st.host.focus) {
         var first = els.grid.querySelector(".ws-item");
@@ -563,7 +535,6 @@
     var panel = byId("ws-panel");
     if (!panel || st.built) return !!panel;
     st.built = true;
-    st.kind = savedKind();
 
     var head = mk("div", "ws-head");
     head.appendChild(mk("div", "ws-title", "Buscador de Internet"));
@@ -594,20 +565,6 @@
     bar.appendChild(go);
     panel.appendChild(bar);
 
-    var chips = mk("div", "ws-chips");
-    var kinds = [["movie", "Películas · más de 50 min"], ["series", "Series · más de 15 min"]];
-    var chipEls = [];
-    for (var i = 0; i < kinds.length; i++) {
-      (function (k, label) {
-        var chip = mk("div", "ws-chip focusable", label);
-        chip._kind = k;
-        chip._activate = function () { setKind(k); };
-        chips.appendChild(chip);
-        chipEls.push(chip);
-      })(kinds[i][0], kinds[i][1]);
-    }
-    panel.appendChild(chips);
-
     var status = mk("div", "ws-status is-empty");
     panel.appendChild(status);
 
@@ -630,7 +587,7 @@
     panel.appendChild(results);
     els.chBox = chBox; els.up = up; els.cgrid = cgrid; els.chMore = chMore;
 
-    els.panel = panel; els.input = input; els.box = box; els.go = go; els.chips = chipEls;
+    els.panel = panel; els.input = input; els.box = box; els.go = go; 
     els.status = status; els.results = results; els.grid = grid; els.more = more;
 
     input.addEventListener("keydown", function (ev) {
@@ -671,8 +628,7 @@
       } catch (e) {}
     });
 
-    refreshChips();
-    setStatus("Escribe qué quieres ver. Solo se muestran videos de " + MIN_LABEL[st.kind] + ".", false);
+    setStatus("Escribe qué quieres ver. Solo se muestran videos de " + MIN_LABEL + ".", false);
     return true;
   }
 
@@ -680,7 +636,6 @@
   function open(host) {
     st.host = host || st.host;
     if (!build()) return false;
-    refreshChips();
     var target = els.box;
     if (st.host && st.host.focus) st.host.focus(target);
     return true;
