@@ -15,12 +15,13 @@ const IMDB_CACHE_PREFIX = "xsyetv-imdb-v3:";
 const LEGACY_CACHE_PREFIXES = ["xsyetv-auto-subs-v4:", "xsyetv-auto-subs-v3:", "xsyetv-auto-subs-v2:", "xsyetv-auto-subs-v1:", "xsyetv-imdb-v2:", "xsyetv-imdb-v1:"];
 const IMDB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SUBTITLE_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
-const MIN_CHUNK_SECONDS = 2.5;
+const MIN_CHUNK_SECONDS = 1.6;
 const TARGET_CHUNK_SECONDS = 4.5;
-const MAX_CHUNK_SECONDS = 6.5;
-const VAD_SPEECH_RMS = 0.008;
-const VAD_PAUSE_RMS = 0.0065;
-const VAD_PAUSE_FRAMES = 2; // ~250ms de pausa natural
+const MAX_CHUNK_SECONDS = 6.0;
+const VAD_SPEECH_RMS = 0.0028;
+const VAD_PAUSE_RMS = 0.0020;
+const VAD_PAUSE_FRAMES = 2; // ~170ms de pausa natural
+const PREROLL_FRAMES = 3; // ~250ms previos para no cortar el arranque tras una pausa
 const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 const TARGET_RATE = 16000;
 
@@ -431,7 +432,7 @@ function seemsSpanish(text) {
   if (!sample) return false;
   if (/[áéíóúñ¿¡]/i.test(sample)) return true;
   const matches = sample.match(
-    /\b(que|para|pero|esta|est[aá]s|como|esto|hola|bueno|gracias|porque|donde|cuando|todos|tengo|quiero|puedo|nada|algo|muy|aqu[ií]|entonces|tambien|siempre)\b/g,
+    /\b(que|para|pero|esta|est[aá]s|estoy|eres|somos|como|esto|hola|bueno|buena|gracias|porque|donde|cuando|quien|todos|tengo|tiene|quiero|quiere|puedo|pasa|hacer|ahora|nada|algo|muy|aqu[ií]|entonces|tambien|siempre|vamos|claro|listo|verdad|mira|oye|espera|perdon|dime|sabe|sabes|solo|bien)\b/g,
   );
   return !!(matches && matches.length >= 2);
 }
@@ -875,6 +876,9 @@ function registerAltCatalogTracks(state, candidates, usedIndex) {
 }
 
 async function getTranscriber(state) {
+  if (typeof window !== "undefined" && typeof window.__xeMockTranscriber === "function") {
+    return window.__xeMockTranscriber;
+  }
   if (!pipelinePromise) {
     pipelinePromise = (async () => {
       notify(state, "Sin subtítulos en catálogo; descargando reconocimiento gratuito…");
@@ -967,8 +971,8 @@ function splitFallbackText(text, duration) {
 }
 
 async function processChunk(state, samples, startTime, duration) {
-  if (!state.active || !samples || samples.length < TARGET_RATE) return;
-  if (computeRms(samples) < 0.004) return;
+  if (!state.active || !samples || samples.length < Math.floor(TARGET_RATE * 0.85)) return;
+  if (computeRms(samples) < 0.0016) return;
   const transcriber = await getTranscriber(state);
   if (!state.active) return;
   const audio = resampleTo16k(samples, state.sampleRate);
@@ -1000,43 +1004,103 @@ async function processChunk(state, samples, startTime, duration) {
   }
   if (!parts.length) return;
 
-  let translatedParts;
   const needTr = parts.filter((p) => !seemsSpanish(p.text));
   const workerAsr = needTr.length && workerTranslateUrl ? await translateViaWorker(needTr.map((p) => p.text)) : null;
   let wCursor = 0;
-  translatedParts = await Promise.all(
+  const translatedParts = await Promise.all(
     parts.map(async (part) => {
       if (seemsSpanish(part.text)) return { part, result: { text: part.text, translated: true } };
       const wHit = workerAsr ? workerAsr[wCursor++] : "";
       if (wHit) return { part, result: { text: wHit, translated: true } };
-      return { part, result: await translateToSpanish(part.text) };
+      let res = await translateToSpanish(part.text);
+      if ((!res || !res.translated) && state.active) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        if (state.active) res = await translateToSpanish(part.text);
+      }
+      return { part, result: res };
     }),
   );
   if (!state.active) return;
 
+  const nowAtFinish = playbackNow(state);
+  const isLiveStreamWindow =
+    !(state.video && state.video.paused) && nowAtFinish >= startTime - 1 && nowAtFinish - startTime <= 28;
+  let liveCursor = nowAtFinish;
+  const preparedCues = [];
   let translatedAll = true;
+
   for (let i = 0; i < translatedParts.length; i++) {
     const part = translatedParts[i].part;
     const translated = translatedParts[i].result;
     if (!translated.translated && !seemsSpanish(part.text)) {
       translatedAll = false;
-      continue; // Never leak an untranslated English line into a Spanish-labelled track.
+      continue;
     }
-    const start = Math.max(0, startTime + Math.max(0, part.start));
-    const end = Math.max(
-      start + 0.5,
-      Math.min(startTime + duration + 0.4, startTime + Math.max(part.start + 0.5, part.end)),
-    );
     if (!translated.translated) translatedAll = false;
     const cueText = cleanText(translated.text);
     if (!cueText || isWhisperHallucination(cueText)) continue;
-    const duplicate = state.track.cues.some(
-      (existing) =>
-        Math.abs(existing.start - start) < 1.0 &&
-        (existing.text === cueText || Math.abs(existing.end - end) < 1.6),
+
+    const rawStart = Math.max(0, startTime + Math.max(0, part.start));
+    const rawEnd = Math.max(
+      rawStart + 0.8,
+      Math.min(startTime + duration + 0.4, startTime + Math.max(part.start + 0.8, part.end)),
     );
-    if (duplicate) continue;
-    state.track.cues.push({ start, end, text: cueText });
+    const hold = Math.min(5.5, Math.max(2.6, cueText.length * 0.065));
+    let start = rawStart;
+    let end = rawEnd;
+
+    // Whisper + traducción tardan ~2–10s: si la frase ya pasó respecto al reloj actual del video,
+    // se ancla al instante presente en secuencia para que el espectador sí la vea tras cualquier pausa.
+    if (isLiveStreamWindow && rawEnd <= nowAtFinish + 0.9) {
+      start = Math.max(nowAtFinish, liveCursor);
+      end = start + hold;
+      liveCursor = end + 0.05;
+    } else if (isLiveStreamWindow && rawEnd < rawStart + hold) {
+      end = Math.max(rawEnd, Math.min(rawStart + hold, nowAtFinish + hold));
+      if (start > nowAtFinish) start = Math.max(rawStart, nowAtFinish);
+      liveCursor = Math.max(liveCursor, end + 0.05);
+    }
+
+    start = Math.round(start * 100) / 100;
+    end = Math.round(Math.max(start + 1.2, end) * 100) / 100;
+    preparedCues.push({ start, end, text: cueText });
+  }
+
+  let addedAny = false;
+  if (preparedCues.length) {
+    // Respeta brevemente una línea que acaba de aparecer (<1.6s) y recorta las anteriores ya leídas
+    // porque CollateralSubtitles muestra siempre la primera coincidencia en cues[].
+    let minAllowedStart = preparedCues[0].start;
+    for (let j = 0; j < state.track.cues.length; j++) {
+      const existing = state.track.cues[j];
+      if (existing.start <= minAllowedStart && existing.end > minAllowedStart) {
+        if (nowAtFinish - existing.start < 1.6 && existing.end - existing.start > 0.5) {
+          const cap = Math.min(existing.end, existing.start + 1.8);
+          existing.end = Math.round(cap * 100) / 100;
+          minAllowedStart = Math.max(minAllowedStart, existing.end + 0.02);
+        } else {
+          existing.end = Math.round(Math.max(existing.start + 0.25, minAllowedStart - 0.02) * 100) / 100;
+        }
+      }
+    }
+    if (minAllowedStart > preparedCues[0].start) {
+      const shift = minAllowedStart - preparedCues[0].start;
+      for (const cue of preparedCues) {
+        cue.start = Math.round((cue.start + shift) * 100) / 100;
+        cue.end = Math.round((cue.end + shift) * 100) / 100;
+      }
+    }
+
+    for (const cue of preparedCues) {
+      const duplicate = state.track.cues.some(
+        (existing) =>
+          (existing.text === cue.text && Math.abs(existing.start - cue.start) < 2.2) ||
+          (Math.abs(existing.start - cue.start) < 0.7 && existing.text === cue.text),
+      );
+      if (duplicate) continue;
+      state.track.cues.push(cue);
+      addedAny = true;
+    }
   }
 
   if (!state.track.cues.length) return;
@@ -1046,12 +1110,14 @@ async function processChunk(state, samples, startTime, duration) {
   state.track.lang = "es";
   state.track.source = "asr";
   state.track.cues.sort((a, b) => a.start - b.start);
-  writeCache(state, false);
+  if (addedAny) writeCache(state, false);
 
-  const curTime =
-    typeof state.getCurrentTime === "function"
-      ? Number(state.getCurrentTime()) || 0
-      : Number(state.video && state.video.currentTime) || 0;
+  const curTime = playbackNow(state);
+  if (state.manager && state.manager._selected !== state.track._index && state.firstCueReady) {
+    try {
+      state.manager.select(state.track._index);
+    } catch (_) {}
+  }
   if (state.video._captions && state.video._captions.update) state.video._captions.update(curTime);
 
   if (!state.firstCueReady && state.track.cues.length) {
@@ -1064,6 +1130,7 @@ async function processChunk(state, samples, startTime, duration) {
         }
       } catch (_) {}
     }
+    if (state.video._captions && state.video._captions.update) state.video._captions.update(playbackNow(state));
     notify(
       state,
       translatedAll
@@ -1073,27 +1140,60 @@ async function processChunk(state, samples, startTime, duration) {
   }
 }
 
-function stopState(state, complete) {
-  if (!state || !state.active) return;
-  state.active = false;
+function disconnectAudioGraph(state) {
+  if (!state) return;
   if (state.processor) state.processor.onaudioprocess = null;
-  try {
-    if (state.source) state.source.disconnect();
-  } catch (_) {}
+  if (!state.usesSharedContext) {
+    try {
+      if (state.source) state.source.disconnect();
+    } catch (_) {}
+  } else if (state.source && state.processor) {
+    try {
+      state.source.disconnect(state.processor);
+    } catch (_) {}
+  }
   try {
     if (state.processor) state.processor.disconnect();
   } catch (_) {}
   try {
     if (state.silentGain) state.silentGain.disconnect();
   } catch (_) {}
-  try {
-    if (state.stream) state.stream.getTracks().forEach((track) => track.stop());
-  } catch (_) {}
-  try {
-    if (state.audioContext && state.audioContext.close) state.audioContext.close();
-  } catch (_) {}
+  state.source = null;
+  state.processor = null;
+  state.silentGain = null;
+  if (!state.usesSharedContext) {
+    try {
+      if (state.stream && typeof state.stream.getTracks === "function") {
+        state.stream.getTracks().forEach((track) => track.stop());
+      }
+    } catch (_) {}
+  }
+  state.stream = null;
+}
+
+function stopState(state, complete) {
+  if (!state || !state.active) return;
+  state.active = false;
+  if (state.watchdogTimer) {
+    clearInterval(state.watchdogTimer);
+    state.watchdogTimer = null;
+  }
+  disconnectAudioGraph(state);
+  if (!state.usesSharedContext) {
+    try {
+      if (state.audioContext) {
+        state.audioContext.onstatechange = null;
+        if (state.audioContext.close) state.audioContext.close();
+      }
+    } catch (_) {}
+  }
+  state.usesSharedContext = false;
+  state.audioContext = null;
   if (state.video) {
     if (state.onSeeking) state.video.removeEventListener("seeking", state.onSeeking);
+    if (state.onPause) state.video.removeEventListener("pause", state.onPause);
+    if (state.onPlaying) state.video.removeEventListener("playing", state.onPlaying);
+    if (state.onWaiting) state.video.removeEventListener("waiting", state.onWaiting);
     if (state.onEnded) state.video.removeEventListener("ended", state.onEnded);
     if (state.onReload) {
       state.video.removeEventListener("emptied", state.onReload);
@@ -1105,9 +1205,17 @@ function stopState(state, complete) {
 }
 
 async function startLocalAsr(video, state) {
+  const hasSharedGraph = !!(
+    video.__xeAudioGraph &&
+    video.__xeAudioGraph.source &&
+    video.__xeAudioGraph.context &&
+    video.__xeAudioGraph.context.state !== "closed"
+  );
   if (
     state.isNativePlayer ||
-    (typeof video.captureStream !== "function" && typeof video.mozCaptureStream !== "function")
+    (!hasSharedGraph &&
+      typeof video.captureStream !== "function" &&
+      typeof video.mozCaptureStream !== "function")
   ) {
     notify(state, "Sin subtítulos gratuitos en catálogo para este título.");
     stopState(state, false);
@@ -1122,53 +1230,54 @@ async function startLocalAsr(video, state) {
     return;
   }
 
-  let stream;
-  try {
-    stream = (video.captureStream || video.mozCaptureStream).call(video);
-  } catch (_captureErr) {
-    notify(state, "Sin subtítulos en catálogo para este título; el servidor del vídeo impide captura local.");
-    stopState(state, false);
-    return;
-  }
-  const audioTracks = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
-  if (!audioTracks.length) {
-    notify(state, "Sin subtítulos en catálogo para este título; no se detectó audio capturable.");
-    stopState(state, false);
-    return;
-  }
-
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass)
+  if (!AudioContextClass && !hasSharedGraph)
     throw new Error("Este navegador no ofrece Web Audio para reconocimiento local.");
 
-  const context = new AudioContextClass();
-  if (context.state === "suspended" && typeof context.resume === "function") {
-    await Promise.race([context.resume().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 500))]);
-    if (context.state === "suspended") {
-      const resumeCtx = () => { try { context.resume().catch(() => {}); } catch (_) {} };
-      document.addEventListener("pointerdown", resumeCtx, { once: true });
-      document.addEventListener("keydown", resumeCtx, { once: true });
-      video.addEventListener("playing", resumeCtx, { once: true });
-    }
+  let context = hasSharedGraph ? video.__xeAudioGraph.context : new AudioContextClass();
+  const tryResumeContext = async () => {
+    const activeCtx = state.audioContext || context;
+    if (!activeCtx || activeCtx.state !== "suspended" || typeof activeCtx.resume !== "function") return;
+    try {
+      await Promise.race([
+        activeCtx.resume().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 400)),
+      ]);
+    } catch (_) {}
+  };
+  await tryResumeContext();
+  if (context.state === "suspended" && typeof document !== "undefined" && document.addEventListener) {
+    const resumeOnGesture = () => {
+      const ctxNow = state.audioContext || context;
+      try { ctxNow && ctxNow.resume && ctxNow.resume().catch(() => {}); } catch (_) {}
+    };
+    document.addEventListener("pointerdown", resumeOnGesture, { once: true });
+    document.addEventListener("keydown", resumeOnGesture, { once: true });
   }
-  const source = context.createMediaStreamSource(stream);
-  const processor = context.createScriptProcessor(4096, 1, 1);
-  const silentGain = context.createGain();
-  silentGain.gain.value = 0;
-  source.connect(processor);
-  processor.connect(silentGain);
-  silentGain.connect(context.destination);
 
-  state.stream = stream;
   state.audioContext = context;
-  state.source = source;
-  state.processor = processor;
-  state.silentGain = silentGain;
   state.sampleRate = context.sampleRate || 48000;
+  state.noiseFloor = 0.0012;
+  state.preRoll = [];
+  state.chunkStartTime = 0;
+  state.lastAudioCallbackTs = Date.now();
+  state.lastResumeTs = Date.now();
+  state.rebuildCount = 0;
+  state.zeroAudioFrames = 0;
 
-  const minSamples = Math.floor(state.sampleRate * MIN_CHUNK_SECONDS);
-  const targetSamples = Math.floor(state.sampleRate * TARGET_CHUNK_SECONDS);
-  const maxSamples = Math.floor(state.sampleRate * MAX_CHUNK_SECONDS);
+  let minSamples = Math.floor(state.sampleRate * MIN_CHUNK_SECONDS);
+  let shortPauseSamples = Math.floor(state.sampleRate * 1.0);
+  let targetSamples = Math.floor(state.sampleRate * TARGET_CHUNK_SECONDS);
+  let maxSamples = Math.floor(state.sampleRate * MAX_CHUNK_SECONDS);
+
+  function resetCaptureBuffer() {
+    state.parts = [];
+    state.sampleCount = 0;
+    state.hasSpeech = false;
+    state.silentFrames = 0;
+    state.preRoll = [];
+    state.chunkStartTime = 0;
+  }
 
   async function runNext() {
     if (state.processing || !state.queue.length || !state.active) return;
@@ -1182,57 +1291,233 @@ async function startLocalAsr(video, state) {
         state.errorNotified = true;
         notify(state, "No se pudo procesar un fragmento; se continuará intentando.");
       }
+    } finally {
+      state.processing = false;
     }
-    state.processing = false;
     if (state.active && state.queue.length) runNext();
   }
 
   function flushBuffer() {
+    if (!state.sampleCount || !state.parts.length) {
+      resetCaptureBuffer();
+      return;
+    }
     const samples = joinParts(state.parts, state.sampleCount);
-    const dur = samples.length / state.sampleRate;
-    const end = Math.max(0, Number(video.currentTime) || 0);
-    const startAt = Math.max(0, end - dur);
-    state.parts = [];
-    state.sampleCount = 0;
-    state.hasSpeech = false;
-    state.silentFrames = 0;
-    if (dur >= 1.5 && computeRms(samples) >= 0.004) {
+    const dur = samples.length / Math.max(1, state.sampleRate);
+    const end = Math.max(0, playbackNow(state));
+    const startAt =
+      state.chunkStartTime > 0
+        ? Math.max(0, Math.min(state.chunkStartTime, Math.max(0, end - dur)))
+        : Math.max(0, end - dur);
+    resetCaptureBuffer();
+    if (dur >= 0.9 && computeRms(samples) >= 0.0018) {
       while (state.queue.length >= 2) state.queue.shift(); // Prioriza siempre el audio en curso
       state.queue.push({ samples, start: startAt, duration: dur });
       runNext();
     }
   }
 
-  processor.onaudioprocess = (event) => {
+  function handleAudioProcess(event) {
+    state.lastAudioCallbackTs = Date.now();
     if (!state.active || video.paused || video.seeking || video.ended) return;
     const input = event.inputBuffer.getChannelData(0);
-    const rms = computeRms(input);
+    const frameCopy = new Float32Array(input);
+    const rms = computeRms(frameCopy);
 
-    if (!state.hasSpeech) {
-      if (rms < VAD_SPEECH_RMS) return; // Descarta silencio puro antes de empezar a hablar
-      state.hasSpeech = true;
+    if (
+      (state.usesSharedContext || (video.__xeAudioGraph && video.__xeAudioGraph.active)) &&
+      rms === 0 &&
+      !video.muted &&
+      Number(video.volume || 1) > 0 &&
+      Number(video.currentTime || 0) > 0
+    ) {
+      state.zeroAudioFrames = (state.zeroAudioFrames || 0) + 1;
+      if (state.zeroAudioFrames >= 45) {
+        notify(state, "Subtítulos por voz pausados para evitar conflicto con el potenciador de sonido.");
+        stopState(state, false);
+        return;
+      }
+    } else if (rms > 0) {
+      state.zeroAudioFrames = 0;
     }
 
-    state.parts.push(new Float32Array(input));
-    state.sampleCount += input.length;
+    if (!state.hasSpeech) {
+      if (rms < 0.02) {
+        state.noiseFloor = Math.max(0.0005, state.noiseFloor * 0.92 + rms * 0.08);
+      }
+      const speechThreshold = Math.max(VAD_SPEECH_RMS, Math.min(0.012, state.noiseFloor * 2.1));
+      if (rms < speechThreshold) {
+        state.preRoll.push(frameCopy);
+        if (state.preRoll.length > PREROLL_FRAMES) state.preRoll.shift();
+        return; // Descarta silencio puro antes de empezar a hablar, conservando un breve pre-roll
+      }
+      state.hasSpeech = true;
+      let preSamples = 0;
+      for (const pre of state.preRoll) {
+        state.parts.push(pre);
+        state.sampleCount += pre.length;
+        preSamples += pre.length;
+      }
+      state.preRoll = [];
+      state.chunkStartTime = Math.max(0, playbackNow(state) - preSamples / Math.max(1, state.sampleRate));
+    }
 
-    if (rms < VAD_PAUSE_RMS) state.silentFrames = (state.silentFrames || 0) + 1;
+    state.parts.push(frameCopy);
+    state.sampleCount += frameCopy.length;
+
+    const pauseThreshold = Math.max(VAD_PAUSE_RMS, Math.min(0.008, state.noiseFloor * 1.45));
+    if (rms < pauseThreshold) state.silentFrames = (state.silentFrames || 0) + 1;
     else state.silentFrames = 0;
 
     const hitNaturalPause =
       state.sampleCount >= minSamples && state.silentFrames >= VAD_PAUSE_FRAMES;
+    const hitShortPhrasePause =
+      state.sampleCount >= shortPauseSamples && state.silentFrames >= 4;
     const hitTargetPause = state.sampleCount >= targetSamples && state.silentFrames >= 1;
     const hitMaxCap = state.sampleCount >= maxSamples;
 
-    if (hitNaturalPause || hitTargetPause || hitMaxCap) flushBuffer();
+    if (hitNaturalPause || hitShortPhrasePause || hitTargetPause || hitMaxCap) flushBuffer();
+  }
+
+  function bindCaptureGraph(isInitial) {
+    disconnectAudioGraph(state);
+    const shared =
+      video.__xeAudioGraph &&
+      video.__xeAudioGraph.source &&
+      video.__xeAudioGraph.context &&
+      video.__xeAudioGraph.context.state !== "closed"
+        ? video.__xeAudioGraph
+        : null;
+
+    if (shared) {
+      if (!state.usesSharedContext && state.audioContext && state.audioContext !== shared.context) {
+        try {
+          state.audioContext.onstatechange = null;
+          if (state.audioContext.close) state.audioContext.close();
+        } catch (_) {}
+      }
+      context = shared.context;
+      state.audioContext = context;
+      state.usesSharedContext = true;
+      try {
+        const processor = context.createScriptProcessor(4096, 1, 1);
+        const silentGain = context.createGain();
+        silentGain.gain.value = 0;
+        shared.source.connect(processor);
+        processor.connect(silentGain);
+        silentGain.connect(context.destination);
+
+        state.stream = null;
+        state.source = shared.source;
+        state.processor = processor;
+        state.silentGain = silentGain;
+        state.sampleRate = context.sampleRate || 48000;
+        minSamples = Math.floor(state.sampleRate * MIN_CHUNK_SECONDS);
+        shortPauseSamples = Math.floor(state.sampleRate * 1.0);
+        targetSamples = Math.floor(state.sampleRate * TARGET_CHUNK_SECONDS);
+        maxSamples = Math.floor(state.sampleRate * MAX_CHUNK_SECONDS);
+        state.lastAudioCallbackTs = Date.now();
+        state.zeroAudioFrames = 0;
+        processor.onaudioprocess = handleAudioProcess;
+        return true;
+      } catch (_sharedErr) {
+        if (isInitial) {
+          notify(state, "Los subtítulos por voz no son compatibles con el potenciador en este navegador.");
+          stopState(state, false);
+        }
+        return false;
+      }
+    }
+
+    state.usesSharedContext = false;
+    let stream;
+    try {
+      stream = (video.captureStream || video.mozCaptureStream).call(video);
+    } catch (_captureErr) {
+      if (isInitial) {
+        notify(state, "Sin subtítulos en catálogo para este título; el servidor del vídeo impide captura local.");
+        stopState(state, false);
+      }
+      return false;
+    }
+    const audioTracks = stream && stream.getAudioTracks ? stream.getAudioTracks() : [];
+    if (!audioTracks.length) {
+      if (isInitial) {
+        notify(state, "Sin subtítulos en catálogo para este título; no se detectó audio capturable.");
+        stopState(state, false);
+      }
+      return false;
+    }
+    if (!state.audioContext || state.audioContext.state === "closed") {
+      context = new AudioContextClass();
+      state.audioContext = context;
+    }
+    if (!context.onstatechange) {
+      context.onstatechange = () => {
+        if (state.active && !video.paused && context.state === "suspended" && typeof context.resume === "function") {
+          try { context.resume().catch(() => {}); } catch (_) {}
+        }
+      };
+    }
+    const source = context.createMediaStreamSource(stream);
+    const processor = context.createScriptProcessor(4096, 1, 1);
+    const silentGain = context.createGain();
+    silentGain.gain.value = 0;
+    source.connect(processor);
+    processor.connect(silentGain);
+    silentGain.connect(context.destination);
+
+    state.stream = stream;
+    state.source = source;
+    state.processor = processor;
+    state.silentGain = silentGain;
+    state.sampleRate = context.sampleRate || 48000;
+    minSamples = Math.floor(state.sampleRate * MIN_CHUNK_SECONDS);
+    shortPauseSamples = Math.floor(state.sampleRate * 1.0);
+    targetSamples = Math.floor(state.sampleRate * TARGET_CHUNK_SECONDS);
+    maxSamples = Math.floor(state.sampleRate * MAX_CHUNK_SECONDS);
+    state.lastAudioCallbackTs = Date.now();
+    processor.onaudioprocess = handleAudioProcess;
+    return true;
+  }
+
+  state.rebindGraph = () => {
+    if (!state.active) return false;
+    return bindCaptureGraph(false);
   };
 
+  if (!bindCaptureGraph(true)) return;
+
   state.onSeeking = () => {
-    state.parts = [];
-    state.sampleCount = 0;
-    state.hasSpeech = false;
-    state.silentFrames = 0;
+    resetCaptureBuffer();
     state.queue = [];
+    state.lastResumeTs = Date.now();
+  };
+  state.onPause = () => {
+    if (state.hasSpeech && state.sampleCount >= shortPauseSamples) {
+      flushBuffer();
+    } else {
+      resetCaptureBuffer();
+    }
+  };
+  state.onWaiting = () => {
+    if (state.hasSpeech && state.sampleCount >= shortPauseSamples) {
+      flushBuffer();
+    }
+  };
+  state.onPlaying = () => {
+    state.lastResumeTs = Date.now();
+    tryResumeContext();
+    if (video.__xeAudioGraph && video.__xeAudioGraph.source && video.__xeAudioGraph.context && video.__xeAudioGraph.context.state !== "closed" && !state.usesSharedContext) {
+      bindCaptureGraph(false);
+      return;
+    }
+    const tracks = state.stream && state.stream.getAudioTracks ? state.stream.getAudioTracks() : [];
+    const trackDead = !state.usesSharedContext && (!tracks.length || tracks.every((t) => t && t.readyState === "ended"));
+    if (trackDead && state.rebuildCount < 6) {
+      state.rebuildCount++;
+      bindCaptureGraph(false);
+    }
   };
   state.onEnded = () => {
     const last = state.track.cues[state.track.cues.length - 1];
@@ -1242,9 +1527,28 @@ async function startLocalAsr(video, state) {
   state.onReload = () => stopState(state, false);
 
   video.addEventListener("seeking", state.onSeeking);
+  video.addEventListener("pause", state.onPause);
+  video.addEventListener("playing", state.onPlaying);
+  video.addEventListener("waiting", state.onWaiting);
   video.addEventListener("ended", state.onEnded, { once: true });
   video.addEventListener("emptied", state.onReload, { once: true });
   video.addEventListener("loadstart", state.onReload, { once: true });
+
+  // Si tras una pausa o cambio de segmento Web Audio queda suspendido o deja de entregar audio,
+  // reactiva el contexto o reconecta captureStream / grafo compartido automáticamente.
+  state.watchdogTimer = setInterval(() => {
+    if (!state.active || video.paused || video.seeking || video.ended) return;
+    if (Number(video.readyState) < 2) return;
+    if (state.audioContext && state.audioContext.state === "suspended" && typeof state.audioContext.resume === "function") {
+      try { state.audioContext.resume().catch(() => {}); } catch (_) {}
+    }
+    const quietAnchor = Math.max(state.lastAudioCallbackTs || 0, state.lastResumeTs || 0);
+    if (Date.now() - quietAnchor > 4000 && state.rebuildCount < 6) {
+      state.rebuildCount++;
+      state.lastResumeTs = Date.now();
+      bindCaptureGraph(false);
+    }
+  }, 2500);
 
   notify(
     state,
@@ -1443,12 +1747,18 @@ function isRunning(video) {
   return !!(state && state.active);
 }
 
+function rebind(video) {
+  const state = video && sessions.get(video);
+  return !!(state && state.active && typeof state.rebindGraph === "function" && state.rebindGraph());
+}
+
 window.XeAutoSubs = {
   start,
   stop,
   isRunning,
+  rebind,
   loadTrack,
   isAllowedCatalogUrl,
   parseSubtitleText,
-  version: "3.0.0",
+  version: "3.1.0",
 };
