@@ -16,7 +16,7 @@ describe("Botón Atrás dentro de una APK (WebView)", () => {
   const build = (je: (win: Record<string, unknown>, exitApp: () => void) => void) => {
     const win: Record<string, unknown> = {};
     let leaveCalls = 0;
-    win.__xeLeaveApp = () => {
+    win["__xeLeaveApp"] = () => {
       leaveCalls++;
     };
     const factory = new Function(
@@ -35,7 +35,7 @@ describe("Botón Atrás dentro de una APK (WebView)", () => {
   it("devuelve true cuando la app resolvió el Atrás (volvió de pantalla, cerró un menú o avisó)", () => {
     const { fn, win } = build(() => {});
     expect(fn()).toBe(true);
-    expect(win.__xeNativeBackActive).toBe(false);
+    expect(win["__xeNativeBackActive"]).toBe(false);
   });
 
   it("devuelve false cuando la app pide salir (2.º Atrás en el inicio) y no toca el historial", () => {
@@ -47,7 +47,7 @@ describe("Botón Atrás dentro de una APK (WebView)", () => {
   it("fuera de la APK exitApp sigue igual (Tizen, webOS, salida por historial)", () => {
     const win: Record<string, unknown> = {};
     let leaves = 0;
-    win.__xeLeaveApp = () => leaves++;
+    win["__xeLeaveApp"] = () => leaves++;
     new Function("window", `${exitSrc}; exitApp();`)(win);
     expect(leaves).toBe(1);
   });

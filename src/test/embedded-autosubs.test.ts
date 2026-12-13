@@ -230,7 +230,7 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
     expect(calls).not.toContain("apply");
     expect(peMock._hls.subtitleTrack).toBe(-1);
     expect(peMock._hls.subtitleDisplay).toBe(false);
-    expect(peMock.textTracks[0].mode).toBe("disabled");
+    expect(peMock.textTracks[0]?.mode).toBe("disabled");
     expect(api.state().Gi).toBe(true);
     expect(api.state().subEnabled).toBe(true);
   });
@@ -303,7 +303,7 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
       createTextNode: (txt: string) => ({ nodeValue: txt }),
     };
     new Function("window", "document", trackMgr)(fakeWin, fakeDoc);
-    const CollateralSubtitles = fakeWin.CollateralSubtitles as {
+    const CollateralSubtitles = fakeWin["CollateralSubtitles"] as {
       create: (
         video: Record<string, unknown>,
         layerEl: unknown,
@@ -315,7 +315,7 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
         tracks: unknown[];
       };
     };
-    const CactusTracks = fakeWin.CactusTracks as {
+    const CactusTracks = fakeWin["CactusTracks"] as {
       attach: (video: Record<string, unknown>, tracks: unknown[]) => unknown;
     };
     const fakeVideo: Record<string, unknown> = {
@@ -329,12 +329,12 @@ describe("Respaldo de subtítulos automáticos (opcional)", () => {
       { generated: true, cues: [{ start: 1, end: 5, text: "Hola mundo" }] },
     ]);
     caps.tracks = [{ generated: true, cues: [{ start: 1, end: 5, text: "Hola mundo" }] }];
-    fakeVideo._captions = caps;
+    fakeVideo["_captions"] = caps;
     expect(CactusTracks.attach(fakeVideo, [])).toBe(caps);
 
-    fakeVideo.paused = false;
-    fakeVideo.readyState = 4;
-    fakeVideo.currentTime = 2;
+    fakeVideo["paused"] = false;
+    fakeVideo["readyState"] = 4;
+    fakeVideo["currentTime"] = 2;
     caps.select(0);
     caps.update(2);
     expect(layer.hidden).toBe(false);

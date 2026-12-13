@@ -30,8 +30,14 @@ function listJs(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+function requireListener(listeners: Record<string, Array<(e: unknown) => void>>, type: string) {
+  const listener = listeners[type]?.[0];
+  if (!listener) throw new Error(`No se registró el evento ${type}`);
+  return listener;
+}
+
 const indexHtml = readFileSync("public/app/index.html", "utf8");
-const inlineScripts = Array.from(indexHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1]);
+const inlineScripts = Array.from(indexHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)).map((m) => m[1] ?? "");
 
 describe("compatibilidad con Chromium 69 (Samsung Tizen 5.5)", () => {
   it("los scripts sueltos de /app no usan sintaxis ni APIs ES2020+", () => {
@@ -111,22 +117,22 @@ describe("compatibilidad con Chromium 69 (Samsung Tizen 5.5)", () => {
 
     it("en TV muestra el error en pantalla", () => {
       const { win, appended } = boot(TIZEN_UA);
-      (win.onerror as (...a: unknown[]) => void)("Unexpected token", "http://tv/app/core/x.js?v=1", 7, 3);
+      (win["onerror"] as (...a: unknown[]) => void)("Unexpected token", "http://tv/app/core/x.js?v=1", 7, 3);
       expect(appended).toHaveLength(1);
-      expect(String(appended[0].textContent)).toContain("Unexpected token en x.js?v=1:7");
-      expect(win.__xuperErrors).toEqual(["Unexpected token en x.js?v=1:7"]);
+      expect(String(appended[0]?.["textContent"])).toContain("Unexpected token en x.js?v=1:7");
+      expect(win["__xuperErrors"]).toEqual(["Unexpected token en x.js?v=1:7"]);
     });
 
     it("un script que no carga sí muestra el cartel; una promesa rechazada solo se registra (con su origen)", () => {
       const { win, appended, listeners } = boot(TIZEN_UA);
       const err = new Error("sin red");
       err.stack = "Error: sin red\n    at fetchShelf (xe-bridge.js:10:5)\n    at run (xe-controller.js:3:1)";
-      listeners.unhandledrejection[0]({ reason: err });
+      requireListener(listeners, "unhandledrejection")({ reason: err });
       expect(appended).toHaveLength(0);
-      listeners.error[0]({ target: { tagName: "SCRIPT", src: "http://tv/app/core/y.js?v=2" } });
+      requireListener(listeners, "error")({ target: { tagName: "SCRIPT", src: "http://tv/app/core/y.js?v=2" } });
       expect(appended).toHaveLength(1);
-      expect(String(appended[0].textContent)).toContain("No cargo y.js");
-      const errs = win.__xuperErrors as string[];
+      expect(String(appended[0]?.["textContent"])).toContain("No cargo y.js");
+      const errs = win["__xuperErrors"] as string[];
       expect(errs).toHaveLength(2);
       expect(errs[0]).toContain("Promesa rechazada: sin red");
       expect(errs[0]).toContain("xe-bridge.js:10:5");
@@ -134,21 +140,21 @@ describe("compatibilidad con Chromium 69 (Samsung Tizen 5.5)", () => {
 
     it("un módulo opcional (.mjs) que no carga no dispara el cartel", () => {
       const { appended, listeners } = boot(TIZEN_UA);
-      listeners.error[0]({ target: { tagName: "SCRIPT", src: "http://tv/app/core/media/xe-auto-subs.mjs?v=1" } });
+      requireListener(listeners, "error")({ target: { tagName: "SCRIPT", src: "http://tv/app/core/media/xe-auto-subs.mjs?v=1" } });
       expect(appended).toHaveLength(0);
     });
 
     it("con ?debug=1 también muestra las promesas rechazadas", () => {
       const { appended, listeners } = boot(DESKTOP_UA, "?debug=1");
-      listeners.unhandledrejection[0]({ reason: new Error("x") });
+      requireListener(listeners, "unhandledrejection")({ reason: new Error("x") });
       expect(appended).toHaveLength(1);
     });
 
     it("en PC solo registra el error, sin tapar la pantalla", () => {
       const { win, appended } = boot(DESKTOP_UA);
-      (win.onerror as (...a: unknown[]) => void)("boom", "", 1, 1);
+      (win["onerror"] as (...a: unknown[]) => void)("boom", "", 1, 1);
       expect(appended).toHaveLength(0);
-      expect(win.__xuperErrors).toEqual(["boom en inline:1"]);
+      expect(win["__xuperErrors"]).toEqual(["boom en inline:1"]);
     });
   });
 });
@@ -188,7 +194,7 @@ describe("tarjetas del inicio en Chromium 69", () => {
       IO.prototype.observe = (el: Record<string, unknown>) => observed.push(el);
       IO.prototype.unobserve = () => {};
       const HTMLImg = function () {} as unknown as { prototype: Record<string, unknown> };
-      if (opts.native) HTMLImg.prototype.loading = "";
+      if (opts.native) HTMLImg.prototype["loading"] = "";
       const factory = new Function(
         "xeSafeUrl",
         "HTMLImageElement",
@@ -204,8 +210,8 @@ describe("tarjetas del inicio en Chromium 69", () => {
       for (let i = 0; i < n; i++) {
         const img: Record<string, unknown> = { src: "" };
         const poster: Record<string, unknown> = { nextSibling: null, querySelector: () => img };
-        img.parentNode = poster;
-        if (prev) prev.nextSibling = poster;
+        img["parentNode"] = poster;
+        if (prev) prev["nextSibling"] = poster;
         prev = poster;
         imgs.push(img);
       }
@@ -216,10 +222,10 @@ describe("tarjetas del inicio en Chromium 69", () => {
       const { api, observed, fire } = make({ native: false, io: true });
       const imgs = card(8);
       imgs.forEach((im, i) => api.enqueueCatalogImg(im, "http://p/" + i + ".jpg", false));
-      expect(imgs.every((im) => im.src === "")).toBe(true);
+      expect(imgs.every((im) => im["src"] === "")).toBe(true);
       expect(observed).toHaveLength(8);
       fire([{ isIntersecting: true, target: imgs[0] }]);
-      expect(imgs.map((im) => im.src)).toEqual([
+      expect(imgs.map((im) => im["src"])).toEqual([
         "http://p/0.jpg",
         "http://p/1.jpg",
         "http://p/2.jpg",
@@ -234,20 +240,23 @@ describe("tarjetas del inicio en Chromium 69", () => {
     it("sin IntersectionObserver carga todo como antes; con loading nativo no usa observer", () => {
       const a = make({ native: false, io: false });
       const [x] = card(1);
+      if (!x) throw new Error("No se creó la portada de prueba");
       a.api.enqueueCatalogImg(x, "http://p/x.jpg", false);
-      expect(x.src).toBe("http://p/x.jpg");
+      expect(x["src"]).toBe("http://p/x.jpg");
       const b = make({ native: true, io: true });
       const [y] = card(1);
+      if (!y) throw new Error("No se creó la portada de prueba");
       b.api.enqueueCatalogImg(y, "http://p/y.jpg", false);
-      expect(y.src).toBe("http://p/y.jpg");
+      expect(y["src"]).toBe("http://p/y.jpg");
       expect(b.observed).toHaveLength(0);
     });
 
     it("las portadas prioritarias (eager) cargan de inmediato", () => {
       const { api, observed } = make({ native: false, io: true });
       const [z] = card(1);
+      if (!z) throw new Error("No se creó la portada de prueba");
       api.enqueueCatalogImg(z, "http://p/z.jpg", true);
-      expect(z.src).toBe("http://p/z.jpg");
+      expect(z["src"]).toBe("http://p/z.jpg");
       expect(observed).toHaveLength(0);
     });
   });
@@ -269,7 +278,7 @@ describe("vigilante de la pantalla de inicio (TV)", () => {
       addEventListener: () => {},
       getComputedStyle: () => ({ display: opts.visible ? "flex" : "none", visibility: "visible", opacity: opts.visible ? "1" : "0" }),
     };
-    if (opts.booted) win.__xuper = {};
+    if (opts.booted) win["__xuper"] = {};
     const doc = {
       getElementById: (id: string) => (id === "splash-screen" ? sp : null),
       createElement: () => ({ setAttribute() {}, style: {}, parentNode: null, textContent: "" }),
@@ -290,7 +299,7 @@ describe("vigilante de la pantalla de inicio (TV)", () => {
   it("no avisa si la app ya arrancó, y oculta la pantalla de inicio que quedó puesta", () => {
     const r = run({ visible: true, booted: true });
     expect(r.appended.length).toBe(0);
-    expect(r.sp.style.display).toBe("none");
+    expect(r.sp.style["display"]).toBe("none");
   });
   it("no avisa si la pantalla de inicio ya no se ve", () => {
     const r = run({ visible: false, booted: false });
@@ -299,7 +308,7 @@ describe("vigilante de la pantalla de inicio (TV)", () => {
   it("avisa solo si no arrancó y la pantalla de inicio sigue a la vista", () => {
     const r = run({ visible: true, booted: false });
     expect(r.appended.length).toBe(1);
-    expect(r.appended[0].textContent).toContain("sigue visible tras 25 s");
+    expect(r.appended[0]?.textContent).toContain("sigue visible tras 25 s");
   });
 });
 

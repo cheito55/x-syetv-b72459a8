@@ -150,7 +150,7 @@ describe("Inicio: el catálogo del portal se actualiza de verdad", () => {
     });
     t.N();
     expect(t.y.refreshing).toBe(false);
-    expect(t.timers.map((x) => x.ms)).toEqual([30000]);
+    expect(t.timers.map((x: { ms: number }) => x.ms)).toEqual([30000]);
     t.ke.screen = "home";
     t.timers[0].fn();
     expect(t.applied.length).toBeGreaterThan(0);
@@ -170,7 +170,8 @@ describe("Inicio: el catálogo del portal se actualiza de verdad", () => {
     const waits: number[] = [];
     t.N();
     for (let i = 0; i < 6 && t.timers.length; i++) {
-      const next = t.timers.shift()!;
+      const next = t.timers.shift();
+      if (!next) throw new Error("No se programó el siguiente reintento");
       waits.push(next.ms);
       next.fn();
     }
@@ -265,7 +266,7 @@ describe("Inicio y Explorar: filas con el nombre que les pone el portal (género
       mapped("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"), // el 12 no se mapeó
     );
     expect(out.map((x) => x.name)).toEqual(["Adult Swim", "Drama"]);
-    expect(out[1].ids).toEqual(["9", "10", "11"]);
+    expect(out[1]?.ids).toEqual(["9", "10", "11"]);
   });
 
   it("el puente tiene la raíz explorar (masnew_explorar) y manda las filas junto con los títulos", () => {
@@ -301,7 +302,7 @@ describe("Inicio y Explorar: filas con el nombre que les pone el portal (género
       expect(controller).toContain(`xeOtHome(e,t,"${ck}",`);
     }
     expect(controller).toContain(
-      "function xeOtHome(e,t,ck,title){var n=t.slice(6),rows=xeShelfRows(ck,12);if(rows.length>=2)return Ot(e,rows[0].items,860,title,rows);n.length&&Ot(e,n,860,title)}",
+      "function xeOtHome(e,t,ck,title){var n=t.slice(6),rows=xeShelfRows(ck,12);if(rows.length>=2)return Ot(e,rows[0]?.items,860,title,rows);n.length&&Ot(e,n,860,title)}",
     );
     expect(controller).toContain("function Ot(e, t, i, a, ov) {");
     expect(controller).toContain("rowTitles.push(ov[oi].title);");
@@ -339,7 +340,7 @@ describe("Inicio y Explorar: filas con el nombre que les pone el portal (género
     ) as (ck: string, max?: number) => Array<{ title: string; items: Array<{ id: string }> }>;
     const rows = xeShelfRows("explorar", 14);
     expect(rows.map((r) => r.title)).toEqual(["Prime Video", "Familia"]);
-    expect(rows[0].items.map((i) => i.id)).toEqual(["3", "1", "2"]);
+    expect(rows[0]?.items.map((i) => i.id)).toEqual(["3", "1", "2"]);
     expect(xeShelfRows("pelicula")).toEqual([]);
   });
 
@@ -388,7 +389,7 @@ describe("Inicio y Explorar: filas con el nombre que les pone el portal (género
         { id: "hulu", name: "Hulu Movie", assetList: generic() },
       ]);
       expect(asked.sort()).toEqual(["apple", "hulu", "prime"]);
-      expect(out.map((c) => c.assetList[0].contentId)).toEqual(["p1", "a1", "h1"]);
+      expect(out.map((c) => c.assetList[0]?.contentId)).toEqual(["p1", "a1", "h1"]);
     });
 
     it("si una columna no responde y su adelanto es idéntico al de otras, descarta esa fila; si es único, la conserva", async () => {
