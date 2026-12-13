@@ -87,4 +87,10 @@ describe("Buscador de Internet (OK.ru): calidad según dispositivo", () => {
     expect(mod).toContain("videoWidth === 0");
     expect(ctl).toContain("currentItem:function(){return ke.playerItem;}");
   });
+
+  it("mientras quedan calidades de respaldo en OK.ru, no muestra error de canal y reintenta al maximizar", () => {
+    expect(mod).toContain("hasFallback: hasFallback");
+    expect(ctl).toContain("window.XeWebSearch.hasFallback()");
+    expect(ctl).toContain("!pe.error");
+  });
 });

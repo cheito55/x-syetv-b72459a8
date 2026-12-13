@@ -115,39 +115,27 @@ describe("compatibilidad con Chromium 69 (Samsung Tizen 5.5)", () => {
       return { win, appended, listeners };
     };
 
-    it("en TV muestra el error en pantalla", () => {
-      const { win, appended } = boot(TIZEN_UA);
-      (win["onerror"] as (...a: unknown[]) => void)("Unexpected token", "http://tv/app/core/x.js?v=1", 7, 3);
-      expect(appended).toHaveLength(1);
-      expect(String(appended[0]?.["textContent"])).toContain("Unexpected token en x.js?v=1:7");
-      expect(win["__xuperErrors"]).toEqual(["Unexpected token en x.js?v=1:7"]);
-    });
-
-    it("un script que no carga sí muestra el cartel; una promesa rechazada solo se registra (con su origen)", () => {
+    it("en TV registra errores sin mostrar cartel rojo en pantalla", () => {
       const { win, appended, listeners } = boot(TIZEN_UA);
+      (win["onerror"] as (...a: unknown[]) => void)("Unexpected token", "http://tv/app/core/x.js?v=1", 7, 3);
       const err = new Error("sin red");
       err.stack = "Error: sin red\n    at fetchShelf (xe-bridge.js:10:5)\n    at run (xe-controller.js:3:1)";
       requireListener(listeners, "unhandledrejection")({ reason: err });
-      expect(appended).toHaveLength(0);
       requireListener(listeners, "error")({ target: { tagName: "SCRIPT", src: "http://tv/app/core/y.js?v=2" } });
-      expect(appended).toHaveLength(1);
-      expect(String(appended[0]?.["textContent"])).toContain("No cargo y.js");
+      expect(appended).toHaveLength(0);
       const errs = win["__xuperErrors"] as string[];
-      expect(errs).toHaveLength(2);
-      expect(errs[0]).toContain("Promesa rechazada: sin red");
-      expect(errs[0]).toContain("xe-bridge.js:10:5");
+      expect(errs).toHaveLength(3);
+      expect(errs[0]).toBe("Unexpected token en x.js?v=1:7");
+      expect(errs[1]).toContain("Promesa rechazada: sin red");
+      expect(errs[1]).toContain("xe-bridge.js:10:5");
+      expect(errs[2]).toBe("No cargo y.js");
     });
 
-    it("un módulo opcional (.mjs) que no carga no dispara el cartel", () => {
-      const { appended, listeners } = boot(TIZEN_UA);
+    it("un módulo opcional (.mjs) que no carga no ensucia __xuperErrors", () => {
+      const { win, appended, listeners } = boot(TIZEN_UA);
       requireListener(listeners, "error")({ target: { tagName: "SCRIPT", src: "http://tv/app/core/media/xe-auto-subs.mjs?v=1" } });
       expect(appended).toHaveLength(0);
-    });
-
-    it("con ?debug=1 también muestra las promesas rechazadas", () => {
-      const { appended, listeners } = boot(DESKTOP_UA, "?debug=1");
-      requireListener(listeners, "unhandledrejection")({ reason: new Error("x") });
-      expect(appended).toHaveLength(1);
+      expect(win["__xuperErrors"]).toEqual([]);
     });
 
     it("en PC solo registra el error, sin tapar la pantalla", () => {
@@ -305,10 +293,10 @@ describe("vigilante de la pantalla de inicio (TV)", () => {
     const r = run({ visible: false, booted: false });
     expect(r.appended.length).toBe(0);
   });
-  it("avisa solo si no arrancó y la pantalla de inicio sigue a la vista", () => {
+  it("registra en silencio si la pantalla sigue visible tras 25 s, sin cartel rojo", () => {
     const r = run({ visible: true, booted: false });
-    expect(r.appended.length).toBe(1);
-    expect(r.appended[0]?.textContent).toContain("sigue visible tras 25 s");
+    expect(r.appended.length).toBe(0);
+    expect(r.win["__xuperErrors"]).toEqual(["La pantalla de inicio sigue visible tras 25 s"]);
   });
 });
 
