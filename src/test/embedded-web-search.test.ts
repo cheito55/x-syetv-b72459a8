@@ -62,4 +62,11 @@ describe("Buscador de Internet (OK.ru)", () => {
     const code = mod.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
   });
+
+  it("distingue errores de OK_COOKIE caducado/faltante y 403 por origen", () => {
+    expect(mod).toContain("cookie_expired");
+    expect(mod).toContain("cookie_missing");
+    expect(mod).toContain("Acceso bloqueado por origen (403)");
+    expect(mod).not.toContain("versión 7.20.10");
+  });
 });
