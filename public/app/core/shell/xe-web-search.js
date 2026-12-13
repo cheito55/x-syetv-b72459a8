@@ -71,8 +71,11 @@
   }
 
   function describeError(err, data) {
-    if (data && data.error === "login_required") {
-      return "OK.ru pide iniciar sesión para buscar. Falta configurar el secret OK_COOKIE en el Worker.";
+    if (data && (data.error === "login_required" || data.error === "cookie_missing")) {
+      return data.message || "OK.ru pide iniciar sesión para buscar. Falta configurar el secret OK_COOKIE en el Worker.";
+    }
+    if (data && (data.error === "cookie_expired" || data.error === "login_failed")) {
+      return data.message || "Las cookies de OK.ru (OK_COOKIE) caducaron. Actualiza OK_COOKIE en el Worker.";
     }
     if (data && data.error === "upstream") return (data.message || "No se pudo conectar con OK.ru.") + " Intenta de nuevo.";
     if (data && data.message) return data.message;
@@ -80,8 +83,11 @@
       if (err.code === "no_relay") return "El buscador necesita la conexión del Worker, que no está disponible.";
       if (err.code === "timeout") return "OK.ru tardó demasiado en responder. Intenta de nuevo.";
       if (err.code === "network") return "Sin conexión con el Worker. Revisa tu internet.";
-      if (err.code === "http" && (err.status === 404 || err.status === 403)) {
-        return "El Worker no tiene activada la búsqueda de OK.ru (hay que publicar la versión 7.20.10).";
+      if (err.code === "http" && err.status === 403) {
+        return "Acceso bloqueado por origen (403). Abre la app desde https://x-syetv.lovable.app y revisa ALLOWED_ORIGINS en el Worker.";
+      }
+      if (err.code === "http" && err.status === 404) {
+        return "El Worker no tiene activada la búsqueda de OK.ru (hay que publicar la versión 7.20.11).";
       }
       if (err.code === "http") return "El Worker respondió con error " + err.status + ".";
     }
