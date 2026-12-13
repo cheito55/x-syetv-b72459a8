@@ -101,6 +101,7 @@
   }
 
   function setStatus(text, isError) {
+    if (isError && st.notify) st.notify(text); /* fuera del buscador (Mi Espacio) */
     if (!els.status) return;
     els.status.textContent = text || "";
     els.status.className = "ws-status" + (isError ? " is-error" : "") + (text ? "" : " is-empty");
@@ -531,6 +532,20 @@
     });
   }
 
+  /* Retomar desde Mi Espacio: el enlace de OK.ru caduca, así que se pide de nuevo. */
+  function reopen(item, host) {
+    st.host = host;
+    st.notify = host.toast;
+    if (host.toast) host.toast("Abriendo video de OK.ru…");
+    var none = { add: function () {}, remove: function () {} };
+    openItem({
+      id: String(item.id).replace(/^okru:/, ""),
+      title: item.title,
+      thumbnail: item.poster || item.landscape || "",
+      duration: 0
+    }, { classList: none });
+  }
+
   function build() {
     var panel = byId("ws-panel");
     if (!panel || st.built) return !!panel;
@@ -635,6 +650,7 @@
   /* host: { focus(el), move(dir), normalize(raw), openDetail(item) } (lo aporta el controlador). */
   function open(host) {
     st.host = host || st.host;
+    st.notify = null;
     if (!build()) return false;
     var target = els.box;
     if (st.host && st.host.focus) st.host.focus(target);
@@ -645,6 +661,7 @@
     open: open,
     hasFallback: hasFallback,
     back: back,
+    reopen: reopen,
     setQuality: setQuality,
     version: "1.1.0",
     /* Solo para pruebas */
