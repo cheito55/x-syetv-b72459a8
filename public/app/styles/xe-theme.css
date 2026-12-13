@@ -11963,6 +11963,13 @@ html.xe-mobile .bridge-panel .bridge-body { position: static; padding: 0 4px; }
   border: 2px solid rgba(245, 166, 35, 0.65); border-radius: 14px; font-size: 26px; font-weight: 700; color: #fde68a; cursor: pointer;
 }
 #screen-websearch .ws-more.is-focused { background: #f5a623; color: #090c1c; }
+#screen-websearch .ws-channel { margin-top: 6px; padding: 6px; text-align: center; font-size: 18px; color: #f5a623; border: 2px solid rgba(245,166,35,0.45); border-radius: 10px; }
+#screen-websearch .ws-channel.is-focused { background: #f5a623; color: #090c1c; }
+#screen-websearch .ws-folder { font-size: 22px; font-weight: 700; color: #f8fafc; padding: 26px 14px; }
+#screen-websearch .ws-up { margin: 0 0 16px; }
+html.xe-mobile #screen-websearch .ws-channel { font-size: 13px; }
+html.xe-mobile #screen-websearch .ws-folder { font-size: 14px; }
+
 /* Menú izquierdo: "Buscador de Internet" en dos líneas en lugar de cortarse. */
 html:not(.xe-mobile) #home-tabs .tab-item:last-child .tab-title {
   white-space: normal !important;
