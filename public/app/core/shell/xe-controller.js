@@ -2916,7 +2916,8 @@ function xeWebSearchHost(){
     focus:function(el){Fe(el);},
     move:function(dir){He(dir);},
     normalize:T,
-    openDetail:At
+    openDetail:At,
+    currentItem:function(){return ke.playerItem;}
   };
 }
 function openWebSearchScreen(){

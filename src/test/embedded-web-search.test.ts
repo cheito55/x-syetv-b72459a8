@@ -70,3 +70,21 @@ describe("Buscador de Internet (OK.ru)", () => {
     expect(mod).not.toContain("versión 7.20.10");
   });
 });
+
+describe("Buscador de Internet (OK.ru): calidad según dispositivo", () => {
+  const mod = read("core/shell/xe-web-search.js");
+  const ctl = read("core/shell/xe-controller.js");
+
+  it("en TV empieza en HD y deja las calidades pesadas para el final", () => {
+    expect(mod).toContain("TV_MAX_RANK");
+    expect(mod).toContain("xe-device-tv");
+    expect(mod).toContain("function buildChain");
+  });
+
+  it("si una calidad falla o se queda sin imagen, prueba la siguiente", () => {
+    expect(mod).toContain("function tryNext");
+    expect(mod).toContain('addEventListener("error"');
+    expect(mod).toContain("videoWidth === 0");
+    expect(ctl).toContain("currentItem:function(){return ke.playerItem;}");
+  });
+});

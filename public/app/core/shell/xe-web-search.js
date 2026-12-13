@@ -235,13 +235,121 @@
   }
 
   /* MP4 directo primero (se reproduce con Range por el Worker); HLS como respaldo. */
+  /* Calidad de cada archivo MP4 de OK.ru (mismo criterio que el Worker). */
+  var QUALITY_RANK = { ultra: 100, highest: 95, quad: 90, higher: 85, full: 80, fullhd: 80, hd: 70, hdp: 70, sd: 50, sdp: 50, low: 30, lq: 30, lqp: 30, lowest: 10, mobile: 5 };
+  var TV_MAX_RANK = 70; /* en TV se empieza en HD (720p): los decodificadores de TV fallan con 1440p/4K */
+
+  function rankOf(label) {
+    var r = QUALITY_RANK[String(label || "").toLowerCase()];
+    return r === undefined ? 40 : r;
+  }
+
+  function isTvDevice() {
+    try {
+      var cl = d.documentElement.classList;
+      if (cl.contains("xe-device-tv")) return true;
+      if (cl.contains("xe-device-pc") || cl.contains("xe-mobile")) return false;
+    } catch (e) {}
+    try { return /Tizen|Web0S|webOS|SMART-TV|SmartTV|Android ?TV|AFT[A-Z0-9]+|TV Bro|\bTV\b/i.test(navigator.userAgent || ""); } catch (e2) { return false; }
+  }
+
+  /* Orden en que se prueban las fuentes: en TV desde HD hacia abajo y al final las más pesadas;
+     en el resto, de mejor a peor. El HLS (si existe) queda como último recurso. */
+  function buildChain(data) {
+    var list = [], i;
+    var mp4 = (data && data.mp4 && data.mp4.length) ? data.mp4.slice(0) : [];
+    mp4.sort(function (a, b) { return rankOf(b.label) - rankOf(a.label); });
+    if (isTvDevice()) {
+      var low = [], high = [];
+      for (i = 0; i < mp4.length; i++) (rankOf(mp4[i].label) <= TV_MAX_RANK ? low : high).push(mp4[i]);
+      high.reverse();
+      mp4 = low.concat(high);
+    }
+    for (i = 0; i < mp4.length; i++) if (mp4[i] && mp4[i].url) list.push({ url: mp4[i].url, hls: false, label: String(mp4[i].label || "") });
+    if (data && data.hls) list.push({ url: data.hls, hls: true, label: "hls" });
+    return list;
+  }
+
+  function wrapRelay(url) {
+    try { if (w.XuperRelay && w.XuperRelay.streamUrl && w.XuperRelay.relayBase()) return w.XuperRelay.streamUrl({ url: url }); } catch (e) {}
+    return url;
+  }
+
   function pickSource(data) {
-    var url = "", hls = false;
-    if (data.mp4 && data.mp4.length) url = data.mp4[0].url;
-    else if (data.hls) { url = data.hls; hls = true; }
-    if (!url) return null;
-    try { if (w.XuperRelay && w.XuperRelay.streamUrl && w.XuperRelay.relayBase()) url = w.XuperRelay.streamUrl({ url: url }); } catch (e) {}
-    return { url: url, hls: hls };
+    var chain = buildChain(data);
+    if (!chain.length) return null;
+    var first = chain[0];
+    return { url: wrapRelay(first.url), hls: first.hls, chain: chain };
+  }
+
+  /* ---- Respaldo: si una calidad no se reproduce en este dispositivo, prueba la siguiente ---- */
+  var fb = { chain: null, idx: 0, bound: false, timer: 0, switching: false, resume: 0 };
+
+  function okruItem() {
+    try {
+      var it = st.host && st.host.currentItem ? st.host.currentItem() : null;
+      return it && it._web === "okru" ? it : null;
+    } catch (e) { return null; }
+  }
+
+  function clearStall() { if (fb.timer) { clearTimeout(fb.timer); fb.timer = 0; } }
+
+  function tryNext(why) {
+    clearStall();
+    if (fb.switching || !fb.chain) return;
+    var item = okruItem();
+    var v = byId("player-video");
+    if (!item || !v) return;
+    if (fb.chain[fb.idx] && fb.chain[fb.idx].hls) return; /* el HLS ya tiene su propia recuperación */
+    if (fb.idx + 1 >= fb.chain.length) return;
+    fb.switching = true;
+    var t = 0;
+    try { t = v.currentTime || 0; } catch (e) {}
+    setTimeout(function () {
+      fb.switching = false;
+      fb.idx += 1;
+      var src = fb.chain[fb.idx];
+      var url = wrapRelay(src.url);
+      item.streamUrl = url;
+      item.streamMime = src.hls ? "application/vnd.apple.mpegurl" : "video/mp4";
+      item.isHls = src.hls;
+      fb.resume = t > 3 ? t : 0;
+      try { if (w.console && console.info) console.info("[OK.ru] calidad no reproducible (" + why + "), probando " + (src.label || "siguiente")); } catch (e2) {}
+      try { if (w.pn) w.pn(url); } catch (e3) {}
+    }, 0);
+  }
+
+  function armStall() {
+    clearStall();
+    var item = okruItem();
+    if (!item || !fb.chain || (fb.chain[fb.idx] && fb.chain[fb.idx].hls)) return;
+    fb.timer = setTimeout(function () {
+      var v = byId("player-video");
+      if (!v || !okruItem()) return;
+      if ((v.currentTime || 0) > 0.2 || v.ended) return;
+      tryNext("sin avance");
+    }, 25000);
+  }
+
+  function bindPlayerWatch() {
+    if (fb.bound) return;
+    var v = byId("player-video");
+    if (!v || !v.addEventListener) return;
+    fb.bound = true;
+    v.addEventListener("error", function () { if (okruItem()) tryNext("error"); }, false);
+    v.addEventListener("loadstart", function () { if (okruItem()) armStall(); }, false);
+    v.addEventListener("playing", clearStall, false);
+    v.addEventListener("timeupdate", function () { if ((v.currentTime || 0) > 0.2) clearStall(); }, false);
+    v.addEventListener("loadedmetadata", function () {
+      if (!okruItem() || !fb.resume) return;
+      var r = fb.resume;
+      fb.resume = 0;
+      try { v.currentTime = r; } catch (e) {}
+    }, false);
+    v.addEventListener("loadeddata", function () {
+      /* audio sin imagen: el decodificador de la TV no soporta este video */
+      if (okruItem() && v.videoWidth === 0 && fb.chain && fb.chain[fb.idx] && !fb.chain[fb.idx].hls) tryNext("sin imagen");
+    }, false);
   }
 
   function openItem(item, card) {
@@ -258,6 +366,12 @@
       }
       var src = pickSource(data);
       var url = src ? src.url : "";
+      fb.chain = src ? src.chain : null;
+      fb.idx = 0;
+      fb.resume = 0;
+      fb.switching = false;
+      clearStall();
+      bindPlayerWatch();
       if (!url) { setStatus("OK.ru no entregó una fuente reproducible para este video.", true); return; }
       var title = data.title || item.title;
       var poster = data.poster || item.thumbnail || "";
