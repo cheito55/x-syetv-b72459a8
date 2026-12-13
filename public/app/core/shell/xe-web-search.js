@@ -161,7 +161,7 @@
       img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
       thumb.appendChild(img);
     }
-    thumb.appendChild(mk("span", "ws-dur", fmtDuration(item.duration)));
+    if (item.duration > 0) thumb.appendChild(mk("span", "ws-dur", fmtDuration(item.duration)));
     card.appendChild(thumb);
     card.appendChild(mk("div", "ws-item-title", item.title));
     card.appendChild(mk("div", "ws-item-sub", "OK.ru"));
@@ -228,7 +228,27 @@
     for (var i = 0; i < list.length; i++) list[i].style.display = !q || list[i]._name.indexOf(q) >= 0 ? "" : "none";
   }
 
-  function addCard(card, name) {
+  /* Número para ordenar: temporada*100000 + capítulo; sin número, al final. */
+  function chapterNum(title) {
+    var s = String(title || "").toLowerCase(), se = 0, m;
+    m = s.match(/\bs(\d{1,2})\s*e(\d{1,4})\b/) || s.match(/\b(\d{1,2})x(\d{1,3})\b/);
+    if (m) return Number(m[1]) * 100000 + Number(m[2]);
+    m = s.match(/(?:temporada|temp\.?)\s*(\d{1,2})/);
+    if (m) { se = Number(m[1]); s = s.replace(m[0], " "); }
+    m = s.match(/(?:cap[ií]tulo|cap\.?|episodio|ep\.?)\s*#?\s*(\d{1,4})/);
+    if (!m) m = s.replace(/\b(19|20)\d\d\b/g, " ").match(/(\d{1,4})(?!.*\d)/);
+    return m ? se * 100000 + Number(m[1]) : 1e9;
+  }
+
+  function sortChannel() {
+    var list = Array.prototype.slice.call(els.cgrid.children);
+    list.sort(function (a, b) { return a._num - b._num || a._pos - b._pos; });
+    for (var i = 0; i < list.length; i++) els.cgrid.appendChild(list[i]);
+  }
+
+  function addCard(card, name, num) {
+    card._num = num === undefined ? chapterNum(name) : num;
+    card._pos = els.cgrid.children.length;
     card._name = String(name).toLowerCase();
     els.cgrid.appendChild(card);
   }
@@ -237,17 +257,19 @@
     if (ch.busy) return;
     var node = ch.stack[ch.stack.length - 1], seq = ++ch.seq;
     if (!more) {
-      ch.page = 1; ch.seen = {};
+      ch.page = 1; ch.seen = {}; ch.cursor = ""; ch.tail = [];
       while (els.cgrid.firstChild) els.cgrid.removeChild(els.cgrid.firstChild);
       els.results.scrollTop = 0;
     }
     ch.busy = true;
     els.chMore.style.display = "none";
     setStatus("Cargando " + node.name + "…", false);
-    getJson("/okru/channel?" + node.query + "&page=" + ch.page, function (err, data) {
+    var extra = ch.cursor ? "&cursor=" + ch.cursor + "&tail=" + ch.tail.slice(-60).join(",") : "&page=" + ch.page;
+    getJson("/okru/channel?" + node.query + extra, function (err, data) {
       if (seq !== ch.seq) return;
       ch.busy = false;
       if (err || !data || data.ok === false) {
+        if (more) els.chMore.style.display = "";
         setStatus(err && err.status === 404 ? "Publica el Worker 7.20.13 para ver canales." : describeError(err, err ? err.data : data), true);
         return;
       }
@@ -259,19 +281,24 @@
         (function (f) {
           var card = mk("div", "ws-item ws-folder focusable", "📁 " + f.name);
           card._activate = function () { els.input.value = ""; enter("path=" + encodeURIComponent(f.path), f.name); };
-          addCard(card, f.name);
+          addCard(card, f.name, -1);
         })(folders[i]);
       }
       for (i = 0; i < items.length; i++) {
         if (ch.seen[items[i].id]) continue;
         ch.seen[items[i].id] = true;
+        ch.tail.push(items[i].id);
         addCard(buildCard(items[i]), items[i].title);
         added++;
       }
       ch.page = data.nextPage || ch.page + 1;
-      els.chMore.style.display = data.hasMore && added ? "" : "none";
-      setStatus(node.name + (els.cgrid.firstChild ? "" : " · sin videos visibles"), false);
+      ch.cursor = data.cursor || "";
+      var go = data.hasMore && added && ch.page <= 60;
+      sortChannel();
+      els.chMore.style.display = go ? "" : "none";
+      setStatus(node.name + " · " + ch.tail.length + " videos" + (go ? " · cargando más…" : ""), false);
       filterChannel();
+      if (go) load(true); /* trae la lista completa sola */
     });
   }
 
