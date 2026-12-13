@@ -375,11 +375,41 @@
 
   /* Orden en que se prueban las fuentes: en TV desde HD hacia abajo y al final las más pesadas;
      en el resto, de mejor a peor. El HLS (si existe) queda como último recurso. */
+  function heightOf(label) {
+    var r = rankOf(label);
+    return r >= 100 ? 2160 : r >= 90 ? 1440 : r >= 80 ? 1080 : r >= 70 ? 720 : r >= 50 ? 480 : r >= 30 ? 360 : 240;
+  }
+
+  /* Cambio de calidad desde el reproductor: devuelve true si el video es de OK.ru. */
+  function setQuality() {
+    var item = okruItem(), v = byId("player-video");
+    if (!item || !v || !fb.data) return false;
+    var chain = buildChain(fb.data);
+    if (!chain.length) return false;
+    clearStall();
+    fb.chain = chain;
+    fb.idx = 0;
+    fb.switching = false;
+    fb.resume = v.currentTime > 3 ? v.currentTime : 0;
+    var url = wrapRelay(chain[0].url);
+    item.streamUrl = url;
+    item.streamMime = chain[0].hls ? "application/vnd.apple.mpegurl" : "video/mp4";
+    item.isHls = chain[0].hls;
+    if (w.pn) w.pn(url);
+    return true;
+  }
+
   function buildChain(data) {
     var list = [], i;
     var mp4 = (data && data.mp4 && data.mp4.length) ? data.mp4.slice(0) : [];
     mp4.sort(function (a, b) { return rankOf(b.label) - rankOf(a.label); });
-    if (isTvDevice()) {
+    var want = parseInt(w.__xuperVodRes, 10) || 0; /* 1080 / 720 / 480; 0 = automática */
+    if (want) {
+      var fit = [], over = [];
+      for (i = 0; i < mp4.length; i++) (heightOf(mp4[i].label) <= want ? fit : over).push(mp4[i]);
+      over.reverse();
+      mp4 = fit.concat(over);
+    } else if (isTvDevice()) {
       var low = [], high = [];
       for (i = 0; i < mp4.length; i++) (rankOf(mp4[i].label) <= TV_MAX_RANK ? low : high).push(mp4[i]);
       high.reverse();
@@ -489,6 +519,7 @@
         setStatus(describeError(err, err ? err.data : data), true);
         return;
       }
+      fb.data = data;
       var src = pickSource(data);
       var url = src ? src.url : "";
       fb.chain = src ? src.chain : null;
@@ -659,6 +690,7 @@
     open: open,
     hasFallback: hasFallback,
     back: back,
+    setQuality: setQuality,
     version: "1.1.0",
     /* Solo para pruebas */
     _state: st
