@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="X-SyEtv">
 <link rel="apple-touch-icon" sizes="180x180" href="./pwa-icons/apple-touch-icon.png?i=3">
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261212j">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261212k">
 <script>
   // Registro de errores de arranque (ES5 puro: tiene que correr en Chromium 69 / Tizen 5.5).
   // En TV, si algo falla al iniciar se muestra un aviso rojo temporal en pantalla en lugar de quedar en negro.
@@ -213,16 +213,11 @@
     <div class="settings-right" id="settings-right"></div>
   </section>
 
-  <!-- BUSCADOR DE INTERNET (próximamente: hosts externos) -->
+  <!-- BUSCADOR DE INTERNET (OK.ru): la pantalla la arma core/shell/xe-web-search.js -->
   <section id="screen-websearch" class="screen">
     <div class="ws-wrap">
       <button type="button" class="screen-touch-back ws-back focusable" id="websearch-touch-back" aria-label="Volver">← Volver</button>
-      <div class="ws-card">
-        <div class="ws-icon"><svg viewBox="0 0 33 33" aria-hidden="true"><circle cx="16.5" cy="16.5" r="11.5" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M5 16.5h23M16.5 5c3.2 3.2 4.8 7 4.8 11.5S19.7 24.8 16.5 28M16.5 5c-3.2 3.2-4.8 7-4.8 11.5s1.6 8.3 4.8 11.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg></div>
-        <div class="ws-title">Buscador de Internet</div>
-        <div class="ws-desc">Muy pronto podrás buscar películas y series desde servidores de internet.</div>
-        <div class="ws-badge">Próximamente</div>
-      </div>
+      <div class="ws-panel" id="ws-panel"></div>
     </div>
   </section>
 
@@ -683,47 +678,48 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 </script>
 
 <!-- Runtime Polyfills & Vendor Libraries -->
-<script src="core/media/xe-polyfill.js?v=20261212j"></script>
-<script src="core/media/xe-dom-shim.js?v=20261212j"></script>
-<script src="lib/xe-hls.min.js?v=20261212j"></script>
-<script src="lib/xe-crypto.min.js?v=20261212j"></script>
+<script src="core/media/xe-polyfill.js?v=20261212k"></script>
+<script src="core/media/xe-dom-shim.js?v=20261212k"></script>
+<script src="lib/xe-hls.min.js?v=20261212k"></script>
+<script src="lib/xe-crypto.min.js?v=20261212k"></script>
 
 <!-- Network, Auth, Catalog & Broadcast Core -->
-<script src="core/net/xe-env.js?v=20261212j"></script>
-<script src="core/net/xe-cipher.js?v=20261212j"></script>
-<script src="core/net/xe-relay.js?v=20261212j"></script>
-<script src="core/net/xe-net.js?v=20261212j"></script>
-<script src="core/net/xe-identity.js?v=20261212j"></script>
-<script src="core/net/xe-auth.js?v=20261212j"></script>
-<script src="core/net/xe-repository.js?v=20261212j"></script>
-<script src="core/net/xe-broadcast.js?v=20261212j"></script>
-<script src="core/net/xe-digest.js?v=20261212j"></script>
-<script src="core/net/xe-manifest.js?v=20261212j"></script>
+<script src="core/net/xe-env.js?v=20261212k"></script>
+<script src="core/net/xe-cipher.js?v=20261212k"></script>
+<script src="core/net/xe-relay.js?v=20261212k"></script>
+<script src="core/net/xe-net.js?v=20261212k"></script>
+<script src="core/net/xe-identity.js?v=20261212k"></script>
+<script src="core/net/xe-auth.js?v=20261212k"></script>
+<script src="core/net/xe-repository.js?v=20261212k"></script>
+<script src="core/net/xe-broadcast.js?v=20261212k"></script>
+<script src="core/net/xe-digest.js?v=20261212k"></script>
+<script src="core/net/xe-manifest.js?v=20261212k"></script>
 
 <!-- Media Transport & Playback Engines -->
-<script src="core/media/xe-system-scanner.js?v=20261212j"></script>
-<script src="core/media/xe-gateway.js?v=20261212j"></script>
-<script src="core/media/xe-byte-buffer.js?v=20261212j"></script>
-<script src="core/media/xe-audio-clock.js?v=20261212j"></script>
-<script src="core/media/xe-isobmff-mux.js?v=20261212j"></script>
-<script src="core/media/xe-track-mgr.js?v=20261212j"></script>
-<script src="core/media/xe-hevc-engine.js?v=20261212j"></script>
-<script src="core/media/xe-vod-engine.js?v=20261212j"></script>
-<script src="core/media/xe-tizen-av.js?v=20261212j"></script>
-<script src="core/media/xe-live-engine.js?v=20261212j"></script>
-<script src="core/media/xe-watch-state.js?v=20261212j"></script>
+<script src="core/media/xe-system-scanner.js?v=20261212k"></script>
+<script src="core/media/xe-gateway.js?v=20261212k"></script>
+<script src="core/media/xe-byte-buffer.js?v=20261212k"></script>
+<script src="core/media/xe-audio-clock.js?v=20261212k"></script>
+<script src="core/media/xe-isobmff-mux.js?v=20261212k"></script>
+<script src="core/media/xe-track-mgr.js?v=20261212k"></script>
+<script src="core/media/xe-hevc-engine.js?v=20261212k"></script>
+<script src="core/media/xe-vod-engine.js?v=20261212k"></script>
+<script src="core/media/xe-tizen-av.js?v=20261212k"></script>
+<script src="core/media/xe-live-engine.js?v=20261212k"></script>
+<script src="core/media/xe-watch-state.js?v=20261212k"></script>
 
 <!-- Local Store & Runtime Configuration -->
-<script src="store/xe-vod-index.js?v=20261212j"></script>
-<script src="store/xe-featured-index.js?v=20261212j"></script>
-<script src="store/xe-live-index.js?v=20261212j"></script>
-<script src="store/xe-runtime-cfg.js?v=20261212j"></script>
+<script src="store/xe-vod-index.js?v=20261212k"></script>
+<script src="store/xe-featured-index.js?v=20261212k"></script>
+<script src="store/xe-live-index.js?v=20261212k"></script>
+<script src="store/xe-runtime-cfg.js?v=20261212k"></script>
 
 <!-- Shell Bridge & Controller -->
-<script src="core/shell/xe-bridge.js?v=20261212j"></script>
-<script src="core/shell/xe-controller.js?v=20261212j"></script>
-<script src="core/shell/xe-tv-pwa.js?v=20261212j"></script>
+<script src="core/shell/xe-bridge.js?v=20261212k"></script>
+<script src="core/shell/xe-web-search.js?v=20261212k"></script>
+<script src="core/shell/xe-controller.js?v=20261212k"></script>
+<script src="core/shell/xe-tv-pwa.js?v=20261212k"></script>
 <!-- Optional local VOD speech recognition; model/library are downloaded only after user activation. -->
-<script type="module" src="core/media/xe-auto-subs.mjs?v=20261212j"></script>
+<script type="module" src="core/media/xe-auto-subs.mjs?v=20261212k"></script>
 </body>
 </html>

@@ -9276,6 +9276,9 @@ html.xe-mobile #mobile-bottom-nav {
    the browser viewport or TV overscan area is resized. */
 html.xe-device-pc #screen-player .player-touch-bar,
 html.xe-device-tv #screen-player .player-touch-bar {
+  left: 36px !important;
+  right: 36px !important;
+  top: 28px !important;
   left: clamp(12px, 2.2vw, 36px) !important;
   right: clamp(12px, 2.2vw, 36px) !important;
   top: clamp(10px, 2vh, 28px) !important;
@@ -9284,6 +9287,7 @@ html.xe-device-tv #screen-player .player-touch-bar {
   display: flex !important;
   flex-flow: row wrap !important;
   align-items: center !important;
+  gap: 12px !important;
   gap: clamp(5px, .65vw, 12px) !important;
   box-sizing: border-box !important;
 }
@@ -9292,8 +9296,11 @@ html.xe-device-tv #screen-player .player-touch-bar .ptb-btn {
   flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 100% !important;
-  height: clamp(36px, 5.2vh, 54px) !important;
+  height: 54px !important;
   min-height: 36px !important;
+  padding: 0 18px !important;
+  font-size: 20px !important;
+  height: clamp(36px, 5.2vh, 54px) !important;
   padding: 0 clamp(9px, 1.15vw, 18px) !important;
   font-size: clamp(13px, 1.25vw, 20px) !important;
   line-height: 1.1 !important;
@@ -9312,14 +9319,18 @@ html.xe-device-tv #screen-player .player-touch-bar .pc-header-actions {
   flex: 0 1 auto !important;
   flex-wrap: wrap !important;
   align-items: center !important;
+  gap: 10px !important;
   gap: clamp(5px, .6vw, 10px) !important;
   min-width: 0 !important;
   max-width: 100% !important;
 }
 html.xe-device-pc #screen-player .player-touch-bar .pc-header-btn,
 html.xe-device-tv #screen-player .player-touch-bar .pc-header-btn {
-  height: clamp(36px, 5vh, 50px) !important;
+  height: 50px !important;
   min-width: 0 !important;
+  padding: 0 16px !important;
+  font-size: 18px !important;
+  height: clamp(36px, 5vh, 50px) !important;
   padding: 0 clamp(8px, 1vw, 16px) !important;
   font-size: clamp(12px, 1.15vw, 18px) !important;
   white-space: nowrap !important;
@@ -11843,6 +11854,7 @@ html.xe-device-tv #screen-home .live-info .live-fullscreen svg {
 html.xe-device-tv #screen-player:not(.is-vod):not(.is-mini) .player-touch-bar,
 html.xe-device-pc #screen-player:not(.is-vod):not(.is-mini) .player-touch-bar {
   top: auto !important;
+  bottom: 22px !important; /* respaldo para motores viejos */
   bottom: clamp(10px, 2vh, 24px) !important;
 }
 html.xe-device-tv #screen-player:not(.is-vod):not(.is-mini) .player-infobar,
@@ -11884,23 +11896,73 @@ html:not(.xe-mobile) #screen-settings .settings-menu { padding-top: 112px !impor
 .bridge-panel .bridge-body .bridge-tools .bridge-btn.focusable { display: inline-flex; align-items: center; justify-content: center; }
 html.xe-mobile .bridge-panel .bridge-body { position: static; padding: 0 4px; }
 
-/* Buscador de Internet (pantalla provisoria). */
+/* Buscador de Internet (OK.ru). La pantalla la arma core/shell/xe-web-search.js.
+   Sin clamp()/min()/max()/gap/aspect-ratio: debe verse bien en Chromium 69 (Tizen 5.5). */
 #screen-websearch { background: radial-gradient(circle at 70% 20%, #101a2e 0%, #070a12 72%); }
-#screen-websearch .ws-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-#screen-websearch .ws-back { position: absolute; left: 40px; top: 32px; right: auto; }
-#screen-websearch .ws-card {
-  width: 900px; max-width: calc(100% - 80px); padding: 64px 56px; box-sizing: border-box;
-  text-align: center; border-radius: 24px;
-  background: rgba(23, 30, 46, 0.85); border: 1px solid rgba(148, 163, 184, 0.18);
+#screen-websearch .ws-wrap { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+#screen-websearch .ws-back { position: absolute; left: 48px; top: 28px; right: auto; }
+#screen-websearch .ws-panel {
+  position: absolute; left: 80px; right: 80px; top: 112px; bottom: 36px;
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
 }
-#screen-websearch .ws-icon { width: 96px; height: 96px; margin: 0 auto 24px; color: #f5a623; }
-#screen-websearch .ws-icon svg { width: 100%; height: 100%; }
-#screen-websearch .ws-title { font-size: 48px; font-weight: 700; color: #f8fafc; margin-bottom: 18px; }
-#screen-websearch .ws-desc { font-size: 26px; line-height: 1.45; color: #cbd5e1; margin-bottom: 30px; }
-#screen-websearch .ws-badge { display: inline-block; padding: 10px 26px; border-radius: 999px; font-size: 22px; font-weight: 700; color: #090c1c; background: #f5a623; }
-html.xe-mobile #screen-websearch .ws-title { font-size: 26px; }
-html.xe-mobile #screen-websearch .ws-desc { font-size: 16px; }
-html.xe-mobile #screen-websearch .ws-icon { width: 64px; height: 64px; }
+#screen-websearch .ws-head { -webkit-flex: none; flex: none; }
+#screen-websearch .ws-title { font-size: 44px; font-weight: 700; color: #f8fafc; }
+#screen-websearch .ws-sub { margin-top: 4px; font-size: 22px; color: #f5a623; font-weight: 600; }
+#screen-websearch .ws-bar { display: -webkit-flex; display: flex; margin-top: 20px; -webkit-flex: none; flex: none; }
+#screen-websearch .ws-input-box {
+  -webkit-flex: 1; flex: 1; min-width: 0; height: 76px; box-sizing: border-box; padding: 0 26px;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  border: 3px solid rgba(148, 163, 184, 0.35); border-radius: 16px; background: rgba(15, 23, 42, 0.92);
+}
+#screen-websearch .ws-input {
+  width: 100%; height: 70px; border: 0; outline: none; background: transparent;
+  color: #f8fafc; font-size: 30px; font-family: inherit;
+}
+#screen-websearch .ws-input::placeholder { color: #64748b; }
+#screen-websearch .ws-input-box.is-focused { border-color: #f5a623; background: rgba(30, 41, 59, 0.96); }
+#screen-websearch .ws-go {
+  width: 190px; height: 76px; margin-left: 16px; border-radius: 16px; box-sizing: border-box;
+  text-align: center; line-height: 76px; font-size: 28px; font-weight: 700;
+  background: #f5a623; color: #090c1c; cursor: pointer;
+}
+#screen-websearch .ws-go.is-busy { opacity: 0.6; }
+#screen-websearch .ws-go.is-focused { box-shadow: 0 0 0 5px #ffffff; }
+#screen-websearch .ws-chips { display: -webkit-flex; display: flex; margin-top: 18px; -webkit-flex: none; flex: none; }
+#screen-websearch .ws-chip {
+  margin-right: 14px; padding: 0 28px; height: 56px; line-height: 52px; box-sizing: border-box;
+  border: 2px solid rgba(148, 163, 184, 0.45); border-radius: 999px;
+  font-size: 24px; font-weight: 600; color: #cbd5e1; background: rgba(15, 23, 42, 0.7); cursor: pointer; white-space: nowrap;
+}
+#screen-websearch .ws-chip.is-on { background: #f5a623; border-color: #f5a623; color: #090c1c; }
+#screen-websearch .ws-chip.is-focused { box-shadow: 0 0 0 4px #ffffff; }
+#screen-websearch .ws-status { margin-top: 14px; min-height: 34px; font-size: 24px; color: #cbd5e1; -webkit-flex: none; flex: none; }
+#screen-websearch .ws-status.is-error { color: #fca5a5; }
+#screen-websearch .ws-results {
+  -webkit-flex: 1; flex: 1; min-height: 0; margin-top: 6px; padding: 10px 8px 40px;
+  overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+#screen-websearch .ws-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-column-gap: 22px; grid-row-gap: 26px; }
+#screen-websearch .ws-item {
+  min-width: 0; padding: 8px; box-sizing: border-box; border: 3px solid transparent; border-radius: 14px;
+  background: rgba(23, 30, 46, 0.7); cursor: pointer;
+}
+#screen-websearch .ws-item.is-focused { border-color: #f5a623; background: rgba(245, 166, 35, 0.16); }
+#screen-websearch .ws-item.is-loading { opacity: 0.6; }
+#screen-websearch .ws-thumb { position: relative; width: 100%; height: 0; padding-top: 56.25%; overflow: hidden; border-radius: 10px; background: #0b1220; }
+#screen-websearch .ws-thumb img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+#screen-websearch .ws-dur {
+  position: absolute; right: 8px; bottom: 8px; padding: 2px 10px; border-radius: 6px;
+  font-size: 20px; font-weight: 600; color: #ffffff; background: rgba(0, 0, 0, 0.78);
+}
+#screen-websearch .ws-item-title {
+  margin-top: 10px; font-size: 24px; line-height: 30px; max-height: 60px; overflow: hidden; color: #f8fafc; word-wrap: break-word;
+}
+#screen-websearch .ws-item-sub { margin-top: 4px; font-size: 18px; color: #94a3b8; }
+#screen-websearch .ws-more {
+  width: 320px; height: 64px; margin: 26px auto 0; box-sizing: border-box; text-align: center; line-height: 60px;
+  border: 2px solid rgba(245, 166, 35, 0.65); border-radius: 14px; font-size: 26px; font-weight: 700; color: #fde68a; cursor: pointer;
+}
+#screen-websearch .ws-more.is-focused { background: #f5a623; color: #090c1c; }
 /* Menú izquierdo: "Buscador de Internet" en dos líneas en lugar de cortarse. */
 html:not(.xe-mobile) #home-tabs .tab-item:last-child .tab-title {
   white-space: normal !important;
@@ -13236,26 +13298,13 @@ html.xe-device-tv .xuper-resume-overlay {
 }
 
 /* ===== Móvil: arreglos websearch, Mi Espacio y filtros ===== */
-html.xe-mobile #screen-websearch {
-  padding: 64px 16px calc(68px + max(env(safe-area-inset-bottom, 0px), 6px)) !important;
-  box-sizing: border-box !important;
-}
-html.xe-mobile #screen-websearch .ws-wrap {
-  position: relative !important;
-  inset: auto !important;
-  min-height: 100%;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 14px !important;
-}
+html.xe-mobile #screen-websearch { padding: 0 !important; }
+html.xe-mobile #screen-websearch .ws-wrap { position: absolute !important; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; }
 html.xe-mobile #screen-websearch .ws-back {
-  position: static !important;
-  left: auto !important;
-  top: auto !important;
+  position: absolute !important;
+  left: 12px !important;
+  top: 12px !important;
   right: auto !important;
-  align-self: flex-start !important;
   height: 34px !important;
   min-height: 34px !important;
   padding: 0 12px !important;
@@ -13263,29 +13312,28 @@ html.xe-mobile #screen-websearch .ws-back {
   border-radius: 10px !important;
   border-width: 1.5px !important;
 }
-html.xe-mobile #screen-websearch .ws-card {
-  width: 100% !important;
-  max-width: 420px !important;
-  padding: 28px 20px !important;
-  border-radius: 16px !important;
+html.xe-mobile #screen-websearch .ws-panel {
+  left: 12px !important;
+  right: 12px !important;
+  top: 56px !important;
+  bottom: calc(68px + max(env(safe-area-inset-bottom, 0px), 6px)) !important;
 }
-html.xe-mobile #screen-websearch .ws-icon {
-  width: 48px !important;
-  height: 48px !important;
-  margin-bottom: 14px !important;
-}
-html.xe-mobile #screen-websearch .ws-title {
-  font-size: 22px !important;
-  margin-bottom: 10px !important;
-}
-html.xe-mobile #screen-websearch .ws-desc {
-  font-size: 14px !important;
-  margin-bottom: 18px !important;
-}
-html.xe-mobile #screen-websearch .ws-badge {
-  font-size: 13px !important;
-  padding: 6px 14px !important;
-}
+html.xe-mobile #screen-websearch .ws-title { font-size: 22px; }
+html.xe-mobile #screen-websearch .ws-sub { font-size: 14px; }
+html.xe-mobile #screen-websearch .ws-bar { margin-top: 12px; }
+html.xe-mobile #screen-websearch .ws-input-box { height: 48px; padding: 0 14px; border-width: 2px; border-radius: 12px; }
+html.xe-mobile #screen-websearch .ws-input { height: 44px; font-size: 16px; }
+html.xe-mobile #screen-websearch .ws-go { width: 92px; height: 48px; line-height: 48px; margin-left: 8px; font-size: 16px; border-radius: 12px; }
+html.xe-mobile #screen-websearch .ws-chips { margin-top: 10px; }
+html.xe-mobile #screen-websearch .ws-chip { margin-right: 8px; height: 38px; line-height: 34px; padding: 0 14px; font-size: 13px; }
+html.xe-mobile #screen-websearch .ws-status { margin-top: 10px; min-height: 22px; font-size: 14px; }
+html.xe-mobile #screen-websearch .ws-results { padding: 6px 0 24px; }
+html.xe-mobile #screen-websearch .ws-grid { grid-template-columns: repeat(2, 1fr); grid-column-gap: 10px; grid-row-gap: 14px; }
+html.xe-mobile #screen-websearch .ws-item { padding: 5px; border-width: 2px; border-radius: 10px; }
+html.xe-mobile #screen-websearch .ws-dur { font-size: 12px; padding: 1px 6px; right: 5px; bottom: 5px; }
+html.xe-mobile #screen-websearch .ws-item-title { margin-top: 6px; font-size: 13px; line-height: 17px; max-height: 34px; }
+html.xe-mobile #screen-websearch .ws-item-sub { font-size: 11px; }
+html.xe-mobile #screen-websearch .ws-more { width: 220px; height: 44px; line-height: 40px; font-size: 16px; margin-top: 16px; }
 
 html.xe-mobile .hm-sidebar .hm-sidebar-back {
   align-self: flex-start !important;
@@ -13597,6 +13645,15 @@ html.xe-device-tv .carousel-section .carousel-track,
 html.xe-device-pc .carousel-track,
 html.xe-device-pc .carousel-section .carousel-track {
   padding: 10px 24px 24px 12px !important;
+}
+
+/* Motores viejos (sin aspect-ratio, p. ej. Chromium 69): el "gap" de flex no existe; se separan los botones
+   de la barra del reproductor con margen. En canal maximizado la barra queda abajo, debajo de la barra del canal. */
+@supports not (aspect-ratio: 1 / 1) {
+  html.xe-device-tv #screen-player .player-touch-bar .ptb-btn,
+  html.xe-device-pc #screen-player .player-touch-bar .ptb-btn { margin-right: 12px !important; }
+  html.xe-device-tv #screen-player .player-touch-bar .ptb-btn.ptb-max,
+  html.xe-device-pc #screen-player .player-touch-bar .ptb-btn.ptb-max { margin-right: 0 !important; }
 }
 
 /* =============================================================================
