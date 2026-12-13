@@ -487,6 +487,16 @@
             <button class="psv-btn focusable psv-btn-config" id="psv-btn-config">Configuración</button>
           </div>
         </div>
+        <!-- POTENCIADOR DE SONIDO -->
+        <div class="psv-row" id="psv-sec-boost">
+          <div class="psv-title">POTENCIADOR DE SONIDO</div>
+          <div class="psv-grid scrollable" id="psv-boost-row">
+            <button class="psv-btn focusable is-selected" data-boost="off"><span class="psv-check">✔</span>Normal</button>
+            <button class="psv-btn focusable" data-boost="low"><span class="psv-check">✔</span>Medio</button>
+            <button class="psv-btn focusable" data-boost="med"><span class="psv-check">✔</span>Alto</button>
+            <button class="psv-btn focusable" data-boost="high"><span class="psv-check">✔</span>Máximo</button>
+          </div>
+        </div>
         <!-- RESOLUCIÓN -->
         <div class="psv-row" id="psv-sec-quality">
           <div class="psv-title">RESOLUCIÓN</div>
@@ -545,6 +555,15 @@
         <div class="dps-row" id="dps-row-audio">
           <div class="dps-label">Audio</div>
           <div class="dps-options scrollable" id="dps-audio-options"></div>
+        </div>
+        <div class="dps-row" id="dps-row-boost">
+          <div class="dps-label">Potenciador</div>
+          <div class="dps-options scrollable" id="dps-boost-options">
+            <button class="dps-btn focusable is-selected" data-boost="off">Normal</button>
+            <button class="dps-btn focusable" data-boost="low">Medio</button>
+            <button class="dps-btn focusable" data-boost="med">Alto</button>
+            <button class="dps-btn focusable" data-boost="high">Máximo</button>
+          </div>
         </div>
         <div class="dps-row" id="dps-row-quality">
           <div class="dps-label">Resolución</div>
