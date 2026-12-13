@@ -177,10 +177,102 @@
       if (!it || !it.id || st.seen[it.id]) continue;
       st.seen[it.id] = true;
       st.items.push(it);
-      els.grid.appendChild(buildCard(it));
+      els.grid.appendChild(buildCell(it));
       added++;
     }
     return added;
+  }
+
+  /* ---- Canal del autor: videos y carpetas ---- */
+  var ch = { stack: [], seen: {}, page: 1, busy: false, seq: 0 };
+
+  function buildCell(item) {
+    var cell = mk("div", "ws-cell");
+    cell.appendChild(buildCard(item));
+    var b = mk("div", "ws-channel focusable", "Ver canal");
+    b._activate = function () { ch.stack = []; enter("video=" + encodeURIComponent(item.id), "Canal del autor"); };
+    cell.appendChild(b);
+    return cell;
+  }
+
+  function showChannel(on) {
+    els.chips[0].parentNode.style.display = on ? "none" : "";
+    els.grid.style.display = on ? "none" : "";
+    els.more.style.display = !on && st.hasMore ? "" : "none";
+    els.chBox.style.display = on ? "" : "none";
+    els.go.textContent = on ? "Filtrar" : "Buscar";
+    els.input.value = on ? "" : st.query;
+    els.input.placeholder = on ? "Filtrar en este canal…" : "Escribe o habla el nombre…";
+  }
+
+  function enter(query, name) {
+    st.seq++; st.busy = false; els.go.classList.remove("is-busy");
+    ch.stack.push({ query: query, name: name });
+    showChannel(true);
+    load(false);
+    focusEl(els.up);
+  }
+
+  function back() {
+    if (!ch.stack.length) return false;
+    ch.stack.pop();
+    ch.seq++; ch.busy = false;
+    if (ch.stack.length) { els.input.value = ""; load(false); focusEl(els.up); }
+    else { showChannel(false); setStatus("", false); focusEl(els.box); }
+    return true;
+  }
+
+  function filterChannel() {
+    var q = String(els.input.value || "").toLowerCase().trim();
+    var list = els.cgrid.children;
+    for (var i = 0; i < list.length; i++) list[i].style.display = !q || list[i]._name.indexOf(q) >= 0 ? "" : "none";
+  }
+
+  function addCard(card, name) {
+    card._name = String(name).toLowerCase();
+    els.cgrid.appendChild(card);
+  }
+
+  function load(more) {
+    if (ch.busy) return;
+    var node = ch.stack[ch.stack.length - 1], seq = ++ch.seq;
+    if (!more) {
+      ch.page = 1; ch.seen = {};
+      while (els.cgrid.firstChild) els.cgrid.removeChild(els.cgrid.firstChild);
+      els.results.scrollTop = 0;
+    }
+    ch.busy = true;
+    els.chMore.style.display = "none";
+    setStatus("Cargando " + node.name + "…", false);
+    getJson("/okru/channel?" + node.query + "&page=" + ch.page, function (err, data) {
+      if (seq !== ch.seq) return;
+      ch.busy = false;
+      if (err || !data || data.ok === false) {
+        setStatus(err && err.status === 404 ? "Publica el Worker 7.20.13 para ver canales." : describeError(err, err ? err.data : data), true);
+        return;
+      }
+      if (data.name) node.name = data.name;
+      node.query = "path=" + encodeURIComponent(data.path);
+      var i, added = 0;
+      var folders = data.folders || [], items = data.items || [];
+      for (i = 0; i < folders.length; i++) {
+        (function (f) {
+          var card = mk("div", "ws-item ws-folder focusable", "📁 " + f.name);
+          card._activate = function () { els.input.value = ""; enter("path=" + encodeURIComponent(f.path), f.name); };
+          addCard(card, f.name);
+        })(folders[i]);
+      }
+      for (i = 0; i < items.length; i++) {
+        if (ch.seen[items[i].id]) continue;
+        ch.seen[items[i].id] = true;
+        addCard(buildCard(items[i]), items[i].title);
+        added++;
+      }
+      ch.page = data.nextPage || ch.page + 1;
+      els.chMore.style.display = data.hasMore && added ? "" : "none";
+      setStatus(node.name + (els.cgrid.firstChild ? "" : " · sin videos visibles"), false);
+      filterChannel();
+    });
   }
 
   function search(more) {
@@ -222,6 +314,7 @@
   }
 
   function startSearch() {
+    if (ch.stack.length) { filterChannel(); return; }
     var q = String(els.input.value || "").replace(/\s+/g, " ").trim();
     if (q.length < 2) {
       setStatus("Escribe al menos 2 letras para buscar.", true);
@@ -467,7 +560,17 @@
     more.style.display = "none";
     more._activate = function () { if (st.hasMore) search(true); };
     results.appendChild(more);
+    var chBox = mk("div", "ws-chbox");
+    var up = mk("div", "ws-more ws-up focusable", "← Subir un nivel");
+    up._activate = back;
+    var cgrid = mk("div", "ws-grid");
+    var chMore = mk("div", "ws-more focusable", "Más videos del canal");
+    chMore._activate = function () { load(true); };
+    chBox.appendChild(up); chBox.appendChild(cgrid); chBox.appendChild(chMore);
+    chBox.style.display = "none";
+    results.appendChild(chBox);
     panel.appendChild(results);
+    els.chBox = chBox; els.up = up; els.cgrid = cgrid; els.chMore = chMore;
 
     els.panel = panel; els.input = input; els.box = box; els.go = go; els.chips = chipEls;
     els.status = status; els.results = results; els.grid = grid; els.more = more;
@@ -528,7 +631,8 @@
   w.XeWebSearch = {
     open: open,
     hasFallback: hasFallback,
-    version: "1.0.1",
+    back: back,
+    version: "1.1.0",
     /* Solo para pruebas */
     _state: st
   };
