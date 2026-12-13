@@ -87,7 +87,7 @@
         return "Acceso bloqueado por origen (403). Abre la app desde https://x-syetv.lovable.app y revisa ALLOWED_ORIGINS en el Worker.";
       }
       if (err.code === "http" && err.status === 404) {
-        return "El Worker no tiene activada la búsqueda de OK.ru (hay que publicar la versión 7.20.11).";
+        return "El Worker no tiene activada la búsqueda de OK.ru (hay que publicar la versión 7.20.12).";
       }
       if (err.code === "http") return "El Worker respondió con error " + err.status + ".";
     }
@@ -293,6 +293,11 @@
   }
 
   function clearStall() { if (fb.timer) { clearTimeout(fb.timer); fb.timer = 0; } }
+
+  function hasFallback() {
+    var item = okruItem();
+    return Boolean(item && fb.chain && (fb.switching || fb.idx + 1 < fb.chain.length));
+  }
 
   function tryNext(why) {
     clearStall();
@@ -522,7 +527,8 @@
 
   w.XeWebSearch = {
     open: open,
-    version: "1.0.0",
+    hasFallback: hasFallback,
+    version: "1.0.1",
     /* Solo para pruebas */
     _state: st
   };
