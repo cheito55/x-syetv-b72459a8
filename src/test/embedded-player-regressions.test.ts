@@ -659,3 +659,241 @@ describe("TMDB episode lookup: Rebelde Way Temp.2, homonyms, year mismatch & spl
     expect(src).toContain("if((!rows.length||!pickImdbCandidate(rows))&&year)");
   });
 });
+
+describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
+  function createBoostHarness(
+    opts: {
+      nativeActive?: boolean;
+      ya?: string;
+      hls?: boolean;
+      crossOrigin?: string | null;
+      zeroFrames?: boolean;
+    } = {},
+  ) {
+    document.body.innerHTML = [
+      '<div id="dps-row-boost"><div id="dps-boost-options"><button data-boost="off"></button><button data-boost="low"></button><button data-boost="med"></button><button data-boost="high"></button></div></div>',
+      '<div id="psv-sec-boost"><div id="psv-boost-row"><button data-boost="off"><span class="psv-check"></span></button><button data-boost="low"><span class="psv-check"></span></button><button data-boost="med"><span class="psv-check"></span></button><button data-boost="high"><span class="psv-check"></span></button></div></div>',
+    ].join("");
+
+    const gains: number[] = [];
+    const compressorRatios: number[] = [];
+    const connectedPairs: string[] = [];
+    let rebindCalls = 0;
+    const toasts: string[] = [];
+
+    const mockGain = {
+      gain: {
+        _v: 1,
+        set value(v: number) {
+          this._v = v;
+          gains.push(v);
+        },
+        get value() {
+          return this._v;
+        },
+      },
+      connect: (t: any) => connectedPairs.push("gain->" + (t?._tag || "node")),
+      disconnect: () => {},
+    };
+    const mockComp = {
+      _tag: "comp",
+      threshold: { value: 0 },
+      knee: { value: 0 },
+      ratio: {
+        _v: 1,
+        set value(v: number) {
+          this._v = v;
+          compressorRatios.push(v);
+        },
+        get value() {
+          return this._v;
+        },
+      },
+      attack: { value: 0 },
+      release: { value: 0 },
+      connect: () => connectedPairs.push("comp->gain"),
+      disconnect: () => {},
+    };
+    const mockAnalyser = {
+      _tag: "analyser",
+      fftSize: 256,
+      connect: () => connectedPairs.push("analyser->dest"),
+      disconnect: () => {},
+      getFloatTimeDomainData: (arr: Float32Array) => {
+        arr.fill(opts.zeroFrames ? 0 : 0.25);
+      },
+    };
+    const mockSource = {
+      connect: (t: any) => connectedPairs.push("src->" + (t?._tag || "node")),
+      disconnect: () => {},
+    };
+    const mockCtx = {
+      state: "running",
+      destination: { _tag: "dest" },
+      resume: () => Promise.resolve(),
+      createMediaElementSource: () => mockSource,
+      createDynamicsCompressor: () => mockComp,
+      createGain: () => mockGain,
+      createAnalyser: () => mockAnalyser,
+    };
+
+    const peMock: any = {
+      paused: false,
+      ended: false,
+      muted: false,
+      volume: 1,
+      readyState: 4,
+      currentTime: 1,
+      src: opts.ya || "",
+      currentSrc: opts.ya || "",
+      _hls: opts.hls ? {} : null,
+      getAttribute: (k: string) => (k === "crossorigin" ? (opts.crossOrigin ?? null) : null),
+    };
+
+    const winMock: any = {
+      location: { href: "https://app.example/app/", origin: "https://app.example" },
+      AudioContext: function MockCtx() {
+        return mockCtx;
+      },
+      CactusAVPlay: { isActive: () => !!opts.nativeActive },
+      XeAutoSubs: {
+        isRunning: () => true,
+        rebind: () => {
+          rebindCalls++;
+          return true;
+        },
+      },
+    };
+
+    const keMock = {
+      playerMode: "vod",
+      playerItem: { id: "vid-1", title: "Movie" },
+      playback: { resolution: 0, boost: 0 },
+    };
+
+    const boostCode = [
+      'var VOD_RES_KEYS=["auto","1080","720","480"],XE_BOOST_KEYS=["off","low","med","high"],XE_BOOST_LABELS={off:"Normal",low:"Medio",med:"Alto",high:"Máximo"};',
+      section("function saveGlobalPlaybackPrefs(){", "function getVodResolutionKey()"),
+    ].join("\n");
+
+    const factory = new Function(
+      "window",
+      "document",
+      "localStorage",
+      "pe",
+      "ke",
+      "Ya",
+      "r",
+      "showPlayerToast",
+      "Oe",
+      "Vi",
+      "wa",
+      boostCode +
+        "\nreturn { xeBoostIsNativePlayer, xeBoostCanProcessCurrentMedia, xeApplyAudioBoost, xeSetVideoAudioBoost, xeSetGlobalAudioBoost, xeGetEffectiveAudioBoost, xeSyncAudioBoostUI, xeBindAudioBoostButtons };",
+    );
+
+    const api = factory(
+      winMock,
+      document,
+      localStorage,
+      peMock,
+      keMock,
+      opts.ya || "",
+      (id: string) => document.getElementById(id),
+      (m: string) => toasts.push(m),
+      {},
+      false,
+      () => {},
+    ) as any;
+
+    return {
+      api,
+      peMock,
+      keMock,
+      gains,
+      compressorRatios,
+      connectedPairs,
+      toasts,
+      getRebindCalls: () => rebindCalls,
+    };
+  }
+
+  it("HTML y CSS exponen el potenciador en Ajustes del video y Opciones de reproducción", () => {
+    const html = readFileSync("public/app/index.html", "utf8");
+    const theme = readFileSync("public/app/styles/xe-theme.css", "utf8");
+    expect(html).toContain('id="dps-row-boost"');
+    expect(html).toContain('id="psv-sec-boost"');
+    expect(html).toContain('data-boost="high"');
+    expect(theme).toContain("#dps-row-boost");
+    expect(theme).toContain("#psv-sec-boost");
+    expect(theme).toContain("#dps-row-boost.is-hidden");
+  });
+
+  it("oculta y bloquea el potenciador en reproductores nativos Samsung AVPlay/APK", () => {
+    const { api } = createBoostHarness({ nativeActive: true, hls: true });
+    expect(api.xeBoostIsNativePlayer()).toBe(true);
+    expect(api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: false, reason: "native" });
+    api.xeSyncAudioBoostUI();
+    expect(document.getElementById("dps-row-boost")?.classList.contains("is-hidden")).toBe(true);
+    expect(document.getElementById("psv-sec-boost")?.classList.contains("is-hidden")).toBe(true);
+    expect(api.xeApplyAudioBoost("high", false)).toBe(false);
+  });
+
+  it("exige CORS o HLS MSE antes de crear el nodo Web Audio y aplica compresión + ganancia", () => {
+    const corsBlocked = createBoostHarness({ ya: "https://cdn-sin-cors.example/video.mp4" });
+    expect(corsBlocked.api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: false, reason: "cors" });
+    expect(corsBlocked.api.xeApplyAudioBoost("med", true)).toBe(false);
+    expect(corsBlocked.toasts[0]).toMatch(/CORS/i);
+
+    const hlsOk = createBoostHarness({ ya: "https://cdn.example/master.m3u8", hls: true });
+    expect(hlsOk.api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: true, reason: "hls" });
+    expect(hlsOk.api.xeApplyAudioBoost("med", false)).toBe(true);
+    expect(hlsOk.gains.at(-1)).toBeCloseTo(1.95);
+    expect(hlsOk.compressorRatios.at(-1)).toBe(5);
+    expect(hlsOk.getRebindCalls()).toBe(1);
+    expect(hlsOk.peMock.__xeAudioGraph.active).toBe(true);
+
+    // Al volver a Normal ("off") el sonido pasa a ganancia 1 sin cortar la salida
+    expect(hlsOk.api.xeApplyAudioBoost("off", false)).toBe(true);
+    expect(hlsOk.gains.at(-1)).toBe(1);
+    expect(hlsOk.peMock.__xeAudioGraph.active).toBe(false);
+  });
+
+  it("permite override por video sin pisar la preferencia general guardada en localStorage", () => {
+    const { api, keMock } = createBoostHarness({
+      ya: "https://w.example/stream?u=1",
+      crossOrigin: "anonymous",
+    });
+    api.xeSetGlobalAudioBoost("low");
+    expect(localStorage.getItem("xuper_audio_boost")).toBe("low");
+    expect(keMock.playback.boost).toBe(1);
+    expect(api.xeGetEffectiveAudioBoost()).toBe("low");
+
+    api.xeSetVideoAudioBoost("high", true);
+    expect(api.xeGetEffectiveAudioBoost()).toBe("high");
+    expect(localStorage.getItem("xuper_audio_boost")).toBe("low");
+
+    keMock.playerItem = { id: "vid-2", title: "Other" };
+    expect(api.xeGetEffectiveAudioBoost()).toBe("low");
+  });
+
+  it("el watchdog de silencio desactiva el potenciador si detecta ceros digitales por CORS", () => {
+    const { api, peMock, toasts } = createBoostHarness({
+      ya: "https://w.example/stream?u=2",
+      crossOrigin: "anonymous",
+      zeroFrames: true,
+    });
+    expect(api.xeApplyAudioBoost("high", false)).toBe(true);
+    expect(peMock.__xeAudioGraph.active).toBe(true);
+
+    // Tick 1 inicializa firstTime, luego currentTime avanza con silencio digital sostenido
+    vi.advanceTimersByTime(450);
+    for (let i = 0; i < 6; i++) {
+      peMock.currentTime += 0.6;
+      vi.advanceTimersByTime(450);
+    }
+    expect(peMock.__xeAudioGraph.active).toBe(false);
+    expect(api.xeGetEffectiveAudioBoost()).toBe("off");
+    expect(toasts.join(" ")).toMatch(/CORS/i);
+  });
+});

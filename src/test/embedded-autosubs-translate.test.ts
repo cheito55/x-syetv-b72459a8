@@ -12,21 +12,20 @@ const SRT = (lines: string[]) =>
 function setup(workerOk: boolean) {
   const store: Record<string, string> = {};
   const g = globalThis as Record<string, unknown>;
-  g["window"] = g;
-  g["localStorage"] = {
+  g.window = g;
+  g.localStorage = {
     getItem: (k: string) => (k in store ? store[k] : null),
     setItem: (k: string, v: string) => void (store[k] = String(v)),
     removeItem: (k: string) => void delete store[k],
   };
-  g["document"] = { getElementById: () => ({}) };
+  g.document = { getElementById: () => ({}) };
   const managers: Array<{
     tracks: any[];
     selected: number;
-    ref: any[] | null;
     select(i: number): void;
     update(): void;
   }> = [];
-  g["CollateralSubtitles"] = {
+  g.CollateralSubtitles = {
     create: () => {
       const m: any = { tracks: [] as any[], selected: -1, ref: null as any, update() {} };
       m.select = (i: number) => {
@@ -44,7 +43,7 @@ function setup(workerOk: boolean) {
     "Goodbye now",
     "See you soon",
   ];
-  g["fetch"] = async (url: string, opts?: { body?: string }) => {
+  g.fetch = async (url: string, opts?: { body?: string }) => {
     const u = String(url);
     if (u.includes("opensubtitles-v3.strem.io"))
       return new Response(
@@ -55,7 +54,7 @@ function setup(workerOk: boolean) {
     if (u.includes("subs5.strem.io")) return new Response(SRT(english));
     if (u.endsWith("/translate")) {
       if (!workerOk) return new Response("{}", { status: 502 });
-      const texts: string[] = JSON.parse(opts?.body ?? "{}").texts;
+      const texts: string[] = JSON.parse(opts!.body!).texts;
       ((globalThis as any).__batches ||= []).push(texts);
       return new Response(JSON.stringify({ ok: true, translations: texts.map((t) => "ES " + t) }));
     }
@@ -93,8 +92,8 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
   it("traduce con el Worker y muestra solo texto en español", async () => {
     const { managers, seen } = await run(true);
     expect(seen.length).toBe(1);
-    expect(seen[0]?.every((t) => t.startsWith("ES "))).toBe(true);
-    const track = managers[0]?.tracks[0];
+    expect(seen[0].every((t) => t.startsWith("ES "))).toBe(true);
+    const track = managers[0].tracks[0];
     expect(track.lang).toBe("es");
     expect(track.cues.map((c: any) => c.text).some((t: string) => /^Be a good/.test(t))).toBe(
       false,
@@ -113,7 +112,6 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
     (globalThis as any).__batches = [];
     const { managers } = await run(true, { cacheKey: "inplace::1" });
     const m = managers[0];
-    if (!m || !m.ref) throw new Error("No se recibió la pista traducida");
     expect(m.ref).toBe(m.tracks[0].cues);
     expect(m.ref.length).toBe(40);
     expect(m.ref.every((c: any) => c.text.startsWith("ES "))).toBe(true);
@@ -156,7 +154,7 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
         return new Response(SRT(["Hello friend", "Come with me right now", "Stay right there"]));
       if (u.endsWith("/translate")) {
         trCalls++;
-        const texts: string[] = JSON.parse(opts?.body ?? "{}").texts;
+        const texts: string[] = JSON.parse(opts!.body!).texts;
         if (trCalls === 1) {
           // Línea 0 bien traducida, línea 1 eco idéntico en inglés, línea 2 vacía
           return new Response(
@@ -183,7 +181,7 @@ describe("subtítulos en inglés del catálogo → siempre español", () => {
       getCurrentTime: () => 0,
       onTrack: () => true,
     });
-    const cues = managers[0]?.tracks[0].cues.map((c: any) => c.text);
+    const cues = managers[0].tracks[0].cues.map((c: any) => c.text);
     expect(cues).toContain("ES Hola amigo");
     expect(cues).toContain("ES Come with me right now");
     expect(cues).toContain("ES Stay right there");
