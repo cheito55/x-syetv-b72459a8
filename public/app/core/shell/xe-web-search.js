@@ -81,7 +81,7 @@
       if (err.code === "timeout") return "OK.ru tardó demasiado en responder. Intenta de nuevo.";
       if (err.code === "network") return "Sin conexión con el Worker. Revisa tu internet.";
       if (err.code === "http" && (err.status === 404 || err.status === 403)) {
-        return "El Worker no tiene activada la búsqueda de OK.ru (hay que publicar la versión 7.20.9).";
+        return "El Worker no tiene activada la búsqueda de OK.ru (hay que publicar la versión 7.20.10).";
       }
       if (err.code === "http") return "El Worker respondió con error " + err.status + ".";
     }
