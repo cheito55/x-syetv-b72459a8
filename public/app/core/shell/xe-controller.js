@@ -1578,7 +1578,7 @@ function bt(e,t,skipAutoplay){
     }else{
       if(ke.channelsOpen){z.splice(0,z.length);Ja();}
       else if(!lt){setTimeout(function(){bt(e)},2500);}
-    }ot||setTimeout(function(e){ot&&nt.length?e&&e(null,nt):D("liveCategories",{},function(t,i){var a=[],hasAdultCat=!1;if(i&&i.categories&&i.categories.length){for(var n=0;n<i.categories.length;n++){var r=i.categories[n],o=r.name,isAd=Number(r.id)===76208||/18\+|adult|xxx/i.test(String(o||""));if(isAd&&!xeAdultEnabled())continue;if(isAd)hasAdultCat=!0;"ChannelList"!==o&&76182!==r.id||(o="Todos"),a.push({id:r.id,name:o,code:r.code,isAddon:!1,isAdult:isAd})}}else a=[{id:76182,name:"Todos"},{id:"favorites",name:"⭐ Favoritos",isFavorite:!0},{id:"espn",name:"ESPN",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}];if(xeAdultEnabled()&&!hasAdultCat){a.push({id:76208,name:"🔞 18+ Adultos",code:"adult",isAddon:!1,isAdult:!0});}var todosIdx=-1;for(var ti=0;ti<a.length;ti++){if(a[ti].id===76182||a[ti].name==="Todos"){todosIdx=ti;break;}}var favCat={id:"favorites",name:"⭐ Favoritos",isFavorite:!0,isAddon:!1};if(todosIdx>=0){a.splice(todosIdx+1,0,favCat);}else{a.unshift(favCat);}nt=a,ot=!0,rt||(rt=nt[0]),Qa(),renderMobileLiveCategories(),typeof renderLiveCategoriesDrawerPills==="function"&&renderLiveCategoriesDrawerPills(),e&&e(null,nt)})},50),t&&t(i,a)})}
+    }ot||setTimeout(function(e){ot&&nt.length?e&&e(null,nt):D("liveCategories",{},function(t,i){var a=[],hasAdultCat=!1;if(i&&i.categories&&i.categories.length){for(var n=0;n<i.categories.length;n++){var r=i.categories[n],o=r.name,isAd=Number(r.id)===76208||/18\+|adult|xxx/i.test(String(o||""));if(isAd&&!xeAdultEnabled())continue;if(isAd)hasAdultCat=!0;"ChannelList"!==o&&76182!==r.id||(o="Todos"),a.push({id:r.id,name:o,code:r.code,isAddon:!1,isAdult:isAd})}}else a=[{id:76182,name:"Todos"},{id:"favorites",name:"⭐ Favoritos",isFavorite:!0},{id:"espn",name:"Argentina",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}];if(xeAdultEnabled()&&!hasAdultCat){a.push({id:76208,name:"🔞 18+ Adultos",code:"adult",isAddon:!1,isAdult:!0});}var todosIdx=-1;for(var ti=0;ti<a.length;ti++){if(a[ti].id===76182||a[ti].name==="Todos"){todosIdx=ti;break;}}var favCat={id:"favorites",name:"⭐ Favoritos",isFavorite:!0,isAddon:!1};if(todosIdx>=0){a.splice(todosIdx+1,0,favCat);}else{a.unshift(favCat);}nt=a,ot=!0,rt||(rt=nt[0]),Qa(),renderMobileLiveCategories(),typeof renderLiveCategoriesDrawerPills==="function"&&renderLiveCategoriesDrawerPills(),e&&e(null,nt)})},50),t&&t(i,a)})}
 function renderMobileLiveCategories(){
   var catRow=r("mobile-live-cats");
   if(!catRow)return;
@@ -1592,7 +1592,7 @@ function renderMobileLiveCategories(){
     catRow.style.display=isFavTab?"none":"";
   }
   o(catRow);
-  var raw=(nt&&nt.length)?nt.slice():[{id:76182,name:"Todos"},{id:"espn",name:"ESPN",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"}];if(xeAdultEnabled()&&!raw.some(function(c){return c&&(Number(c.id)===76208||c.isAdult);})){raw.push({id:76208,name:"🔞 18+ Adultos",code:"adult",isAdult:!0});}
+  var raw=(nt&&nt.length)?nt.slice():[{id:76182,name:"Todos"},{id:"espn",name:"Argentina",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"}];if(xeAdultEnabled()&&!raw.some(function(c){return c&&(Number(c.id)===76208||c.isAdult);})){raw.push({id:76208,name:"🔞 18+ Adultos",code:"adult",isAdult:!0});}
   for(var ci=0;ci<raw.length;ci++){
     (function(cat){
       if(!cat||cat.isSearch||cat.id==="search"||cat.isFavorite||cat.id==="favorites")return;
@@ -4061,7 +4061,7 @@ function scrollChannelIntoView(el){if(!el)return;var p=el.parentNode;if(!p)retur
       var wasInCats=!!s(ke.focus,".pc-categories"),oldCatId=(ke.focus&&ke.focus._cat)?ke.focus._cat.id:(rt?rt.id:null);
       o(e);
       var rawCats = (nt && nt.length) ? nt.slice() : [
-        {id:76182,name:"Todos"},{id:"espn",name:"ESPN",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},
+        {id:76182,name:"Todos"},{id:"espn",name:"Argentina",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},
         {id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}
       ];
       var normalCats = [], hasAd = false;
@@ -5154,6 +5154,9 @@ function getSearchChannelPool(){
   if(window.__ESPN_CHANNELS && window.__ESPN_CHANNELS.length){
     for(var i=0; i<window.__ESPN_CHANNELS.length; i++) add(window.__ESPN_CHANNELS[i]);
   }
+  if(window.__ARG_CHANNELS && window.__ARG_CHANNELS.length){
+    for(var i=0; i<window.__ARG_CHANNELS.length; i++) add(window.__ARG_CHANNELS[i]);
+  }
   if(z && z.length){
     for(var i=0; i<z.length; i++) add(z[i]);
   }
@@ -5684,7 +5687,7 @@ function xeSyncAfterAdultToggle(enabled){
           a.push({id:c.id,name:nm,code:c.code,isAddon:!1,isAdult:isAd});
         }
       }else{
-        a=[{id:76182,name:"Todos"},{id:"favorites",name:"⭐ Favoritos",isFavorite:!0},{id:"espn",name:"ESPN",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}];
+        a=[{id:76182,name:"Todos"},{id:"favorites",name:"⭐ Favoritos",isFavorite:!0},{id:"espn",name:"Argentina",isEspn:!0},{id:76206,name:"Deportes"},{id:76205,name:"Cine y Series"},{id:79146,name:"Infantil"},{id:76188,name:"Colombia"},{id:76191,name:"España"},{id:76197,name:"México"}];
       }
       if(xeAdultEnabled()&&!hasAd){a.push({id:76208,name:"🔞 18+ Adultos",code:"adult",isAddon:!1,isAdult:!0});}
       var todosIdx=-1;

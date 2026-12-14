@@ -630,10 +630,16 @@
           if (bd) return callback(null, { returnValue: true, item: bd.item, episodes: bd.episodes, seasons: bd.seasons });
         }
         if (method === 'liveChannels') {
+          var fbCol = params && params.columnId;
+          if (fbCol === 'espn' || fbCol === 'ESPN' || fbCol === 'argentina') {
+            var sendArgFb = function(list) { callback(null, { returnValue: true, channels: (list && list.length) ? list.slice() : [] }); };
+            if (w.XeArgentinaLive && w.XeArgentinaLive.whenReady) return w.XeArgentinaLive.whenReady(sendArgFb);
+            return sendArgFb(w.__ARG_CHANNELS);
+          }
           return callback(null, { returnValue: true, channels: getBundledChannels() });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'espn', name: 'ESPN', isEspn: true }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'espn', name: 'Argentina', isEspn: true }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
         }
         return setTimeout(function () {
           callback(new Error('CactusDirect no disponible'), { returnValue: false });
@@ -1269,11 +1275,13 @@
 
         if (method === 'liveChannels') {
           var colId = params.columnId || 76182;
-          if (colId === 'espn' || colId === 'ESPN') {
-            var espnList = (w.__ESPN_CHANNELS && w.__ESPN_CHANNELS.length) ? w.__ESPN_CHANNELS.slice() : [];
-            return setTimeout(function() {
-              callback(null, { returnValue: true, channels: espnList });
-            }, 0);
+          if (colId === 'espn' || colId === 'ESPN' || colId === 'argentina') {
+            /* Categoría "Argentina": canales de la lista pública de Argentina (xe-argentina-live.js) */
+            var sendArg = function(list) {
+              callback(null, { returnValue: true, channels: (list && list.length) ? list.slice() : [] });
+            };
+            if (w.XeArgentinaLive && w.XeArgentinaLive.whenReady) return w.XeArgentinaLive.whenReady(sendArg);
+            return setTimeout(function() { sendArg(w.__ARG_CHANNELS); }, 0);
           }
           if (colId === 'favorites') {
             var favList = [];
@@ -1282,6 +1290,7 @@
               var favCodes = raw ? JSON.parse(raw) : [];
               if (Array.isArray(favCodes) && favCodes.length > 0) {
                 var pool = (liveChannelsCache[76182] && liveChannelsCache[76182].length) ? liveChannelsCache[76182] : getBundledChannels();
+                if (w.__ARG_CHANNELS && w.__ARG_CHANNELS.length) pool = pool.concat(w.__ARG_CHANNELS);
                 for (var f = 0; f < pool.length; f++) {
                   var pch = pool[f];
                   if (favCodes.indexOf(pch.channelCode || pch.name) !== -1 || pch.fav) {
@@ -1404,7 +1413,7 @@
             var hasAdultCat = false;
             categories.push({ id: 76182, name: 'Todos' });
             categories.push({ id: 'favorites', name: '⭐ Favoritos', isFavorite: true });
-            categories.push({ id: 'espn', name: 'ESPN', isEspn: true });
+            categories.push({ id: 'espn', name: 'Argentina', isEspn: true });
             var pushCat = function(rawCol, idx) {
               var rawId = rawCol && (rawCol.columnId || rawCol.id);
               if (!rawId) return;
@@ -1434,7 +1443,7 @@
             callback(null, { returnValue: true, categories: [
               { id: 76182, name: 'Todos' },
               { id: 'favorites', name: '⭐ Favoritos', isFavorite: true },
-              { id: 'espn', name: 'ESPN', isEspn: true },
+              { id: 'espn', name: 'Argentina', isEspn: true },
               { id: 76206, name: 'Deportes' },
               { id: 76205, name: 'Cine y Series' },
               { id: 79146, name: 'Infantil' },
@@ -1692,10 +1701,29 @@
           return callback(null, { returnValue: true, root: params.root || 'movies', items: getBundledHome(params.root || 'movies'), fallback: true });
         }
         if (method === 'liveChannels') {
+          var fbCol = params && params.columnId;
+          if (fbCol === 'espn' || fbCol === 'ESPN' || fbCol === 'argentina') {
+            var sendArgFb = function(list) { callback(null, { returnValue: true, channels: (list && list.length) ? list.slice() : [] }); };
+            if (w.XeArgentinaLive && w.XeArgentinaLive.whenReady) return w.XeArgentinaLive.whenReady(sendArgFb);
+            return sendArgFb(w.__ARG_CHANNELS);
+          }
           return callback(null, { returnValue: true, channels: getBundledChannels() });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'espn', name: 'ESPN', isEspn: true }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'espn', name: 'Argentina', isEspn: true }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+        }
+        if (method === 'resolveLive') {
+          /* Canales con enlace directo (Argentina, ESPN): no necesitan la sesión del servicio */
+          var directFb = (params && (params.streamUrl || params.url)) || '';
+          if (directFb && /^https?:\/\//i.test(directFb)) {
+            if (w.CactusAVPlay && w.CactusAVPlay.available()) {
+              w.CactusAVPlay.start({ url: directFb, title: params.name || 'Canal en vivo', kind: 'live' }).catch(function () {
+                if (typeof w.pn === 'function') w.pn(directFb);
+              });
+              return callback(null, { returnValue: true, url: '__cactus_live__', proxyPath: '__cactus_live__', isHls: true });
+            }
+            return callback(null, { returnValue: true, url: directFb, proxyPath: directFb, isHls: true });
+          }
         }
         callback(err, { returnValue: false, errorText: String(err && err.message || err) });
       });
