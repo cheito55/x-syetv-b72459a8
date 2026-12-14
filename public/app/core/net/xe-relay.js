@@ -256,7 +256,11 @@
     if (!req || !req.url) return "";
     var base = relayBase(), p = parseHostAndPath(req.url);
     if (!base || !p || isLocalOrRelay(req.url)) return req.url;
-    return base + "/stream?url=" + encodeURIComponent(req.url);
+    var out = base + "/stream?url=" + encodeURIComponent(req.url);
+    if (req.referer) out += "&h_ref=" + encodeURIComponent(req.referer);
+    if (req.origin) out += "&h_org=" + encodeURIComponent(req.origin);
+    if (req.userAgent) out += "&h_ua=" + encodeURIComponent(req.userAgent);
+    return out;
   }
 
   function transcodeBase() {
