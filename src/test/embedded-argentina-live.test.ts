@@ -1,45 +1,99 @@
 import { describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const app = join(__dirname, "../../public/app");
 const read = (p: string) => readFileSync(join(app, p), "utf8");
 
-const M3U = `#EXTM3U
-#EXTINF:-1 tvg-id="CanalA.ar@SD" tvg-logo="https://x/a.png" group-title="General",Canal A (720p)
-https://ejemplo.test/a720/index.m3u8
-#EXTINF:-1 tvg-id="CanalA.ar@SD" tvg-logo="https://x/a.png" group-title="General",Canal A (1080p) [Geo-blocked]
-https://ejemplo.test/a1080/index.m3u8
-#EXTINF:-1 tvg-id="CanalB.ar@HD" group-title="Noticias",Canal B (1080p)
-https://ejemplo.test/b/index.m3u8
-#EXTINF:-1 tvg-id="" group-title="Deportes",Canal C [Not 24/7]
-#EXTVLCOPT:http-referrer=https://x/
-http://ejemplo.test/c/live.m3u8
-`;
-
-function loadModule() {
-  const win: any = { localStorage: { getItem: () => null, setItem: () => {} } };
-  const src = read("core/media/xe-argentina-live.js").replace("setTimeout(start, 1500);", "");
+function loadWorkerLoader(mockFetchMap: Record<string, unknown>) {
+  const requested: string[] = [];
+  const win: any = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    XuperRelay: { relayBase: () => "https://xuper-webapp.cheito55.workers.dev" },
+    fetch: (url: string) => {
+      requested.push(url);
+      const body = mockFetchMap[url] ?? { ok: false, error: "Not mocked" };
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(body),
+      });
+    },
+  };
+  const src = read("core/media/xe-argentina-live.js");
   new Function("window", src)(win);
-  return win;
+  return { win, requested };
 }
 
-describe("Categoría Argentina de Canales en vivo", () => {
-  it("carga los tres grupos del JSON y conserva las URLs y metadatos de origen", () => {
-    const win = loadModule();
-    expect(win.__ARG_CHANNELS.length).toBe(89);
-    expect(win.__SENSA_ARG_CHANNELS.length).toBe(262);
-    expect(win.__SPORTS_ARG_CHANNELS.length).toBe(253);
-    expect(win.XeArgentinaLive.get("argentina")).toHaveLength(89);
-    expect(win.XeArgentinaLive.get("sensa")).toHaveLength(262);
-    expect(win.XeArgentinaLive.get("deportes")).toHaveLength(253);
-    for (const c of win.__ARG_CHANNELS.concat(win.__SENSA_ARG_CHANNELS, win.__SPORTS_ARG_CHANNELS)) {
-      expect(c.url).toMatch(/^https?:\/\//);
-      expect(c.streamUrl).toBe(c.url);
-      expect(c.channelCode).toBeTruthy();
-    }
-    const withDrm = win.__ARG_CHANNELS.find((c: any) => c.drmScheme && c.drmLicenseUri);
-    expect(withDrm).toBeTruthy();
+describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
+  it("no deja listas de canales, URLs de stream ni claves DRM en el repositorio", () => {
+    const loaderSrc = read("core/media/xe-argentina-live.js");
+    const liveIdxSrc = read("store/xe-live-index.js");
+    expect(loaderSrc.length).toBeLessThan(8000);
+    expect(loaderSrc).not.toMatch(/cenc\.mpd|\.m3u8|drmLicenseUri|clearKeys|oikoapp|holy-dew|sensa-cdn/i);
+    expect(liveIdxSrc).not.toContain("__ESPN_CHANNELS");
+    expect(liveIdxSrc).not.toContain("wiwy-espn");
+    expect(existsSync(join(app, "media/ui/common/espn.png"))).toBe(false);
+    expect(existsSync(join(app, "media/ui/common/espn2.png"))).toBe(false);
+  });
+
+  it("carga las listas desde /live/channels y resuelve un canal individual en /live/resolve", async () => {
+    const { win, requested } = loadWorkerLoader({
+      "https://xuper-webapp.cheito55.workers.dev/live/channels?group=all": {
+        ok: true,
+        groups: {
+          argentina: [{ channelCode: "arg-tn", index: 1, name: "TN HD", logo: "https://x.test/tn.png", group: "argentina", isDash: true, isHls: false, drmScheme: "clearkey" }],
+          sensa: [{ channelCode: "sensa-telefe", index: 1, name: "Telefe", logo: "", group: "sensa", isDash: false, isHls: true, drmScheme: "" }],
+          deportes: [{ channelCode: "dep-tyc", index: 1, name: "TyC Sports", logo: "", group: "deportes", isDash: false, isHls: true, drmScheme: "" }],
+        },
+      },
+      "https://xuper-webapp.cheito55.workers.dev/live/resolve?code=arg-tn": {
+        ok: true,
+        returnValue: true,
+        channelCode: "arg-tn",
+        name: "TN HD",
+        url: "https://cdn.test/tn/manifest.mpd",
+        proxyPath: "https://cdn.test/tn/manifest.mpd",
+        isDash: true,
+        isHls: false,
+        drmScheme: "clearkey",
+        clearKeys: { "0123456789abcdef0123456789abcdef": "fedcba9876543210fedcba9876543210" },
+      },
+    });
+
+    await new Promise<void>((resolve) => {
+      win.XeArgentinaLive.whenAllReady(() => resolve());
+    });
+
+    expect(requested[0]).toBe("https://xuper-webapp.cheito55.workers.dev/live/channels?group=all");
+    expect(win.XeArgentinaLive.get("argentina")).toHaveLength(1);
+    expect(win.XeArgentinaLive.get("sensa")).toHaveLength(1);
+    expect(win.XeArgentinaLive.get("deportes")).toHaveLength(1);
+    expect(win.__ARG_CHANNELS[0].url).toBeUndefined();
+
+    const resolved: any = await new Promise((resolve, reject) => {
+      win.XeArgentinaLive.resolve("arg-tn", (err: Error | null, res: unknown) => {
+        if (err) reject(err);
+        else resolve(res);
+      });
+    });
+    expect(resolved.url).toBe("https://cdn.test/tn/manifest.mpd");
+    expect(resolved.clearKeys).toEqual({ "0123456789abcdef0123456789abcdef": "fedcba9876543210fedcba9876543210" });
+  });
+
+  it("usa el ID correcto argentina (sin id espn ni isEspn) en puente y controlador", () => {
+    const bridge = read("core/shell/xe-bridge.js");
+    const ctl = read("core/shell/xe-controller.js");
+    expect(bridge).not.toContain("__ESPN_CHANNELS");
+    expect(bridge).not.toMatch(/id:\s*['"]espn['"]/i);
+    expect(bridge).not.toContain("isEspn");
+    expect(ctl).not.toContain("__ESPN_CHANNELS");
+    expect(ctl).not.toMatch(/id:\s*['"]espn['"]/i);
+    expect(ctl).not.toContain("isEspn");
+    expect(bridge).toContain("{ id: 'argentina', name: 'Argentina' }");
+    expect(ctl).toContain('{id:"argentina",name:"Argentina"}');
+    expect(bridge).toContain("sensa-argentina");
+    expect(bridge).toContain("xsy_deportes");
   });
 
   it("el visor de YouTube se engancha al mini reproductor y al maximizado", () => {
@@ -55,24 +109,27 @@ describe("Categoría Argentina de Canales en vivo", () => {
     expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
   });
 
-  it("la categoría que se llamaba ESPN ahora se llama Argentina (mismo id interno)", () => {
-    const bridge = read("core/shell/xe-bridge.js");
+  it("corrige reproducción DASH/HLS con cabeceras, iconos con fallback y compatibilidad Tizen", () => {
     const ctl = read("core/shell/xe-controller.js");
-    expect(bridge).not.toMatch(/name: 'ESPN'/);
-    expect(ctl).not.toMatch(/name:"ESPN"/);
-    expect(bridge).toContain("{ id: 'espn', name: 'Argentina', isEspn: true }");
-    expect(ctl).toContain('{id:"espn",name:"Argentina",isEspn:!0}');
-  });
-
-  it("la categoría usa los canales de Argentina, también sin sesión, y los enlaces directos no la necesitan", () => {
     const bridge = read("core/shell/xe-bridge.js");
-    expect(bridge).toContain("sensa-argentina");
-    expect(bridge).toContain("xsy_deportes");
-    expect(read("index.html")).toMatch(/core\/media\/xe-argentina-live\.js\?v=/);
+    const relay = read("core/net/xe-relay.js");
+    expect(relay).toContain('static.wikia.nocookie.net');
+    expect(relay).toContain('&label=');
+    expect(bridge).toContain("ev.stopPropagation()");
+    expect(bridge).toContain("data-xe-ch-name");
+    expect(bridge).toContain("!directRes.isDash && !directRes.drmScheme");
+    expect(ctl).toContain("xeChannelBadgeDataUri");
+    expect(ctl).toContain("img.pi-logo-img");
+    expect(ctl).toContain("updateVisibleChannelLogos(e,!0)");
+    expect(ctl).toContain("ch&&(ch.referer||ch.origin||ch.userAgent)");
+    expect(ctl).toContain("ch&&ch.clearKeys");
+    expect(ctl).toContain("xeUnwrapRelayUrl(e)||e");
+    expect(ctl).not.toContain('img.loading="lazy"');
   });
 
-  it("el módulo es ES5", () => {
+  it("el módulo es ES5 estricto", () => {
     const code = read("core/media/xe-argentina-live.js").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
+    expect(code).not.toMatch(/\?\.[A-Za-z_$[(]|\.replaceAll\(/);
   });
 });
