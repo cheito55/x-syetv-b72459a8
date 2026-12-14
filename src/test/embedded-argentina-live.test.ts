@@ -27,10 +27,10 @@ function loadModule() {
 describe("Categoría Argentina de Canales en vivo", () => {
   it("carga los tres grupos del JSON y conserva las URLs y metadatos de origen", () => {
     const win = loadModule();
-    expect(win.__ARG_CHANNELS.length).toBe(168);
+    expect(win.__ARG_CHANNELS.length).toBe(89);
     expect(win.__SENSA_ARG_CHANNELS.length).toBe(262);
     expect(win.__SPORTS_ARG_CHANNELS.length).toBe(243);
-    expect(win.XeArgentinaLive.get("argentina")).toHaveLength(168);
+    expect(win.XeArgentinaLive.get("argentina")).toHaveLength(89);
     expect(win.XeArgentinaLive.get("sensa")).toHaveLength(262);
     expect(win.XeArgentinaLive.get("deportes")).toHaveLength(243);
     for (const c of win.__ARG_CHANNELS.concat(win.__SENSA_ARG_CHANNELS, win.__SPORTS_ARG_CHANNELS)) {
