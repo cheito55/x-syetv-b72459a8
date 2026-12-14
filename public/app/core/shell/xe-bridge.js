@@ -537,6 +537,49 @@
     }
   } catch(e) {}
 
+  function findLocalDirectChannel(params) {
+    if (!params) return null;
+    var code = params.channelCode || '';
+    var sUrl = params.streamUrl || params.url || '';
+    var lists = [w.__ARG_CHANNELS, w.__SENSA_ARG_CHANNELS, w.__SPORTS_ARG_CHANNELS, w.__ESPN_CHANNELS];
+    for (var l = 0; l < lists.length; l++) {
+      var arr = lists[l];
+      if (!Array.isArray(arr)) continue;
+      for (var i = 0; i < arr.length; i++) {
+        var item = arr[i];
+        if (!item) continue;
+        if ((code && item.channelCode === code) || (sUrl && (item.streamUrl === sUrl || item.url === sUrl))) {
+          return item;
+        }
+      }
+    }
+    if (code && channelCache[code]) return channelCache[code];
+    return null;
+  }
+
+  function buildDirectLiveResponse(directStream, params) {
+    var meta = findLocalDirectChannel(params) || {};
+    var scheme = (params && params.drmScheme) || meta.drmScheme || '';
+    var licenseUri = (params && params.drmLicenseUri) || meta.drmLicenseUri || '';
+    var referer = (params && params.referer) || meta.referer || '';
+    var origin = (params && params.origin) || meta.origin || '';
+    var userAgent = (params && params.userAgent) || meta.userAgent || '';
+    var isDash = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(directStream) || Boolean(scheme);
+    var isHls = !isDash && (/\.m3u8(?:$|[?#])/i.test(directStream) || !/\.(?:mp4|ts)(?:$|[?#])/i.test(directStream));
+    return {
+      returnValue: true,
+      url: directStream,
+      proxyPath: directStream,
+      isHls: isHls,
+      isDash: isDash,
+      drmScheme: scheme,
+      drmLicenseUri: licenseUri,
+      referer: referer,
+      origin: origin,
+      userAgent: userAgent
+    };
+  }
+
   // 4. Puente de servicios: Reemplaza las llamadas de webOS Luna service por CactusDirect nativo
   function serviceCall(method, params, callback) {
     params = params || {};
@@ -1288,6 +1331,8 @@
               if (Array.isArray(favCodes) && favCodes.length > 0) {
                 var pool = (liveChannelsCache[76182] && liveChannelsCache[76182].length) ? liveChannelsCache[76182] : getBundledChannels();
                 if (w.__ARG_CHANNELS && w.__ARG_CHANNELS.length) pool = pool.concat(w.__ARG_CHANNELS);
+                if (w.__SENSA_ARG_CHANNELS && w.__SENSA_ARG_CHANNELS.length) pool = pool.concat(w.__SENSA_ARG_CHANNELS);
+                if (w.__SPORTS_ARG_CHANNELS && w.__SPORTS_ARG_CHANNELS.length) pool = pool.concat(w.__SPORTS_ARG_CHANNELS);
                 for (var f = 0; f < pool.length; f++) {
                   var pch = pool[f];
                   if (favCodes.indexOf(pch.channelCode || pch.name) !== -1 || pch.fav) {
@@ -1570,24 +1615,42 @@
         }
 
         if (method === 'resolveLive') {
-          var directStream = params.streamUrl || params.url || '';
+          var localMatch1 = findLocalDirectChannel(params);
+          var directStream = params.streamUrl || params.url || (localMatch1 && (localMatch1.streamUrl || localMatch1.url)) || '';
           if (directStream && /^https?:\/\//i.test(directStream)) {
+            var directRes1 = buildDirectLiveResponse(directStream, params);
             if (w.CactusAVPlay && w.CactusAVPlay.available()) {
               w.CactusAVPlay.start({
                 url: directStream,
-                title: params.name || 'Canal en vivo',
-                kind: 'live'
+                title: params.name || (localMatch1 && localMatch1.name) || 'Canal en vivo',
+                kind: 'live',
+                drmScheme: directRes1.drmScheme,
+                drmLicenseUri: directRes1.drmLicenseUri,
+                referer: directRes1.referer,
+                origin: directRes1.origin,
+                userAgent: directRes1.userAgent
               }).then(function(){
                 console.log('[AVPlay live direct success]');
               }).catch(function(err){
-                console.warn('[AVPlay live direct error, falling back to Hls.js]', err);
+                console.warn('[AVPlay live direct error, falling back to web player]', err);
                 if (typeof w.pn === 'function') {
                   w.pn(directStream);
                 }
               });
-              return callback(null, { returnValue: true, url: '__cactus_live__', proxyPath: '__cactus_live__', isHls: true });
+              return callback(null, {
+                returnValue: true,
+                url: '__cactus_live__',
+                proxyPath: '__cactus_live__',
+                isHls: directRes1.isHls,
+                isDash: directRes1.isDash,
+                drmScheme: directRes1.drmScheme,
+                drmLicenseUri: directRes1.drmLicenseUri,
+                referer: directRes1.referer,
+                origin: directRes1.origin,
+                userAgent: directRes1.userAgent
+              });
             }
-            return callback(null, { returnValue: true, url: directStream, proxyPath: directStream, isHls: true });
+            return callback(null, directRes1);
           }
           var tuneWithItem = function(chItem) {
             var playStarted = Date.now();
@@ -1714,15 +1777,37 @@
         }
         if (method === 'resolveLive') {
           /* Canales con enlace directo (Argentina, ESPN): no necesitan la sesión del servicio */
-          var directFb = (params && (params.streamUrl || params.url)) || '';
+          var localMatch2 = findLocalDirectChannel(params);
+          var directFb = (params && (params.streamUrl || params.url)) || (localMatch2 && (localMatch2.streamUrl || localMatch2.url)) || '';
           if (directFb && /^https?:\/\//i.test(directFb)) {
+            var directRes2 = buildDirectLiveResponse(directFb, params);
             if (w.CactusAVPlay && w.CactusAVPlay.available()) {
-              w.CactusAVPlay.start({ url: directFb, title: params.name || 'Canal en vivo', kind: 'live' }).catch(function () {
+              w.CactusAVPlay.start({
+                url: directFb,
+                title: params.name || (localMatch2 && localMatch2.name) || 'Canal en vivo',
+                kind: 'live',
+                drmScheme: directRes2.drmScheme,
+                drmLicenseUri: directRes2.drmLicenseUri,
+                referer: directRes2.referer,
+                origin: directRes2.origin,
+                userAgent: directRes2.userAgent
+              }).catch(function () {
                 if (typeof w.pn === 'function') w.pn(directFb);
               });
-              return callback(null, { returnValue: true, url: '__cactus_live__', proxyPath: '__cactus_live__', isHls: true });
+              return callback(null, {
+                returnValue: true,
+                url: '__cactus_live__',
+                proxyPath: '__cactus_live__',
+                isHls: directRes2.isHls,
+                isDash: directRes2.isDash,
+                drmScheme: directRes2.drmScheme,
+                drmLicenseUri: directRes2.drmLicenseUri,
+                referer: directRes2.referer,
+                origin: directRes2.origin,
+                userAgent: directRes2.userAgent
+              });
             }
-            return callback(null, { returnValue: true, url: directFb, proxyPath: directFb, isHls: true });
+            return callback(null, directRes2);
           }
         }
         callback(err, { returnValue: false, errorText: String(err && err.message || err) });
