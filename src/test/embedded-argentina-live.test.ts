@@ -146,3 +146,21 @@ describe("Buscador general: los canales de TV se reproducen en la sección de TV
     expect(ctl).toContain("if (e._chRef) { playLiveSearchChannel(e._chRef); return; }");
   });
 });
+
+describe("Móvil: buscador de canales sobre el mini reproductor", () => {
+  const ctl = read("core/shell/xe-controller.js");
+  const css = read("styles/xe-theme.css");
+
+  it("se arma antes del mini reproductor y reproduce en la misma sección TV", () => {
+    expect(ctl).toContain("xeBuildMobileLiveSearchBar()");
+    expect(ctl.indexOf("xeBuildMobileLiveSearchBar();if(mlsBar)e.appendChild(mlsBar)")).toBeLessThan(ctl.indexOf('e.appendChild($);var t=n("div","live-info")'));
+    expect(ctl).toContain("function xeMobileLiveSearchPlay");
+    expect(ctl).toContain("getSearchChannelPool()");
+  });
+
+  it("los resultados van sobre el reproductor con fondo translúcido y solo en móvil", () => {
+    expect(css).toMatch(/\.mls-bar \{ display: none; \}/);
+    expect(css).toMatch(/html\.xe-mobile \.mls-results \{[^}]*rgba\(10, 14, 28, 0\.78\)/);
+    expect(css).toContain("backdrop-filter: blur(10px)");
+  });
+});

@@ -13663,6 +13663,107 @@ html.xe-device-pc .carousel-section .carousel-track {
   html.xe-device-pc #screen-player .player-touch-bar .ptb-btn.ptb-max { margin-right: 0 !important; }
 }
 
+/* Móvil · buscador de canales sobre el mini reproductor (pestaña TV) */
+.mls-bar { display: none; }
+html.xe-mobile .mls-bar {
+  display: block;
+  position: relative;
+  z-index: 40;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  background: #0b1020;
+}
+html.xe-mobile .mls-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+html.xe-mobile .mls-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 40px 0 14px;
+  font-size: 14px;
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 12px;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html.xe-mobile .mls-input:focus { border-color: #60a5fa; }
+html.xe-mobile .mls-input::placeholder { color: #94a3b8; }
+html.xe-mobile .mls-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  margin-top: -15px;
+  width: 30px;
+  height: 30px;
+  display: none;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 15px;
+}
+html.xe-mobile .mls-clear.is-visible { display: block; }
+html.xe-mobile .mls-results {
+  display: none;
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 100%;
+  margin-top: -2px;
+  max-height: 52vh;
+  max-height: 52dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  background: rgba(10, 14, 28, 0.9);
+  background: rgba(10, 14, 28, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+html.xe-mobile .mls-results.is-open { display: block; }
+html.xe-mobile .mls-item {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+html.xe-mobile .mls-item:active { background: rgba(96, 165, 250, 0.25); }
+html.xe-mobile .mls-logo {
+  width: 38px;
+  height: 30px;
+  margin-right: 12px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  flex: 0 0 auto;
+}
+html.xe-mobile .mls-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.xe-mobile .mls-cat { font-size: 11px; color: #94a3b8; margin-left: 8px; flex: 0 0 auto; }
+html.xe-mobile .mls-empty { padding: 16px; font-size: 13px; color: #cbd5e1; text-align: center; }
+html.xe-mobile .mls-input::-webkit-search-cancel-button,
+html.xe-mobile .mls-input::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
 /* =============================================================================
    Navegadores viejos (Samsung Tizen 5.5 = Chromium 69; también Chromium < 88)
    Las reglas de TV/PC de arriba dimensionan las tarjetas con clamp() + aspect-ratio + height:auto
@@ -13730,3 +13831,5 @@ html.xe-device-pc .carousel-section .carousel-track {
   z-index: 1;
 }
 html.xe-device-tv .xe-yt-frame { pointer-events: none; }
+
+
