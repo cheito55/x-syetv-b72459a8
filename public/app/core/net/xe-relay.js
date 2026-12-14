@@ -7,6 +7,7 @@
   var _portalBlocked = false;
   var _blockedImgHosts = Object.create(null);
   _blockedImgHosts["dio3ka.lpsyujwj.xyz"] = true;
+  _blockedImgHosts["static.wikia.nocookie.net"] = true;
   var _blockedStreamHosts = Object.create(null);
 
   function extractHost(rawUrl) {
@@ -179,12 +180,14 @@
     return base + "/sub?url=" + encodeURIComponent(rawUrl);
   }
 
-  function imageUrl(rawUrl) {
+  function imageUrl(rawUrl, label) {
     var base = relayBase();
     if (!base || !rawUrl || isLocalOrRelay(rawUrl)) return rawUrl;
     var k = md5Hex("x-syetv-img:" + rawUrl).slice(0, 16);
     if (!k) return rawUrl;
-    return base + "/img?url=" + encodeURIComponent(rawUrl) + "&k=" + k;
+    var u = base + "/img?url=" + encodeURIComponent(rawUrl) + "&k=" + k;
+    if (label) u += "&label=" + encodeURIComponent(String(label));
+    return u;
   }
 
   function donateSession(fetchFn, device) {
