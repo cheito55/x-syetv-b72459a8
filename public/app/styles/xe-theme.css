@@ -13716,3 +13716,17 @@ html.xe-device-pc .carousel-section .carousel-track {
     }
   }
 }
+
+
+/* Canales en vivo de YouTube (iframe) dentro del marco del reproductor */
+.xe-yt-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  z-index: 1;
+}
+html.xe-device-tv .xe-yt-frame { pointer-events: none; }
