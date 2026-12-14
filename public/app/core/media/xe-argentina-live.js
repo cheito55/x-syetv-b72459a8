@@ -8,9 +8,6 @@
   var baseWaitTimer = null;
   var waiters = [];
   var resolveCache = {};
-  var activeResolveXhr = null;
-  var activeResolveAbort = null;
-  var resolveTicket = 0;
   var groups = {
     argentina: [],
     sensa: [],
@@ -45,59 +42,6 @@
       return raw;
     }
     return "";
-  }
-
-  function cleanStreamTail(u) {
-    return String(u || "").replace(/^\s+|\s+$/g, "").replace(/\?\*$/, "").replace(/#t=[^&]*$/i, "");
-  }
-
-  function isCorsBlockedHost(rawUrl) {
-    return /(?:^|\/\/|\.)(?:sensa\.com\.ar|rcs\.net\.ar|providers\.com\.ar|cvattv\.com\.ar)(?:[:\/?#]|$)/i.test(String(rawUrl || ""));
-  }
-
-  function shouldForceProxy(item, rawUrl) {
-    var u = String(rawUrl || "");
-    if (!u || /\/stream\?url=/i.test(u)) return false;
-    if (item && (item.referer || item.origin || item.userAgent || item.isDash || item.drmScheme)) return true;
-    if (isCorsBlockedHost(u)) return true;
-    return !!(w.location && w.location.protocol === "https:" && /^http:\/\//i.test(u));
-  }
-
-  function buildProxiedUrl(rawUrl, item) {
-    var base = relayBase();
-    var clean = cleanStreamTail(rawUrl);
-    if (!base || !clean || /\/stream\?url=/i.test(clean)) return clean;
-    var out = base + "/stream?url=" + encodeURIComponent(clean);
-    if (item) {
-      if (item.referer && /^https?:\/\//i.test(item.referer)) out += "&h_ref=" + encodeURIComponent(item.referer);
-      if (item.origin && /^https?:\/\//i.test(item.origin)) out += "&h_org=" + encodeURIComponent(item.origin);
-      if (item.userAgent) out += "&h_ua=" + encodeURIComponent(item.userAgent);
-    }
-    return out;
-  }
-
-  function abortInflight() {
-    resolveTicket += 1;
-    if (activeResolveXhr) { try { activeResolveXhr.abort(); } catch (_) {} activeResolveXhr = null; }
-    if (activeResolveAbort) { try { activeResolveAbort.abort(); } catch (_) {} activeResolveAbort = null; }
-  }
-
-  function parseClearKeysFromUri(uri) {
-    if (!uri) return undefined;
-    var str = String(uri), out = {}, qIdx = str.indexOf("?"), query, parts, keyId = "", keyVal = "", count = 0;
-    if (qIdx === -1) return undefined;
-    query = str.slice(qIdx + 1).split("#")[0]; parts = query.split("&");
-    for (var i = 0; i < parts.length; i++) {
-      var eq = parts[i].indexOf("="); if (eq === -1) continue;
-      var k, v;
-      try { k = decodeURIComponent(parts[i].slice(0, eq)).toLowerCase().replace(/^\s+|\s+$/g, ""); } catch (_) { k = parts[i].slice(0, eq).toLowerCase(); }
-      try { v = decodeURIComponent(parts[i].slice(eq + 1)); } catch (_) { v = parts[i].slice(eq + 1); }
-      v = v.replace(/[^0-9a-fA-F]/g, "").toLowerCase();
-      if ((k === "keyid" || k === "kid" || k === "id[]" || k === "id") && v.length === 32) keyId = v;
-      else if ((k === "key" || k === "k") && v.length === 32) keyVal = v;
-      if (keyId && keyVal) { out[keyId] = keyVal; count++; keyId = ""; keyVal = ""; }
-    }
-    return count ? out : undefined;
   }
 
   function badgeUrl(name) {
@@ -159,29 +103,47 @@
     return (list || []).slice();
   }
 
-  function httpGetJson(url, cb, opts) {
-    opts = opts || {};
-    var trackResolve = !!opts.trackResolve;
+  function httpGetJson(url, cb) {
     var XHR = w.XMLHttpRequest || (typeof XMLHttpRequest !== "undefined" ? XMLHttpRequest : null);
     if (XHR) {
       try {
-        var xhr = new XHR(), done = false;
-        if (trackResolve) activeResolveXhr = xhr;
-        function finish(err, data) { if (done) return; done = true; if (trackResolve && activeResolveXhr === xhr) activeResolveXhr = null; cb(err, data); }
-        xhr.open("GET", url, true); xhr.timeout = opts.timeout || 10000;
-        xhr.onreadystatechange = function () { if (xhr.readyState !== 4 || done) return; if (xhr.status >= 200 && xhr.status < 300) { try { finish(null, JSON.parse(xhr.responseText || "{}")); } catch (e) { finish(e, null); } } else finish(new Error(xhr.status ? "HTTP " + xhr.status : "Solicitud cancelada"), null); };
-        xhr.onerror = function () { finish(new Error("Error de red"), null); };
-        xhr.ontimeout = function () { finish(new Error("Tiempo de espera agotado"), null); };
-        xhr.send(null); return;
+        var xhr = new XHR();
+        var done = false;
+        xhr.open("GET", url, true);
+        xhr.timeout = 12000;
+        xhr.onreadystatechange = function () {
+          if (done || xhr.readyState !== 4) return;
+          done = true;
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              cb(null, JSON.parse(xhr.responseText || "{}"));
+            } catch (e) {
+              cb(e, null);
+            }
+          } else {
+            cb(new Error("HTTP " + (xhr.status || 0)), null);
+          }
+        };
+        xhr.onerror = function () {
+          if (!done) { done = true; cb(new Error("Error de red"), null); }
+        };
+        xhr.ontimeout = function () {
+          if (!done) { done = true; cb(new Error("Tiempo de espera agotado"), null); }
+        };
+        xhr.send(null);
+        return;
       } catch (_) {}
     }
     var fetchFn = w.fetch || (typeof fetch === "function" ? fetch : null);
     if (fetchFn) {
-      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-      if (trackResolve && ctrl) activeResolveAbort = ctrl;
-      fetchFn(url, { method: "GET", cache: "no-store", signal: ctrl ? ctrl.signal : undefined }).then(function (r) {
-        if (!r || !r.ok) throw new Error("HTTP " + (r ? r.status : 0)); return r.json();
-      }).then(function (j) { if (trackResolve && activeResolveAbort === ctrl) activeResolveAbort = null; cb(null, j); }, function (err) { if (trackResolve && activeResolveAbort === ctrl) activeResolveAbort = null; cb(err || new Error("Error de red"), null); });
+      fetchFn(url, { method: "GET", cache: "no-store" }).then(function (r) {
+        if (!r || !r.ok) throw new Error("HTTP " + (r ? r.status : 0));
+        return r.json();
+      }).then(function (j) {
+        cb(null, j);
+      }, function (err) {
+        cb(err || new Error("Error de red"), null);
+      });
       return;
     }
     cb(new Error("Sin transporte HTTP disponible"), null);
@@ -260,23 +222,29 @@
   }
 
   function normalizeResolvedPayload(json, cleanCode) {
-    var out = {}, k;
-    if (json && typeof json === "object") for (k in json) if (Object.prototype.hasOwnProperty.call(json, k)) out[k] = json[k];
-    var directClean = cleanStreamTail(out.directUrl || "");
-    var rawPlay = cleanStreamTail(out.url || out.proxyPath || out.streamUrl || directClean);
-    var probeUrl = directClean || rawPlay;
-    out.ok = true; out.returnValue = true; out.channelCode = String(out.channelCode || cleanCode);
-    out.directUrl = directClean; out.referer = String(out.referer || ""); out.origin = String(out.origin || ""); out.userAgent = String(out.userAgent || "");
-    out.drmScheme = String(out.drmScheme || ""); out.drmLicenseUri = String(out.drmLicenseUri || "");
-    out.clearKeys = out.clearKeys && typeof out.clearKeys === "object" && Object.keys(out.clearKeys).length ? out.clearKeys : parseClearKeysFromUri(out.drmLicenseUri);
-    if (out.clearKeys && out.drmScheme === "clearkey") out.drmLicenseUri = "";
-    out.isDash = !!(out.isDash || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(probeUrl) || out.drmScheme);
-    out.isHls = !!(!out.isDash && (out.isHls || /\.m3u8(?:$|[?#])/i.test(probeUrl)));
-    var forceProxy = shouldForceProxy(out, probeUrl), proxied = buildProxiedUrl(directClean || rawPlay, out);
-    out.url = forceProxy ? (out.proxyPath || proxied || rawPlay) : (rawPlay || proxied);
-    out.proxyPath = String(out.proxyPath || proxied || out.url);
-    out.streamUrl = String(out.streamUrl || out.proxyPath || out.url);
-    out.forceProxy = forceProxy;
+    var out = {};
+    var k;
+    if (json && typeof json === "object") {
+      for (k in json) {
+        if (Object.prototype.hasOwnProperty.call(json, k)) out[k] = json[k];
+      }
+    }
+    var playUrl = String(out.url || out.proxyPath || out.streamUrl || out.directUrl || "");
+    out.ok = true;
+    out.returnValue = true;
+    out.channelCode = String(out.channelCode || cleanCode);
+    out.url = playUrl;
+    out.proxyPath = String(out.proxyPath || playUrl);
+    out.directUrl = String(out.directUrl || "");
+    out.streamUrl = String(out.streamUrl || out.proxyPath || playUrl);
+    out.isDash = Boolean(out.isDash || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(out.directUrl || playUrl) || out.drmScheme);
+    out.isHls = Boolean(!out.isDash && (out.isHls || /\.m3u8(?:$|[?#])/i.test(out.directUrl || playUrl)));
+    out.drmScheme = String(out.drmScheme || "");
+    out.clearKeys = (out.clearKeys && typeof out.clearKeys === "object") ? out.clearKeys : undefined;
+    out.drmLicenseUri = String(out.drmLicenseUri || "");
+    out.referer = String(out.referer || "");
+    out.origin = String(out.origin || "");
+    out.userAgent = String(out.userAgent || "");
     return out;
   }
 
@@ -298,8 +266,6 @@
       return promise;
     }
 
-    abortInflight();
-    var myTicket = resolveTicket;
     var cached = resolveCache[cleanCode];
     if (!forceRefresh && cached && (Date.now() - cached.ts) < 90000) {
       if (done) done(null, cached.data);
@@ -307,7 +273,6 @@
     }
 
     function attemptResolve(attemptNum) {
-      if (myTicket !== resolveTicket) return;
       var base = relayBase();
       if (!base) {
         if (attemptNum === 0 && typeof setTimeout === "function") {
@@ -321,7 +286,6 @@
       var noCache = Boolean(forceRefresh || attemptNum > 0);
       var reqUrl = base + "/live/resolve?code=" + encodeURIComponent(cleanCode) + (noCache ? "&_r=1" : "");
       httpGetJson(reqUrl, function (err, json) {
-        if (myTicket !== resolveTicket) return;
         if (!err && json && json.ok && (json.url || json.proxyPath || json.streamUrl || json.directUrl)) {
           var normalized = normalizeResolvedPayload(json, cleanCode);
           resolveCache[cleanCode] = { ts: Date.now(), data: normalized };
@@ -334,7 +298,7 @@
         }
         var msg = (json && json.error) || (err && err.message) || "Canal no disponible";
         if (done) done(new Error(msg), null);
-      }, { trackResolve: true, timeout: 9000 });
+      });
     }
 
     attemptResolve(0);
@@ -359,8 +323,6 @@
     },
     get: get,
     resolve: resolve,
-    abortResolve: abortInflight,
-    shouldForceProxy: shouldForceProxy,
     badgeUrl: badgeUrl,
     fallbackLogo: fallbackLogo,
     reload: function (cb) {
