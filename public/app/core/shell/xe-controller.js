@@ -1257,7 +1257,7 @@ function xeParseClearKeys(uri){
   var hasAny=false;
   if(!uri)return null;
   var qIdx=String(uri).indexOf("?");
-  if(qIdx===-1)return null;
+  if(qIdx===-1){var alt=/id(?:%5B%5D|\[\])?=([0-9a-f]{32})&key=([0-9a-f]{32})/i.exec(String(uri));if(!alt)return null;keys[alt[1].toLowerCase()]=alt[2].toLowerCase();return keys;}
   var query=String(uri).slice(qIdx+1).split("#")[0];
   var parts=query.split("&");
   var keyId="";
@@ -1285,6 +1285,12 @@ function xeDestroyShaka(videoEl){
     try{sp.destroy();}catch(_){}
   }
 }
+function xeUnwrapRelayUrl(u){
+  var base=(window.XuperRelay&&typeof window.XuperRelay.relayBase==="function")?window.XuperRelay.relayBase():"";
+  if(!base||String(u).indexOf(base+"/stream?")!==0)return "";
+  var m=/[?&]url=([^&]+)/.exec(String(u));
+  try{return m?decodeURIComponent(m[1]):"";}catch(_){return "";}
+}
 function xeStartShakaStream(videoEl,rawUrl,ch,opts){
   opts=opts||{};
   if(!videoEl||!rawUrl||!window.shaka||!window.shaka.Player)return false;
@@ -1294,9 +1300,11 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
   if(window.shaka.Player.isBrowserSupported&&!window.shaka.Player.isBrowserSupported())return false;
   xeDestroyShaka(videoEl);
   try{window.XuperRelay&&window.XuperRelay.destroyHls&&window.XuperRelay.destroyHls(videoEl);}catch(_){}
-  var playUrl=xeShouldForceRelay(rawUrl,ch)?xeBuildRelayUrl(rawUrl,ch):rawUrl;
   var relayBase=(window.XuperRelay&&typeof window.XuperRelay.relayBase==="function")?window.XuperRelay.relayBase():"";
-  var relayTried=!!(relayBase&&playUrl.indexOf(relayBase+"/stream?")===0);
+  /* Shaka siempre carga la URL original; el relay se aplica petición por petición para no romper las rutas relativas del MPD. */
+  var inner=xeUnwrapRelayUrl(rawUrl);
+  if(inner)rawUrl=inner;
+  var viaRelay=!!(relayBase&&(inner||opts.forceRelay||xeShouldForceRelay(rawUrl,ch)));
   var sp=new window.shaka.Player();
   videoEl._shakaInstance=sp;
   videoEl._shakaFatal=false;
@@ -1331,19 +1339,17 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
     if(netEng&&netEng.registerRequestFilter){
       netEng.registerRequestFilter(function(type,request){
         if(!request||!request.uris||!request.uris.length)return;
-        if(!relayTried||!relayBase)return;
+        if(!viaRelay||(type!==0&&type!==1))return; /* las licencias DRM no pasan por el relay */
         for(var uIdx=0;uIdx<request.uris.length;uIdx++){
           var reqUri=String(request.uris[uIdx]||"");
-          if(!reqUri||reqUri.indexOf("data:")===0||reqUri.indexOf("blob:")===0)continue;
-          if(reqUri.indexOf(relayBase+"/stream?")===0)continue;
-          if(window.location&&reqUri.indexOf(window.location.origin+"/")===0){
-            var relPath=reqUri.slice(window.location.origin.length+1);
-            try{reqUri=new URL(relPath,rawUrl).toString();}catch(_){}
-          }
-          if(/^https?:\/\//i.test(reqUri)){
-            request.uris[uIdx]=xeBuildRelayUrl(reqUri,ch);
-          }
+          if(!/^https?:\/\//i.test(reqUri)||reqUri.indexOf(relayBase+"/")===0)continue;
+          request.uris[uIdx]=xeBuildRelayUrl(reqUri,ch);
         }
+      });
+      netEng.registerResponseFilter(function(type,response){
+        if(!viaRelay||!response||(type!==0&&type!==1))return;
+        var real=xeUnwrapRelayUrl(response.uri);
+        if(real)response.uri=(response.headers&&response.headers["x-final-url"])||real;
       });
     }
   }catch(_){}
@@ -1353,11 +1359,21 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
     if(opts.isCancelled&&opts.isCancelled())return;
     var code=(errObj&&errObj.code)||0;
     var cat=(errObj&&errObj.category)||0;
-    if(!relayTried&&relayBase&&/^https?:\/\//i.test(rawUrl)&&(cat===1||code===1001||code===1002||code===1003||code===0)){
-      if(window.XuperRelay&&window.XuperRelay.markStreamHostBlocked)window.XuperRelay.markStreamHostBlocked(rawUrl);
-      var proxied=xeBuildRelayUrl(rawUrl,ch);
-      if(proxied&&proxied!==playUrl){
-        xeStartShakaStream(videoEl,proxied,ch,opts);
+    if((cat===1||code===1001||code===1002||code===1003||code===0)&&relayBase){
+      var next=null;
+      if(!viaRelay){
+        if(window.XuperRelay&&window.XuperRelay.markStreamHostBlocked)window.XuperRelay.markStreamHostBlocked(rawUrl);
+        next=rawUrl;
+      }else{
+        /* Si el proxy intermedio de la lista está caído, probar el origen directo por nuestro relay. */
+        var w2=/^https:\/\/[^\/]+\.workers\.dev\/(https?:\/\/.+)$/i.exec(rawUrl);
+        if(w2)next=w2[1];
+      }
+      if(next){
+        var o2={},k2;
+        for(k2 in opts)o2[k2]=opts[k2];
+        o2.forceRelay=true;
+        xeStartShakaStream(videoEl,next,ch,o2);
         return;
       }
     }
@@ -1379,10 +1395,10 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
 
   sp.attach(videoEl).then(function(){
     if(videoEl._shakaInstance!==sp||(opts.isCancelled&&opts.isCancelled()))return;
-    return sp.load(playUrl);
+    return sp.load(rawUrl);
   }).then(function(){
     if(videoEl._shakaInstance!==sp||(opts.isCancelled&&opts.isCancelled()))return;
-    if(opts.onLoaded)opts.onLoaded(playUrl);
+    if(opts.onLoaded)opts.onLoaded(viaRelay?xeBuildRelayUrl(rawUrl,ch):rawUrl);
   }).catch(function(err){
     handleShakaFail(err);
   });
