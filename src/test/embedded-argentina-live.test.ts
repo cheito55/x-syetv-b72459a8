@@ -147,20 +147,19 @@ describe("Buscador general: los canales de TV se reproducen en la sección de TV
   });
 });
 
-describe("Móvil: buscador de canales sobre el mini reproductor", () => {
+describe("Buscador general: canales en vivo se distinguen de pelis/series", () => {
   const ctl = read("core/shell/xe-controller.js");
   const css = read("styles/xe-theme.css");
 
-  it("se arma antes del mini reproductor y reproduce en la misma sección TV", () => {
-    expect(ctl).toContain("xeBuildMobileLiveSearchBar()");
-    expect(ctl.indexOf("xeBuildMobileLiveSearchBar();if(mlsBar)e.appendChild(mlsBar)")).toBeLessThan(ctl.indexOf('e.appendChild($);var t=n("div","live-info")'));
-    expect(ctl).toContain("function xeMobileLiveSearchPlay");
-    expect(ctl).toContain("getSearchChannelPool()");
+  it("no hay segundo buscador sobre el mini reproductor y la tarjeta lleva etiqueta", () => {
+    expect(ctl).not.toContain("xeBuildMobileLiveSearchBar");
+    expect(css).not.toContain(".mls-bar");
+    expect(ctl).toContain('"p-live-tag", "Canal en Vivo"');
+    expect(ctl).toContain('card.classList.add("is-live-ch")');
   });
 
-  it("los resultados van sobre el reproductor con fondo translúcido y solo en móvil", () => {
-    expect(css).toMatch(/\.mls-bar \{ display: none; \}/);
-    expect(css).toMatch(/html\.xe-mobile \.mls-results \{[^}]*rgba\(10, 14, 28, 0\.78\)/);
-    expect(css).toContain("backdrop-filter: blur(10px)");
+  it("el logo del canal se muestra completo (contain), sin zoom", () => {
+    expect(css).toMatch(/\.search-cell \.poster\.is-live-ch \.p-img,[\s\S]*?object-fit: contain !important;/);
+    expect(css).toContain(".p-live-tag");
   });
 });
