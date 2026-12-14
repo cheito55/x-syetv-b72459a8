@@ -8,30 +8,54 @@
   'use strict';
   var channelCache = Object.create(null);
 
-  function proxyImg(u) {
+  function proxyImg(u, label) {
     if (!u || !w.XuperRelay || !w.XuperRelay.imageUrl) return u;
-    if (w.XuperRelay.isImgHostBlocked && w.XuperRelay.isImgHostBlocked(u)) {
-      return w.XuperRelay.imageUrl(u);
+    var s = String(u);
+    if ((w.XuperRelay.isImgHostBlocked && w.XuperRelay.isImgHostBlocked(s)) || /^http:\/\//i.test(s)) {
+      return w.XuperRelay.imageUrl(s, label);
     }
     return u;
   }
 
-  // Fallback automático por imagen: solo usa /img del Worker si la carga directa falla (ISP bloqueado)
+  // Fallback automático por imagen: reintenta por /img con badge si falla o bloquea el host
   d.addEventListener('error', function (ev) {
     var img = ev && ev.target;
     if (!img || img.tagName !== 'IMG') return;
     var src = img.getAttribute('src') || img.src || '';
-    if (!/^https?:\/\//i.test(src)) return;
-    if (img.getAttribute('data-xe-relay') === '1') return;
+    var label = img.getAttribute('data-xe-ch-name') || '';
+    if (img.getAttribute('data-xe-relay') === '1') {
+      if (label && typeof w.__xeChannelLogoFallback === 'function') {
+        ev.stopPropagation();
+        w.__xeChannelLogoFallback(img, label);
+      }
+      return;
+    }
+    if (!/^https?:\/\//i.test(src)) {
+      if (label && typeof w.__xeChannelLogoFallback === 'function') {
+        ev.stopPropagation();
+        w.__xeChannelLogoFallback(img, label);
+      }
+      return;
+    }
     if (w.XuperRelay && w.XuperRelay.relayBase && w.XuperRelay.relayBase() && w.XuperRelay.imageUrl) {
-      if (src.indexOf(w.XuperRelay.relayBase()) === 0) return;
+      if (src.indexOf(w.XuperRelay.relayBase()) === 0) {
+        if (label && typeof w.__xeChannelLogoFallback === 'function') {
+          ev.stopPropagation();
+          w.__xeChannelLogoFallback(img, label);
+        }
+        return;
+      }
       if (w.XuperRelay.markImgHostBlocked) w.XuperRelay.markImgHostBlocked(src);
       img.setAttribute('data-xe-relay', '1');
-      var next = w.XuperRelay.imageUrl(src);
+      var next = w.XuperRelay.imageUrl(src, label);
       if (next === src) return;
       img.style.display = '';
       img.src = next;
+      ev.stopPropagation();
       ev.stopImmediatePropagation();
+    } else if (label && typeof w.__xeChannelLogoFallback === 'function') {
+      ev.stopPropagation();
+      w.__xeChannelLogoFallback(img, label);
     }
   }, true);
 
@@ -46,7 +70,7 @@
     if (it.landscape) it.landscape = proxyImg(it.landscape);
     if (it.backdrop) it.backdrop = proxyImg(it.backdrop);
     if (it.cover) it.cover = proxyImg(it.cover);
-    if (it.logo) it.logo = proxyImg(it.logo);
+    if (it.logo) it.logo = proxyImg(it.logo, it.name || it.title || '');
     return it;
   }
 
@@ -461,18 +485,6 @@
       }
       channelCacheAdultState = isAdultContentEnabled();
       if (chs.length > 0) {
-        if (w.__ESPN_CHANNELS && w.__ESPN_CHANNELS.length) {
-          for (var eIdx = 0; eIdx < w.__ESPN_CHANNELS.length; eIdx++) {
-            var ech = w.__ESPN_CHANNELS[eIdx];
-            var exists = false;
-            for (var cIdx = 0; cIdx < chs.length; cIdx++) {
-              if (chs[cIdx].channelCode === ech.channelCode) { exists = true; break; }
-            }
-            if (!exists) {
-              chs.push(ech);
-            }
-          }
-        }
         liveChannelsCache[76182] = chs;
         liveChannelsCacheTs[76182] = Date.now();
         channelCacheTs = Date.now();
@@ -541,7 +553,7 @@
     if (!params) return null;
     var code = params.channelCode || '';
     var sUrl = params.streamUrl || params.url || '';
-    var lists = [w.__ARG_CHANNELS, w.__SENSA_ARG_CHANNELS, w.__SPORTS_ARG_CHANNELS, w.__ESPN_CHANNELS];
+    var lists = [w.__ARG_CHANNELS, w.__SENSA_ARG_CHANNELS, w.__SPORTS_ARG_CHANNELS];
     for (var l = 0; l < lists.length; l++) {
       var arr = lists[l];
       if (!Array.isArray(arr)) continue;
@@ -557,27 +569,114 @@
     return null;
   }
 
-  function buildDirectLiveResponse(directStream, params) {
-    var meta = findLocalDirectChannel(params) || {};
-    var scheme = (params && params.drmScheme) || meta.drmScheme || '';
-    var licenseUri = (params && params.drmLicenseUri) || meta.drmLicenseUri || '';
-    var referer = (params && params.referer) || meta.referer || '';
-    var origin = (params && params.origin) || meta.origin || '';
-    var userAgent = (params && params.userAgent) || meta.userAgent || '';
-    var isDash = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(directStream) || Boolean(scheme);
-    var isHls = !isDash && (/\.m3u8(?:$|[?#])/i.test(directStream) || !/\.(?:mp4|ts)(?:$|[?#])/i.test(directStream));
+  function isWorkerLiveChannel(params, meta) {
+    var code = String((params && params.channelCode) || (meta && meta.channelCode) || '');
+    if (meta && meta.group) return true;
+    if (params && params.group) return true;
+    return /^(?:arg|sensa|dep|sports)-/i.test(code);
+  }
+
+  function loadWorkerLiveGroup(colId, cb) {
+    var grp = colId === 'sensa-argentina' ? 'sensa' : (colId === 'xsy_deportes' ? 'deportes' : 'argentina');
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.loadGroup === 'function') {
+      return w.XeArgentinaLive.loadGroup(grp, function (list) {
+        cb((list || []).slice());
+      });
+    }
+    var arr = w.XeArgentinaLive && w.XeArgentinaLive.get
+      ? w.XeArgentinaLive.get(grp)
+      : (grp === 'sensa' ? w.__SENSA_ARG_CHANNELS : (grp === 'deportes' ? w.__SPORTS_ARG_CHANNELS : w.__ARG_CHANNELS));
+    cb((arr || []).slice());
+  }
+
+  function buildDirectLiveResponse(directStream, params, resolvedMeta) {
+    var meta = resolvedMeta || findLocalDirectChannel(params) || {};
+    var scheme = (resolvedMeta && resolvedMeta.drmScheme !== undefined)
+      ? resolvedMeta.drmScheme
+      : ((params && params.drmScheme) || meta.drmScheme || '');
+    var licenseUri = (resolvedMeta && resolvedMeta.drmLicenseUri !== undefined)
+      ? resolvedMeta.drmLicenseUri
+      : ((params && params.drmLicenseUri) || meta.drmLicenseUri || '');
+    var clearKeys = (resolvedMeta && resolvedMeta.clearKeys) || (params && params.clearKeys) || meta.clearKeys || null;
+    var referer = (resolvedMeta && resolvedMeta.referer !== undefined)
+      ? resolvedMeta.referer
+      : ((params && params.referer) || meta.referer || '');
+    var origin = (resolvedMeta && resolvedMeta.origin !== undefined)
+      ? resolvedMeta.origin
+      : ((params && params.origin) || meta.origin || '');
+    var userAgent = (resolvedMeta && resolvedMeta.userAgent !== undefined)
+      ? resolvedMeta.userAgent
+      : ((params && params.userAgent) || meta.userAgent || '');
+    var cleanUrl = String(directStream || '');
+    var mUnwrap = /^https:\/\/[^\/]+\.workers\.dev\/(https?:\/\/.+)$/i.exec(cleanUrl);
+    if (mUnwrap) cleanUrl = mUnwrap[1];
+    var isHlsHint = /\.m3u8(?:$|[?#])/i.test(cleanUrl);
+    var isDash = (resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
+      ? resolvedMeta.isDash
+      : (!isHlsHint && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanUrl) || Boolean(scheme)));
+    var isHls = !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(cleanUrl)));
     return {
       returnValue: true,
-      url: directStream,
-      proxyPath: directStream,
+      url: cleanUrl,
+      proxyPath: cleanUrl,
       isHls: isHls,
       isDash: isDash,
       drmScheme: scheme,
       drmLicenseUri: licenseUri,
+      clearKeys: clearKeys,
       referer: referer,
       origin: origin,
       userAgent: userAgent
     };
+  }
+
+  function deliverDirectLiveResult(directRes, params, meta, callback) {
+    var playUrl = directRes.proxyPath || directRes.url || '';
+    if (w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available() && !directRes.isDash && !directRes.drmScheme) {
+      var avUrl = playUrl;
+      if ((directRes.referer || directRes.origin || directRes.userAgent) && w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function') {
+        var relayBase = (typeof w.XuperRelay.relayBase === 'function') ? w.XuperRelay.relayBase() : '';
+        if (!relayBase || avUrl.indexOf(relayBase + '/stream?') !== 0) {
+          avUrl = w.XuperRelay.streamUrl({
+            url: avUrl,
+            referer: directRes.referer || '',
+            origin: directRes.origin || '',
+            userAgent: directRes.userAgent || ''
+          });
+        }
+      }
+      w.CactusAVPlay.start({
+        url: avUrl,
+        title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
+        kind: 'live',
+        drmScheme: directRes.drmScheme,
+        drmLicenseUri: directRes.drmLicenseUri,
+        referer: directRes.referer,
+        origin: directRes.origin,
+        userAgent: directRes.userAgent
+      }).then(function () {
+        console.log('[AVPlay live direct success]');
+      }).catch(function (err) {
+        console.warn('[AVPlay live direct error, falling back to web player]', err);
+        if (typeof w.pn === 'function') {
+          w.pn(playUrl);
+        }
+      });
+      return callback(null, {
+        returnValue: true,
+        url: '__cactus_live__',
+        proxyPath: '__cactus_live__',
+        isHls: directRes.isHls,
+        isDash: directRes.isDash,
+        drmScheme: directRes.drmScheme,
+        drmLicenseUri: directRes.drmLicenseUri,
+        clearKeys: directRes.clearKeys,
+        referer: directRes.referer,
+        origin: directRes.origin,
+        userAgent: directRes.userAgent
+      });
+    }
+    return callback(null, directRes);
   }
 
   // 4. Puente de servicios: Reemplaza las llamadas de webOS Luna service por CactusDirect nativo
@@ -589,6 +688,26 @@
       return setTimeout(function () {
         callback(null, { returnValue: true, alive: true });
       }, 0);
+    }
+
+    if (method === 'resolveLive') {
+      var earlyMeta = findLocalDirectChannel(params);
+      var earlyDirect = (params && (params.streamUrl || params.url)) || (earlyMeta && (earlyMeta.streamUrl || earlyMeta.url)) || '';
+      if (earlyDirect && /^https?:\/\//i.test(earlyDirect)) {
+        return deliverDirectLiveResult(buildDirectLiveResponse(earlyDirect, params, earlyMeta), params, earlyMeta, callback);
+      }
+      if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
+        return w.XeArgentinaLive.resolve(params.channelCode, function (rErr, rData) {
+          if (rErr || !rData || !(rData.proxyPath || rData.url)) {
+            return callback(rErr || new Error('Canal no disponible'), {
+              returnValue: false,
+              errorText: String((rErr && rErr.message) || 'Canal no disponible')
+            });
+          }
+          var built = buildDirectLiveResponse(rData.proxyPath || rData.url, params, rData);
+          return deliverDirectLiveResult(built, params, earlyMeta || rData, callback);
+        }, params.forceRefresh === true);
+      }
     }
 
     if (method === 'mediaInfo') {
@@ -674,15 +793,15 @@
         }
         if (method === 'liveChannels') {
           var fbCol = params && params.columnId;
-          if (fbCol === 'espn' || fbCol === 'ESPN' || fbCol === 'argentina' || fbCol === 'sensa-argentina' || fbCol === 'xsy_deportes') {
-            var fbGroup = fbCol === 'sensa-argentina' ? 'sensa' : (fbCol === 'xsy_deportes' ? 'deportes' : 'argentina');
-            var fbList = w.XeArgentinaLive && w.XeArgentinaLive.get ? w.XeArgentinaLive.get(fbGroup) : (fbGroup === 'sensa' ? w.__SENSA_ARG_CHANNELS : (fbGroup === 'deportes' ? w.__SPORTS_ARG_CHANNELS : w.__ARG_CHANNELS));
-            return callback(null, { returnValue: true, channels: fbList || [] });
+          if (fbCol === 'argentina' || fbCol === 'sensa-argentina' || fbCol === 'xsy_deportes') {
+            return loadWorkerLiveGroup(fbCol, function (fbList) {
+              callback(null, { returnValue: true, channels: fbList || [] });
+            });
           }
           return callback(null, { returnValue: true, channels: getBundledChannels() });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'espn', name: 'Argentina', isEspn: true }, { id: 'sensa-argentina', name: 'Sensa Argentina' }, { id: 'xsy_deportes', name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 'sensa-argentina', name: 'Sensa Argentina' }, { id: 'xsy_deportes', name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
         }
         return setTimeout(function () {
           callback(new Error('CactusDirect no disponible'), { returnValue: false });
@@ -1318,10 +1437,10 @@
 
         if (method === 'liveChannels') {
           var colId = params.columnId || 76182;
-          if (colId === 'espn' || colId === 'ESPN' || colId === 'argentina' || colId === 'sensa-argentina' || colId === 'xsy_deportes') {
-            var localGroup = colId === 'sensa-argentina' ? 'sensa' : (colId === 'xsy_deportes' ? 'deportes' : 'argentina');
-            var localList = w.XeArgentinaLive && w.XeArgentinaLive.get ? w.XeArgentinaLive.get(localGroup) : (localGroup === 'sensa' ? w.__SENSA_ARG_CHANNELS : (localGroup === 'deportes' ? w.__SPORTS_ARG_CHANNELS : w.__ARG_CHANNELS));
-            return callback(null, { returnValue: true, channels: (localList && localList.length) ? localList : [] });
+          if (colId === 'argentina' || colId === 'sensa-argentina' || colId === 'xsy_deportes') {
+            return loadWorkerLiveGroup(colId, function (localList) {
+              callback(null, { returnValue: true, channels: (localList && localList.length) ? localList : [] });
+            });
           }
           if (colId === 'favorites') {
             var favList = [];
@@ -1379,7 +1498,7 @@
                   isAdult: chIsAdult,
                   index: c.channelNumber || (chs.length + 1),
                   name: c.name,
-                  logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || ''),
+                  logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || '', c.name || ''),
                   uhd: /fhd|uhd|4k/i.test(c.name || ''),
                   fav: false,
                   now: 'En vivo',
@@ -1389,18 +1508,6 @@
                 });
               }
               if (chs.length > 0) {
-                if (Number(colId) === 76182 && w.__ESPN_CHANNELS && w.__ESPN_CHANNELS.length) {
-                  for (var eIdx = 0; eIdx < w.__ESPN_CHANNELS.length; eIdx++) {
-                    var ech = w.__ESPN_CHANNELS[eIdx];
-                    var exists = false;
-                    for (var cIdx = 0; cIdx < chs.length; cIdx++) {
-                      if (chs[cIdx].channelCode === ech.channelCode) { exists = true; break; }
-                    }
-                    if (!exists) {
-                      chs.push(ech);
-                    }
-                  }
-                }
                 liveChannelsCache[colId] = chs;
                 liveChannelsCacheTs[colId] = Date.now();
                 liveChannelsCacheAdultState[colId] = isAdultContentEnabled();
@@ -1455,7 +1562,7 @@
             var hasAdultCat = false;
             categories.push({ id: 76182, name: 'Todos' });
             categories.push({ id: 'favorites', name: '⭐ Favoritos', isFavorite: true });
-            categories.push({ id: 'espn', name: 'Argentina', isEspn: true });
+            categories.push({ id: 'argentina', name: 'Argentina' });
             categories.push({ id: 'sensa-argentina', name: 'Sensa Argentina' });
             categories.push({ id: 'xsy_deportes', name: 'Deportes' });
             var pushCat = function(rawCol, idx) {
@@ -1487,7 +1594,7 @@
             callback(null, { returnValue: true, categories: [
               { id: 76182, name: 'Todos' },
               { id: 'favorites', name: '⭐ Favoritos', isFavorite: true },
-              { id: 'espn', name: 'Argentina', isEspn: true },
+              { id: 'argentina', name: 'Argentina' },
               { id: 'sensa-argentina', name: 'Sensa Argentina' },
               { id: 'xsy_deportes', name: 'Deportes' },
               { id: 76205, name: 'Cine y Series' },
@@ -1618,39 +1725,7 @@
           var localMatch1 = findLocalDirectChannel(params);
           var directStream = params.streamUrl || params.url || (localMatch1 && (localMatch1.streamUrl || localMatch1.url)) || '';
           if (directStream && /^https?:\/\//i.test(directStream)) {
-            var directRes1 = buildDirectLiveResponse(directStream, params);
-            if (w.CactusAVPlay && w.CactusAVPlay.available()) {
-              w.CactusAVPlay.start({
-                url: directStream,
-                title: params.name || (localMatch1 && localMatch1.name) || 'Canal en vivo',
-                kind: 'live',
-                drmScheme: directRes1.drmScheme,
-                drmLicenseUri: directRes1.drmLicenseUri,
-                referer: directRes1.referer,
-                origin: directRes1.origin,
-                userAgent: directRes1.userAgent
-              }).then(function(){
-                console.log('[AVPlay live direct success]');
-              }).catch(function(err){
-                console.warn('[AVPlay live direct error, falling back to web player]', err);
-                if (typeof w.pn === 'function') {
-                  w.pn(directStream);
-                }
-              });
-              return callback(null, {
-                returnValue: true,
-                url: '__cactus_live__',
-                proxyPath: '__cactus_live__',
-                isHls: directRes1.isHls,
-                isDash: directRes1.isDash,
-                drmScheme: directRes1.drmScheme,
-                drmLicenseUri: directRes1.drmLicenseUri,
-                referer: directRes1.referer,
-                origin: directRes1.origin,
-                userAgent: directRes1.userAgent
-              });
-            }
-            return callback(null, directRes1);
+            return deliverDirectLiveResult(buildDirectLiveResponse(directStream, params, localMatch1), params, localMatch1, callback);
           }
           var tuneWithItem = function(chItem) {
             var playStarted = Date.now();
@@ -1765,49 +1840,22 @@
         }
         if (method === 'liveChannels') {
           var fbCol = params && params.columnId;
-          if (fbCol === 'espn' || fbCol === 'ESPN' || fbCol === 'argentina' || fbCol === 'sensa-argentina' || fbCol === 'xsy_deportes') {
-            var fbGroup = fbCol === 'sensa-argentina' ? 'sensa' : (fbCol === 'xsy_deportes' ? 'deportes' : 'argentina');
-            var fbList = w.XeArgentinaLive && w.XeArgentinaLive.get ? w.XeArgentinaLive.get(fbGroup) : (fbGroup === 'sensa' ? w.__SENSA_ARG_CHANNELS : (fbGroup === 'deportes' ? w.__SPORTS_ARG_CHANNELS : w.__ARG_CHANNELS));
-            return callback(null, { returnValue: true, channels: fbList || [] });
+          if (fbCol === 'argentina' || fbCol === 'sensa-argentina' || fbCol === 'xsy_deportes') {
+            return loadWorkerLiveGroup(fbCol, function (fbList) {
+              callback(null, { returnValue: true, channels: fbList || [] });
+            });
           }
           return callback(null, { returnValue: true, channels: getBundledChannels() });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'espn', name: 'Argentina', isEspn: true }, { id: 'sensa-argentina', name: 'Sensa Argentina' }, { id: 'xsy_deportes', name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 'sensa-argentina', name: 'Sensa Argentina' }, { id: 'xsy_deportes', name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
         }
         if (method === 'resolveLive') {
-          /* Canales con enlace directo (Argentina, ESPN): no necesitan la sesión del servicio */
+          /* Canales con enlace directo (Argentina, Sensa, Deportes): no necesitan la sesión del portal */
           var localMatch2 = findLocalDirectChannel(params);
           var directFb = (params && (params.streamUrl || params.url)) || (localMatch2 && (localMatch2.streamUrl || localMatch2.url)) || '';
           if (directFb && /^https?:\/\//i.test(directFb)) {
-            var directRes2 = buildDirectLiveResponse(directFb, params);
-            if (w.CactusAVPlay && w.CactusAVPlay.available()) {
-              w.CactusAVPlay.start({
-                url: directFb,
-                title: params.name || (localMatch2 && localMatch2.name) || 'Canal en vivo',
-                kind: 'live',
-                drmScheme: directRes2.drmScheme,
-                drmLicenseUri: directRes2.drmLicenseUri,
-                referer: directRes2.referer,
-                origin: directRes2.origin,
-                userAgent: directRes2.userAgent
-              }).catch(function () {
-                if (typeof w.pn === 'function') w.pn(directFb);
-              });
-              return callback(null, {
-                returnValue: true,
-                url: '__cactus_live__',
-                proxyPath: '__cactus_live__',
-                isHls: directRes2.isHls,
-                isDash: directRes2.isDash,
-                drmScheme: directRes2.drmScheme,
-                drmLicenseUri: directRes2.drmLicenseUri,
-                referer: directRes2.referer,
-                origin: directRes2.origin,
-                userAgent: directRes2.userAgent
-              });
-            }
-            return callback(null, directRes2);
+            return deliverDirectLiveResult(buildDirectLiveResponse(directFb, params, localMatch2), params, localMatch2, callback);
           }
         }
         callback(err, { returnValue: false, errorText: String(err && err.message || err) });
