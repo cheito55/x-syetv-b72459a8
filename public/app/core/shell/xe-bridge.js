@@ -1571,7 +1571,7 @@
               var colId = Number(rawId);
               if (seenCatIds[String(rawId)]) return;
               var cName = rawCol.name || rawCol.title || ('Categoría ' + (idx + 1));
-              if (cName === 'ChannelList' || colId === 76182 || /deportes/i.test(cName)) return;
+              if (cName === 'ChannelList' || colId === 76182 || /espn|deportes/i.test(cName)) return;
               var isAdultC = colId === 76208 || /18\+|\+18|adult|xxx|er[oó]t/i.test(cName);
               if (isAdultC && !adultOnCat) return;
               if (isAdultC) hasAdultCat = true;
