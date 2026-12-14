@@ -1775,6 +1775,7 @@ function isAdultVodItem(it){
   if(s.indexOf("adult swim")!==-1)return false;
   return /\b(er[oó]tic[oa]?s?|hentai|18\+|\+18|xxx|adulto?s?|nc-?17)\b/i.test(s);
 }
+function xeIsEspnChannel(ch){try{return !!(ch&&/\bespn\b/i.test(String(ch.name||ch.channelName||'')));}catch(_){return false;}}
 function isAdultChannel(ch){
   if(!ch)return false;
   if(Number(ch.columnId||ch.categoryId||ch.colId)===76208)return true;
@@ -1850,13 +1851,14 @@ function bt(e,t,skipAutoplay){
     st=!1;
     if(a&&a.channels&&a.channels.length){
       if(!e||e===76182||String(e)==="76182"){
-        window.__masterChannelPool=a.channels.slice();
+        window.__masterChannelPool=a.channels.filter(function(c){return !xeIsEspnChannel(c);});
       }
       var cacheKey=e||76182;
-      window.__categoryChannelsCache[cacheKey]=a.channels.slice();
+      window.__categoryChannelsCache[cacheKey]=a.channels.filter(function(c){return !xeIsEspnChannel(c);});
       z.splice(0,z.length);
       for(var n=0;n<a.channels.length;n++){
         var ch=a.channels[n];
+        if(xeIsEspnChannel(ch))continue;
         if(xeAdultEnabled()||!isAdultChannel(ch)){
           ch.fav=isChannelFavorite(ch);
           z.push(ch);
@@ -5123,7 +5125,7 @@ function openLiveChannelSearch(mode){
     try {
       D("liveChannels", {columnId: 76182}, function(err, res){
         if(res && res.channels && res.channels.length){
-          window.__masterChannelPool = res.channels;
+          window.__masterChannelPool = res.channels.filter(function(c){return !xeIsEspnChannel(c);});
           if(isLiveSearchOpen){
             updateLiveChannelSearchUI();
           }
@@ -5434,7 +5436,7 @@ function getSearchChannelPool(){
   var pool = [];
   var seen = {};
   function add(ch){
-    if(!ch || !ch.name) return;
+    if(!ch || !ch.name || xeIsEspnChannel(ch)) return;
     var k = String(ch.channelCode || ch.id || ch.name);
     if(!seen[k]){
       seen[k] = true;
