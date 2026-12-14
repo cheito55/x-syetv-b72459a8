@@ -25,34 +25,21 @@ function loadModule() {
 }
 
 describe("Categoría Argentina de Canales en vivo", () => {
-  it("lee la lista M3U: sin duplicados, prefiere el que no tiene bloqueo geográfico y deja los datos directos", () => {
+  it("carga los tres grupos del JSON y conserva las URLs y metadatos de origen", () => {
     const win = loadModule();
-    const list = win.XeArgentinaLive.parse(M3U);
-    expect(list.filter((c: any) => !c.isYoutube).map((c: any) => c.name)).toEqual(["Canal A", "Canal B", "Canal C"]);
-    expect(list[0].url).toBe("https://ejemplo.test/a720/index.m3u8");
-    expect(list[0].streamUrl).toBe(list[0].url);
-    expect(list[2].channelCode).toBe("arg-canal-c");
-    expect(new Set(list.map((c: any) => c.channelCode)).size).toBe(list.length);
-  });
-
-  it("agrega los canales de YouTube (iframe) sin duplicar los que ya vienen en la lista M3U", () => {
-    const win = loadModule();
-    const m3u = M3U + `#EXTINF:-1 tvg-id="TN.ar@HD",TN (1080p)\nhttps://ejemplo.test/tn.m3u8\n#EXTINF:-1 tvg-id="C26.ar@HD",Canal 26 HD\nhttps://ejemplo.test/c26.m3u8\n`;
-    const list = win.XeArgentinaLive.parse(m3u);
-    const names = list.map((c: any) => c.name);
-    expect(names.filter((n: string) => n === "TN").length).toBe(1);
-    expect(names).not.toContain("Canal 26");
-    expect(list.find((c: any) => c.name === "TN").isYoutube).toBeUndefined();
-    const yt = list.filter((c: any) => c.isYoutube);
-    expect(yt.length).toBeGreaterThan(8);
-    expect(names).toContain("C5N");
-    expect(names).toContain("El Tres Rosario");
-    for (const c of yt) {
-      expect(c.embedUrl).toMatch(/^https:\/\/www\.youtube\.com\/embed\/live_stream\?channel=UC[\w-]{22}&/);
-      expect(c.url).toBe("");
+    expect(win.__ARG_CHANNELS.length).toBe(168);
+    expect(win.__SENSA_ARG_CHANNELS.length).toBe(262);
+    expect(win.__SPORTS_ARG_CHANNELS.length).toBe(243);
+    expect(win.XeArgentinaLive.get("argentina")).toHaveLength(168);
+    expect(win.XeArgentinaLive.get("sensa")).toHaveLength(262);
+    expect(win.XeArgentinaLive.get("deportes")).toHaveLength(243);
+    for (const c of win.__ARG_CHANNELS.concat(win.__SENSA_ARG_CHANNELS, win.__SPORTS_ARG_CHANNELS)) {
+      expect(c.url).toMatch(/^https?:\/\//);
+      expect(c.streamUrl).toBe(c.url);
+      expect(c.channelCode).toBeTruthy();
     }
-    /* sin M3U (sin conexión ni copia) los de YouTube igual quedan disponibles */
-    expect(win.XeArgentinaLive.youtube().length).toBe(16);
+    const withDrm = win.__ARG_CHANNELS.find((c: any) => c.drmScheme && c.drmLicenseUri);
+    expect(withDrm).toBeTruthy();
   });
 
   it("el visor de YouTube se engancha al mini reproductor y al maximizado", () => {
@@ -79,8 +66,8 @@ describe("Categoría Argentina de Canales en vivo", () => {
 
   it("la categoría usa los canales de Argentina, también sin sesión, y los enlaces directos no la necesitan", () => {
     const bridge = read("core/shell/xe-bridge.js");
-    expect(bridge).toContain("XeArgentinaLive.whenReady");
-    expect(bridge).toContain("Canales con enlace directo (Argentina, ESPN): no necesitan la sesión del servicio");
+    expect(bridge).toContain("sensa-argentina");
+    expect(bridge).toContain("xsy_deportes");
     expect(read("index.html")).toMatch(/core\/media\/xe-argentina-live\.js\?v=/);
   });
 
