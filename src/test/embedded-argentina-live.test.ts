@@ -133,3 +133,16 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
     expect(code).not.toMatch(/\?\.[A-Za-z_$[(]|\.replaceAll\(/);
   });
 });
+
+describe("Buscador general: los canales de TV se reproducen en la sección de TV", () => {
+  const ctl = read("core/shell/xe-controller.js");
+
+  it("busca en todo el conjunto de canales (no solo la categoría abierta)", () => {
+    expect(ctl).toContain('var chPool=(typeof getSearchChannelPool==="function")?getSearchChannelPool()');
+  });
+
+  it("conserva la marca de canal al normalizar y lo reproduce en TV, sin pasar por la ficha de películas", () => {
+    expect(ctl).toContain("normItem.isChannel=!0;normItem._channel=e[t]._channel;normItem._chRef=e[t]._chRef;");
+    expect(ctl).toContain("if (e._chRef) { playLiveSearchChannel(e._chRef); return; }");
+  });
+});

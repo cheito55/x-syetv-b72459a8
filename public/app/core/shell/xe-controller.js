@@ -2283,9 +2283,10 @@ function searchCatalogAndChannels(rawQuery){
       results.push({item:item,score:score});
     }
   }
-  if(typeof z!=="undefined"&&Array.isArray(z)){
-    for(var chIdx=0;chIdx<z.length;chIdx++){
-      var ch=z[chIdx];
+  var chPool=(typeof getSearchChannelPool==="function")?getSearchChannelPool():((typeof z!=="undefined"&&Array.isArray(z))?z:[]);
+  if(chPool&&chPool.length){
+    for(var chIdx=0;chIdx<chPool.length;chIdx++){
+      var ch=chPool[chIdx];
       if(!ch||!ch.name||(!xeAdultEnabled()&&isAdultChannel(ch)))continue;
       var chN=normStr(ch.name);
       var chStrip=stripStr(ch.name);
@@ -2294,7 +2295,7 @@ function searchCatalogAndChannels(rawQuery){
       else if(chN.indexOf(q)===0||(qStrip.length>2&&chStrip.indexOf(qStrip)===0))chScore+=250;
       else if(chN.indexOf(q)!==-1||(qStrip.length>2&&chStrip.indexOf(qStrip)!==-1))chScore+=180;
       if(chScore>0){
-        var chId="ch_"+chIdx;
+        var chId="ch_"+String(ch.channelCode||ch.id||chIdx);
         if(!seen[chId]){
           seen[chId]=!0;
           results.push({
@@ -2307,7 +2308,8 @@ function searchCatalogAndChannels(rawQuery){
               score:ch.uhd?"4K":"HD",
               year:"TV",
               isChannel:!0,
-              _channel:chIdx
+              _channel:(typeof z!=="undefined"&&Array.isArray(z))?z.indexOf(ch):-1,
+              _chRef:ch
             },
             score:chScore
           });
@@ -2326,6 +2328,8 @@ function Ht(e,t){
   var card = et(e, 0, 0, 290, 420, { gold: !0 });
   if (e.isChannel) {
     card._activate = function() {
+      /* canal de TV: se va a la sección de TV y se reproduce ahí (no en el reproductor de películas) */
+      if (e._chRef) { playLiveSearchChannel(e._chRef); return; }
       window.__userPickedLiveTab = !0;
       ze("home");
       Ze(0, !1);
@@ -3114,7 +3118,7 @@ function Xt(e){
   if(0!==e.length){
     ie.classList.remove("is-active");
     var maxShow=Math.min(e.length,60);
-    for(var t=0;t<maxShow;t++)ne.appendChild(Ht(T(e[t],t+1),t));
+    for(var t=0;t<maxShow;t++){var normItem=T(e[t],t+1);if(e[t]&&e[t].isChannel){normItem.isChannel=!0;normItem._channel=e[t]._channel;normItem._chRef=e[t]._chRef;}ne.appendChild(Ht(normItem,t));}
     var totalRows=Math.ceil(maxShow/4);
     var spacer=n("div","search-spacer");
     spacer.style.position="absolute";
