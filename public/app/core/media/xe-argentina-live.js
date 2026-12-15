@@ -185,7 +185,7 @@
       if (!err && data && data.ok && Array.isArray(data.channels)) {
         unifiedList = data.channels.map(function (c) { return normalizeChannel(c, c.category); });
         categoryList = Array.isArray(data.categories) ? data.categories : [];
-        groups.argentina = unifiedList.filter(function (c) { return c.category !== "deportes" && c.category !== "latam"; });
+        groups.argentina = unifiedList.filter(function (c) { return (c.category === "argentina" || c.country === "Argentina") && c.category !== "deportes"; });
         groups.deportes = unifiedList.filter(function (c) { return c.category === "deportes"; });
         loaded = true;
         loadedTs = Date.now();
@@ -208,7 +208,7 @@
         return cb(all.filter(function (c) { return c.category === "deportes"; }));
       }
       if (g === "argentina") {
-        return cb(all.filter(function (c) { return c.category !== "deportes" && c.category !== "latam"; }));
+        return cb(all.filter(function (c) { return (c.category === "argentina" || c.country === "Argentina") && c.category !== "deportes"; }));
       }
       return cb(all.filter(function (c) { return c.category === g; }));
     }, forceRefresh);

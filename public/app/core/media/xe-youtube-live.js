@@ -18,7 +18,20 @@
     var url = String((ch && ch.embedUrl) || "");
     if (!url) return "";
     /* En TV no hay puntero: se ocultan los controles de YouTube (se maneja con el mando de la app). */
-    url += (url.indexOf("?") === -1 ? "?" : "&") + "controls=" + (isTv() ? "0" : "1");
+    var ctrl = "controls=" + (isTv() ? "0" : "1");
+    if (!/[?&]controls=/.test(url)) {
+      url += (url.indexOf("?") === -1 ? "?" : "&") + ctrl;
+    } else {
+      url = url.replace(/([?&])controls=\d+/i, "$1" + ctrl);
+    }
+    if (!/[?&]enablejsapi=/.test(url)) {
+      url += "&enablejsapi=1";
+    }
+    try {
+      if (w.location && /^https?:/i.test(String(w.location.origin || "")) && !/[?&]origin=/.test(url)) {
+        url += "&origin=" + encodeURIComponent(String(w.location.origin));
+      }
+    } catch (_) {}
     return url;
   }
 
