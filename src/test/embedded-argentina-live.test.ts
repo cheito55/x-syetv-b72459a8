@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,7 +21,7 @@ function loadWorkerLoader(mockFetchMap: Record<string, unknown>) {
     },
   };
   const src = read("core/media/xe-argentina-live.js");
-  new Function("window", src)(win);
+  new Function("window", "XMLHttpRequest", src)(win, null);
   return { win, requested };
 }
 
@@ -37,13 +37,24 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
     expect(existsSync(join(app, "media/ui/common/espn2.png"))).toBe(false);
   });
 
-  it("carga las listas desde /live/channels y resuelve un canal individual en /live/resolve", async () => {
+  it("carga las listas desde /live/channels?group=unified y resuelve un canal individual en /live/resolve", async () => {
     const { win, requested } = loadWorkerLoader({
-      "https://xuper-webapp.cheito55.workers.dev/live/channels?group=all": {
+      "https://xuper-webapp.cheito55.workers.dev/live/channels?group=unified": {
         ok: true,
-        groups: {
-          argentina: [{ channelCode: "arg-tn", index: 1, name: "TN HD", logo: "https://x.test/tn.png", group: "argentina", isDash: true, isHls: false, drmScheme: "clearkey" }],
-        },
+        categories: [{ id: "argentina", name: "Argentina" }],
+        channels: [
+          {
+            channelCode: "arg-tn",
+            index: 1,
+            name: "TN HD",
+            logo: "https://x.test/tn.png",
+            category: "argentina",
+            country: "Argentina",
+            isDash: true,
+            isHls: false,
+            drmScheme: "clearkey",
+          },
+        ],
       },
       "https://xuper-webapp.cheito55.workers.dev/live/resolve?code=arg-tn": {
         ok: true,
@@ -60,12 +71,15 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
     });
 
     await new Promise<void>((resolve) => {
-      win.XeArgentinaLive.whenAllReady(() => resolve());
+      win.XeArgentinaLive.loadAll(() => resolve());
     });
 
-    expect(requested[0]).toBe("https://xuper-webapp.cheito55.workers.dev/live/channels?group=all");
-    expect(win.XeArgentinaLive.get("argentina")).toHaveLength(1);
-    expect(win.__ARG_CHANNELS[0].url).toBeUndefined();
+    expect(requested[0]).toBe("https://xuper-webapp.cheito55.workers.dev/live/channels?group=unified");
+    const argList: any[] = await new Promise((resolve) => {
+      win.XeArgentinaLive.loadGroup("argentina", (list: any[]) => resolve(list));
+    });
+    expect(argList).toHaveLength(1);
+    expect(argList[0].url).toBeUndefined();
 
     const resolved: any = await new Promise((resolve, reject) => {
       win.XeArgentinaLive.resolve("arg-tn", (err: Error | null, res: unknown) => {
@@ -128,21 +142,41 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
     expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
     expect(code).not.toMatch(/\?\.[A-Za-z_$[(]|\.replaceAll\(/);
   });
-  it("carga Deportes (ESPN/TyC) desde el Worker y lo integra en 76206 sin reintroducir id espn", async () => {
+  it("carga Deportes (ESPN/TyC) desde el Worker y filtra Argentina sin filtrar canales de otras categorías", async () => {
     const { win } = loadWorkerLoader({
-      "https://xuper-webapp.cheito55.workers.dev/live/channels?group=all": {
+      "https://xuper-webapp.cheito55.workers.dev/live/channels?group=unified": {
         ok: true,
-        groups: {
-          argentina: [{ channelCode: "yt-telefe-rosario", index: 1, name: "Telefe Rosario", group: "argentina", isYoutube: true, embedUrl: "https://www.youtube.com/embed/live_stream?channel=UCPr0HEFKN8wtDIfcPsVB10Q" }],
-          deportes: [{ channelCode: "dep-espn-1", index: 1, name: "ESPN", logo: "https://x.test/espn.png", group: "deportes", isDash: false, isHls: true }],
-        },
+        categories: [
+          { id: "argentina", name: "Argentina" },
+          { id: "deportes", name: "Deportes" },
+        ],
+        channels: [
+          {
+            channelCode: "yt-telefe-rosario",
+            index: 1,
+            name: "Telefe Rosario",
+            category: "argentina",
+            country: "Argentina",
+            isYoutube: true,
+            embedUrl: "https://www.youtube.com/embed/live_stream?channel=UCPr0HEFKN8wtDIfcPsVB10Q",
+          },
+          {
+            channelCode: "dep-espn-1",
+            index: 1,
+            name: "ESPN",
+            logo: "https://x.test/espn.png",
+            category: "deportes",
+            isDash: false,
+            isHls: true,
+          },
+        ],
       },
       "https://xuper-webapp.cheito55.workers.dev/live/resolve?code=dep-espn-1": {
         ok: true,
         returnValue: true,
         channelCode: "dep-espn-1",
         name: "ESPN",
-        group: "deportes",
+        category: "deportes",
         url: "https://cdn.test/espn/playlist.m3u8",
         proxyPath: "https://cdn.test/espn/playlist.m3u8",
         isDash: false,
@@ -150,10 +184,13 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
       },
     });
     await new Promise<void>((resolve) => {
-      win.XeArgentinaLive.whenAllReady(() => resolve());
+      win.XeArgentinaLive.loadAll(() => resolve());
     });
-    expect(win.XeArgentinaLive.get("deportes")).toHaveLength(1);
-    expect(win.__DEPORTES_CHANNELS[0].channelCode).toBe("dep-espn-1");
+    const depList: any[] = await new Promise((resolve) => {
+      win.XeArgentinaLive.loadGroup("deportes", (list: any[]) => resolve(list));
+    });
+    expect(depList).toHaveLength(1);
+    expect(depList[0].channelCode).toBe("dep-espn-1");
     const resolved: any = await new Promise((resolve, reject) => {
       win.XeArgentinaLive.resolve("dep-espn-1", (err: Error | null, res: unknown) => {
         if (err) reject(err);
@@ -205,5 +242,49 @@ describe("Buscador general: canales en vivo se distinguen de pelis/series", () =
   it("el logo del canal se muestra completo (contain), sin zoom", () => {
     expect(css).toMatch(/\.search-cell \.poster\.is-live-ch \.p-img,[\s\S]*?object-fit: contain !important;/);
     expect(css).toContain(".p-live-tag");
+  });
+});
+
+describe("Iconos de canales, LN+ en YouTube con failover, Agenda Deportiva integrada y fuentes en mini-reproductor", () => {
+  const bridge = read("core/shell/xe-bridge.js");
+  const ctl = read("core/shell/xe-controller.js");
+  const sources = read("core/shell/xe-player-sources.js");
+  const css = read("styles/xe-theme.css");
+  const worker = readFileSync(join(__dirname, "../../public/assets/aistudio/x-syetv-worker-v7.21.0_e0d0fd3b.js"), "utf8");
+
+  it("actualiza Worker con logos tv-logos, prioridad YouTube para LN+ y fusión FEVA + SportEventz", () => {
+    expect(worker).toContain("UCba3hpU7EFBSk817y9qZkiA");
+    expect(worker).toContain("13200 - (yt.priority * 10)");
+    expect(worker).toContain("fetchSportEventzEvents");
+    expect(worker).toContain("https://sporteventz.com/en/");
+    expect(worker).toContain("tv-logo/tv-logos");
+    expect(worker).toContain("country: ch.country");
+  });
+
+  it("activa fallback de iconos cuando naturalWidth/naturalHeight es 0 y preserva señales YouTube", () => {
+    expect(bridge).toContain("img.naturalWidth === 0 || img.naturalHeight === 0");
+    expect(bridge).toContain("if (!directRes.isYoutube && w.CactusAVPlay");
+    expect(bridge).toContain("isYoutube: isYoutube");
+    expect(ctl).toContain("xeTryNextLiveSource");
+    expect(ctl).toContain("res.isYoutube&&(res.embedUrl||res.proxyPath");
+  });
+
+  it("coloca .live-sources-btn sobre maximizar en mini-reproductor e integra Agenda Deportiva en vivo", () => {
+    expect(ctl).toContain('n("button","live-sources-btn")');
+    expect(ctl).toContain("XePlayerSources.openFromMiniPlayer(srcBtn)");
+    expect(sources).toContain("openInlineAgenda");
+    expect(sources).toContain(".xe-list-agenda");
+    expect(sources).toContain(".xe-inline-agenda");
+    expect(sources).toContain("resolveChannelInClientPool");
+    expect(css).toContain(".live-info .live-sources-btn");
+    expect(css).toContain(".xe-inline-agenda");
+    expect(css).toContain(".xe-list-agenda");
+  });
+
+  it("mantiene sintaxis ES5 estricta en xe-bridge.js, xe-player-sources.js y xe-argentina-live.js", () => {
+    for (const file of ["core/shell/xe-bridge.js", "core/shell/xe-player-sources.js", "core/media/xe-argentina-live.js"]) {
+      const code = read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
+    }
   });
 });
