@@ -668,6 +668,7 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
       hls?: boolean;
       crossOrigin?: string | null;
       zeroFrames?: boolean;
+      peak?: number;
     } = {},
   ) {
     document.body.innerHTML = [
@@ -720,7 +721,7 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
       connect: () => connectedPairs.push("analyser->dest"),
       disconnect: () => {},
       getFloatTimeDomainData: (arr: Float32Array) => {
-        arr.fill(opts.zeroFrames ? 0 : 0.25);
+        arr.fill(opts.zeroFrames ? 0 : (opts.peak ?? 0.25));
       },
     };
     const mockSource = {
@@ -839,7 +840,7 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
     expect(api.xeApplyAudioBoost("high", false)).toBe(false);
   });
 
-  it("exige CORS o HLS MSE antes de crear el nodo Web Audio y aplica compresión + ganancia", () => {
+  it("exige CORS o HLS MSE antes de crear el nodo Web Audio y sube solo el volumen, sin compresor", () => {
     const corsBlocked = createBoostHarness({ ya: "https://cdn-sin-cors.example/video.mp4" });
     expect(corsBlocked.api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: false, reason: "cors" });
     expect(corsBlocked.api.xeApplyAudioBoost("med", true)).toBe(false);
@@ -848,8 +849,9 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
     const hlsOk = createBoostHarness({ ya: "https://cdn.example/master.m3u8", hls: true });
     expect(hlsOk.api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: true, reason: "hls" });
     expect(hlsOk.api.xeApplyAudioBoost("med", false)).toBe(true);
-    expect(hlsOk.gains.at(-1)).toBeCloseTo(1.25);
-    expect(hlsOk.compressorRatios.at(-1)).toBe(5);
+    vi.advanceTimersByTime(40);
+    expect(hlsOk.gains.at(-1)).toBeCloseTo(2);
+    expect(hlsOk.compressorRatios).toHaveLength(0);
     expect(hlsOk.getRebindCalls()).toBe(1);
     expect(hlsOk.peMock.__xeAudioGraph.active).toBe(true);
 
@@ -875,6 +877,15 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
 
     keMock.playerItem = { id: "vid-2", title: "Other" };
     expect(api.xeGetEffectiveAudioBoost()).toBe("low");
+  });
+
+  it("el volumen nunca sube más de lo que permiten los picos del video", () => {
+    for (const [peak, expected] of [[0.6, 1.5], [1, 1]] as const) {
+      const { api, gains } = createBoostHarness({ ya: "https://w.example/a.m3u8", hls: true, peak });
+      api.xeApplyAudioBoost("high", false);
+      vi.advanceTimersByTime(40);
+      expect(gains.at(-1)).toBeCloseTo(expected);
+    }
   });
 
   it("el watchdog de silencio desactiva el potenciador si detecta ceros digitales por CORS", () => {
