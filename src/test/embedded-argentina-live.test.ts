@@ -128,7 +128,55 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
     expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
     expect(code).not.toMatch(/\?\.[A-Za-z_$[(]|\.replaceAll\(/);
   });
+  it("carga Deportes (ESPN/TyC) desde el Worker y lo integra en 76206 sin reintroducir id espn", async () => {
+    const { win } = loadWorkerLoader({
+      "https://xuper-webapp.cheito55.workers.dev/live/channels?group=all": {
+        ok: true,
+        groups: {
+          argentina: [{ channelCode: "yt-telefe-rosario", index: 1, name: "Telefe Rosario", group: "argentina", isYoutube: true, embedUrl: "https://www.youtube.com/embed/live_stream?channel=UCPr0HEFKN8wtDIfcPsVB10Q" }],
+          deportes: [{ channelCode: "dep-espn-1", index: 1, name: "ESPN", logo: "https://x.test/espn.png", group: "deportes", isDash: false, isHls: true }],
+        },
+      },
+      "https://xuper-webapp.cheito55.workers.dev/live/resolve?code=dep-espn-1": {
+        ok: true,
+        returnValue: true,
+        channelCode: "dep-espn-1",
+        name: "ESPN",
+        group: "deportes",
+        url: "https://cdn.test/espn/playlist.m3u8",
+        proxyPath: "https://cdn.test/espn/playlist.m3u8",
+        isDash: false,
+        isHls: true,
+      },
+    });
+    await new Promise<void>((resolve) => {
+      win.XeArgentinaLive.whenAllReady(() => resolve());
+    });
+    expect(win.XeArgentinaLive.get("deportes")).toHaveLength(1);
+    expect(win.__DEPORTES_CHANNELS[0].channelCode).toBe("dep-espn-1");
+    const resolved: any = await new Promise((resolve, reject) => {
+      win.XeArgentinaLive.resolve("dep-espn-1", (err: Error | null, res: unknown) => {
+        if (err) reject(err);
+        else resolve(res);
+      });
+    });
+    expect(resolved.proxyPath).toBe("https://cdn.test/espn/playlist.m3u8");
+    const bridge = read("core/shell/xe-bridge.js");
+    expect(bridge).toContain("Number(colId) === 76206");
+    expect(bridge).toContain("mergeLiveChannelLists");
+  });
+
+  it("xe-net reconoce los códigos de sesión expirada portal100027-30 y aaa100029-30", () => {
+    const netSrc = read("core/net/xe-net.js");
+    const win: any = { XuperConfig: { PORTAL_HOSTS: ["a.test"], HEADERS: {} }, XuperCrypto: {}, XuperRelay: {} };
+    new Function("globalThis", "require", "module", netSrc)(win, undefined, undefined);
+    expect(win.XuperApi.isSessionError({ portalError: true, code: "portal100027" })).toBe(true);
+    expect(win.XuperApi.isSessionError({ portalError: true, code: "portal100030" })).toBe(true);
+    expect(win.XuperApi.isSessionError({ portalError: true, code: "aaa100029" })).toBe(true);
+    expect(win.XuperApi.isSessionError({ portalError: true, code: "portal100024" })).toBe(false);
+  });
 });
+
 
 describe("Buscador general: los canales de TV se reproducen en la sección de TV", () => {
   const ctl = read("core/shell/xe-controller.js");
