@@ -43,8 +43,6 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
         ok: true,
         groups: {
           argentina: [{ channelCode: "arg-tn", index: 1, name: "TN HD", logo: "https://x.test/tn.png", group: "argentina", isDash: true, isHls: false, drmScheme: "clearkey" }],
-          sensa: [{ channelCode: "sensa-telefe", index: 1, name: "Telefe", logo: "", group: "sensa", isDash: false, isHls: true, drmScheme: "" }],
-          deportes: [{ channelCode: "dep-tyc", index: 1, name: "TyC Sports", logo: "", group: "deportes", isDash: false, isHls: true, drmScheme: "" }],
         },
       },
       "https://xuper-webapp.cheito55.workers.dev/live/resolve?code=arg-tn": {
@@ -67,8 +65,6 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
 
     expect(requested[0]).toBe("https://xuper-webapp.cheito55.workers.dev/live/channels?group=all");
     expect(win.XeArgentinaLive.get("argentina")).toHaveLength(1);
-    expect(win.XeArgentinaLive.get("sensa")).toHaveLength(1);
-    expect(win.XeArgentinaLive.get("deportes")).toHaveLength(1);
     expect(win.__ARG_CHANNELS[0].url).toBeUndefined();
 
     const resolved: any = await new Promise((resolve, reject) => {
@@ -92,8 +88,8 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
     expect(ctl).not.toContain("isEspn");
     expect(bridge).toContain("{ id: 'argentina', name: 'Argentina' }");
     expect(ctl).toContain('{id:"argentina",name:"Argentina"}');
-    expect(bridge).toContain("sensa-argentina");
-    expect(bridge).toContain("xsy_deportes");
+    expect(bridge).not.toContain("sensa-argentina");
+    expect(bridge).not.toContain("xsy_deportes");
   });
 
   it("el visor de YouTube se engancha al mini reproductor y al maximizado", () => {
