@@ -72,7 +72,16 @@
 
   d.addEventListener('load', function (ev) {
     var img = ev && ev.target;
-    if (img && img.tagName === 'IMG') img.style.display = '';
+    if (!img || img.tagName !== 'IMG') return;
+    var label = img.getAttribute('data-xe-ch-name') || '';
+    var src = img.getAttribute('src') || img.src || '';
+    if (label && src.indexOf('data:image/svg+xml') !== 0 && img.complete && (img.naturalWidth === 0 || img.naturalHeight === 0)) {
+      if (typeof w.__xeChannelLogoFallback === 'function') {
+        w.__xeChannelLogoFallback(img, label);
+        return;
+      }
+    }
+    img.style.display = '';
   }, true);
 
   function proxyItemImages(it) {
@@ -695,8 +704,11 @@
     if (code && channelCache[code]) absorbItemSources(channelCache[code]);
 
     out.sort(function (a, b) {
-      var ap = a.isXuperPortal ? 1 : 0;
-      var bp = b.isXuperPortal ? 1 : 0;
+      var ah = a.health === 'failed' ? 0 : 1;
+      var bh = b.health === 'failed' ? 0 : 1;
+      if (ah !== bh) return bh - ah;
+      var ap = (a.kind === 'youtube' || a.embedUrl) ? 2 : (a.isXuperPortal ? 1 : 0);
+      var bp = (b.kind === 'youtube' || b.embedUrl) ? 2 : (b.isXuperPortal ? 1 : 0);
       if (ap !== bp) return bp - ap;
       var al = (a.language || 'es') === 'es' ? 1 : 0;
       var bl = (b.language || 'es') === 'es' ? 1 : 0;
@@ -787,10 +799,10 @@
 
   function classifyLiveTheme(name, hintCat) {
     var txt = stripBridgeAcc((name || '') + ' ' + (hintCat || ''));
+    if (/\b(espn|tyc|fox sports|fox deportes|tnt sports|dsports|directv sports|showsport|win sports|goltv|gol tv|gol play|bein|dazn|movistar(?:\+)?\s*(?:deportes|laliga|liga|champions|f1|motogp|golf|tenis|copa)?|#vamos|vamos\b|laliga|la liga|fifa\+|real madrid|barca|sevilla fc|betis|red bull|garage tv|claro sports|deport|futbol|soccer|tennis|nba|nfl|racing|esport3|combat|teledeporte|eurosport|sport\s*tv|sky\s*sport|arena\s*sport|eleven|ziggo\s*sport|premiere|sportv)\b/i.test(txt)) return 'deportes';
     if (/\b(hbo|cinemax|tnt(?!\s*sports)|space|warner|axn|sony|universal|studio universal|star channel|fx|paramount|amc|golden|cinecanal|film\s*&\s*arts|tcm|europa europa|i-?sat|a&e|syfy|comedy central|lifetime|multipremier|de pelicula|cine|pelicula|movies?|cinema|series|novelas)\b/i.test(txt)) return 'cine';
-    if (/\b(espn|tyc|fox sports|fox deportes|tnt sports|dsports|directv sports|showsport|win sports|goltv|gol tv|bein|dazn|fifa\+|real madrid|red bull|garage tv|claro sports|deport|futbol|soccer|tennis|nba|nfl|racing|esport3|combat|teledeporte)\b/i.test(txt)) return 'deportes';
     if (/\b(cartoon|disney|nickelodeon|nick\s*jr|discovery kids|pakapaka|cartoonito|anime|babytv|tooncast|kids|infantil)\b/i.test(txt)) return 'infantil';
-    if (/\b(todo noticias|\btn\b|c5n|a24|ln\+|la nacion|canal 26|cronica|infobae|ip noticias|noticias|news|cnn|dw\b|france 24|euronews|24 horas)\b/i.test(txt)) return 'noticias';
+    if (/\b(todo noticias|\btn\b|c5n|a24|ln\+|la nacion|canal 26|cronica|infobae|ip noticias|noticias|news|cnn|dw\b|france 24|euronews|24 horas|24h)\b/i.test(txt)) return 'noticias';
     if (/\b(mtv|vh1|quiero musica|\bcm\b|htv|telehit|trace|musica|music|hits|vorterix)\b/i.test(txt)) return 'musica';
     if (/\b(discovery|nat\s*geo|national geographic|history|animal planet|encuentro|tectv|volver|canal a|hgtv|tlc|gourmet|mas chic|cultura|documental)\b/i.test(txt)) return 'cultura';
     if (/argentina/i.test(txt)) return 'argentina';
@@ -865,8 +877,11 @@
         res.push(it);
       }
       res.sort(function (a, b) {
-        var ap = a.isXuperPortal ? 1 : 0;
-        var bp = b.isXuperPortal ? 1 : 0;
+        var ah = a.health === 'failed' ? 0 : 1;
+        var bh = b.health === 'failed' ? 0 : 1;
+        if (ah !== bh) return bh - ah;
+        var ap = (a.kind === 'youtube' || a.embedUrl) ? 2 : (a.isXuperPortal ? 1 : 0);
+        var bp = (b.kind === 'youtube' || b.embedUrl) ? 2 : (b.isXuperPortal ? 1 : 0);
         if (ap !== bp) return bp - ap;
         var al = (a.language || 'es') === 'es' ? 1 : 0;
         var bl = (b.language || 'es') === 'es' ? 1 : 0;
@@ -959,6 +974,14 @@
       }
       entry.sources = dedupSourcesList(entry.sources);
       entry.sourceCount = entry.sources.length;
+      if (ch.embedUrl && !entry.embedUrl) {
+        entry.embedUrl = ch.embedUrl;
+        entry.isYoutube = true;
+      }
+      if (entry.sources.length && entry.sources[0] && (entry.sources[0].kind === 'youtube' || entry.sources[0].embedUrl) && entry.sources[0].embedUrl) {
+        entry.embedUrl = entry.sources[0].embedUrl;
+        entry.isYoutube = true;
+      }
     }
 
     for (var l = 0; l < lists.length; l++) {
@@ -1000,18 +1023,22 @@
     var userAgent = (resolvedMeta && resolvedMeta.userAgent !== undefined)
       ? resolvedMeta.userAgent
       : ((params && params.userAgent) || meta.userAgent || '');
-    var cleanUrl = String(directStream || '');
+    var embedUrl = (resolvedMeta && resolvedMeta.embedUrl) || (params && params.embedUrl) || '';
+    var isYoutube = Boolean((resolvedMeta && (resolvedMeta.isYoutube || resolvedMeta.kind === 'youtube')) || (params && params.isYoutube) || (embedUrl && /youtube\.com\/embed/i.test(embedUrl)));
+    var cleanUrl = String(directStream || embedUrl || '');
     var mUnwrap = /^https:\/\/[^\/]+\.workers\.dev\/(https?:\/\/.+)$/i.exec(cleanUrl);
     if (mUnwrap) cleanUrl = mUnwrap[1];
-    var isHlsHint = /\.m3u8(?:$|[?#])/i.test(cleanUrl);
-    var isDash = (resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
+    var isHlsHint = !isYoutube && /\.m3u8(?:$|[?#])/i.test(cleanUrl);
+    var isDash = !isYoutube && ((resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
       ? resolvedMeta.isDash
-      : (!isHlsHint && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanUrl) || Boolean(scheme)));
-    var isHls = !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(cleanUrl)));
+      : (!isHlsHint && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanUrl) || Boolean(scheme))));
+    var isHls = !isYoutube && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(cleanUrl)));
     return {
       returnValue: true,
       url: cleanUrl,
       proxyPath: cleanUrl,
+      embedUrl: embedUrl,
+      isYoutube: isYoutube,
       isHls: isHls,
       isDash: isDash,
       drmScheme: scheme,
@@ -1025,7 +1052,7 @@
 
   function deliverDirectLiveResult(directRes, params, meta, callback) {
     var playUrl = directRes.proxyPath || directRes.url || '';
-    if (w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available() && !directRes.isDash && !directRes.drmScheme) {
+    if (!directRes.isYoutube && w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available() && !directRes.isDash && !directRes.drmScheme) {
       var avUrl = playUrl;
       if ((directRes.referer || directRes.origin || directRes.userAgent) && w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function') {
         var relayBase = (typeof w.XuperRelay.relayBase === 'function') ? w.XuperRelay.relayBase() : '';
@@ -1090,16 +1117,18 @@
       var reqSrcIdx = params && params.sourceIndex;
       var hasExplicitSrcIdx = reqSrcIdx !== undefined && reqSrcIdx !== null && reqSrcIdx !== '';
       var chosenSrc = hasExplicitSrcIdx && metaSrcs[Number(reqSrcIdx)] ? metaSrcs[Number(reqSrcIdx)] : null;
+      var topMetaSrc = (!hasExplicitSrcIdx && metaSrcs.length) ? metaSrcs[0] : null;
       var hasPortalHost = (earlyMeta && Array.isArray(earlyMeta.liveAddressList) && earlyMeta.liveAddressList.length > 0) ||
         (params && Array.isArray(params.liveAddressList) && params.liveAddressList.length > 0);
       var earlyDirect = (!hasExplicitSrcIdx)
-        ? ((params && (params.streamUrl || params.url)) || (!hasPortalHost && earlyMeta && (earlyMeta.streamUrl || earlyMeta.url)) || '')
-        : ((chosenSrc && !chosenSrc.isXuperPortal && (chosenSrc.url || chosenSrc.streamUrl)) || '');
+        ? ((params && (params.embedUrl || params.streamUrl || params.url)) || (topMetaSrc && !topMetaSrc.isXuperPortal && (topMetaSrc.embedUrl || topMetaSrc.url || topMetaSrc.streamUrl)) || (!hasPortalHost && earlyMeta && (earlyMeta.embedUrl || earlyMeta.streamUrl || earlyMeta.url)) || '')
+        : ((chosenSrc && !chosenSrc.isXuperPortal && (chosenSrc.embedUrl || chosenSrc.url || chosenSrc.streamUrl)) || '');
 
-      if (params.forcePortal || (chosenSrc && chosenSrc.isXuperPortal && (chosenSrc.liveAddressList || hasPortalHost))) {
+      if (params.forcePortal || (chosenSrc && chosenSrc.isXuperPortal && (chosenSrc.liveAddressList || hasPortalHost)) || (!hasExplicitSrcIdx && topMetaSrc && topMetaSrc.isXuperPortal && hasPortalHost)) {
         // Usuario eligió o priorizó la señal del portal Xuper -> continúa hacia el flujo portal manteniendo todas las fuentes
       } else if (earlyDirect && /^https?:\/\//i.test(earlyDirect)) {
-        var earlyBuilt = buildDirectLiveResponse(earlyDirect, params, chosenSrc || earlyMeta);
+        var earlyMetaObj = chosenSrc || topMetaSrc || earlyMeta;
+        var earlyBuilt = buildDirectLiveResponse(earlyDirect, params, earlyMetaObj);
         if (metaSrcs.length) {
           earlyBuilt.sources = metaSrcs;
           earlyBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0;
@@ -1901,7 +1930,8 @@
                 var pc = cachedAll[pti];
                 if (!pc) continue;
                 var pCat = classifyLiveTheme(pc.name, pc.categoryName || pc.category);
-                if (pc.category === colLower || pCat === colLower) {
+                var isArgPortal = (colLower === 'argentina' && pc.country === 'Argentina' && pCat !== 'deportes' && pc.category !== 'deportes');
+                if (pc.category === colLower || pCat === colLower || isArgPortal) {
                   portalThemed.push(pc);
                 }
               }
@@ -2228,13 +2258,14 @@
           var reqIdx2 = params && params.sourceIndex;
           var hasIdx2 = reqIdx2 !== undefined && reqIdx2 !== null && reqIdx2 !== '';
           var chosenSrc2 = hasIdx2 && allLiveSrcs[Number(reqIdx2)] ? allLiveSrcs[Number(reqIdx2)] : null;
+          var topSrc2 = (!hasIdx2 && allLiveSrcs.length) ? allLiveSrcs[0] : null;
           var hasPortal1 = (localMatch1 && Array.isArray(localMatch1.liveAddressList) && localMatch1.liveAddressList.length > 0) ||
             (params && Array.isArray(params.liveAddressList) && params.liveAddressList.length > 0);
           var directStream = !hasIdx2
-            ? ((params.streamUrl || params.url) || (!hasPortal1 && localMatch1 && (localMatch1.streamUrl || localMatch1.url)) || '')
-            : ((chosenSrc2 && !chosenSrc2.isXuperPortal && (chosenSrc2.url || chosenSrc2.streamUrl)) || '');
-          if (!params.forcePortal && (!chosenSrc2 || !chosenSrc2.isXuperPortal) && directStream && /^https?:\/\//i.test(directStream)) {
-            var directBuilt2 = buildDirectLiveResponse(directStream, params, chosenSrc2 || localMatch1);
+            ? ((params.embedUrl || params.streamUrl || params.url) || (topSrc2 && !topSrc2.isXuperPortal && (topSrc2.embedUrl || topSrc2.url || topSrc2.streamUrl)) || (!hasPortal1 && localMatch1 && (localMatch1.embedUrl || localMatch1.streamUrl || localMatch1.url)) || '')
+            : ((chosenSrc2 && !chosenSrc2.isXuperPortal && (chosenSrc2.embedUrl || chosenSrc2.url || chosenSrc2.streamUrl)) || '');
+          if (!params.forcePortal && (!chosenSrc2 || !chosenSrc2.isXuperPortal) && (!hasIdx2 ? !(topSrc2 && topSrc2.isXuperPortal && hasPortal1) : true) && directStream && /^https?:\/\//i.test(directStream)) {
+            var directBuilt2 = buildDirectLiveResponse(directStream, params, chosenSrc2 || topSrc2 || localMatch1);
             if (allLiveSrcs.length) {
               directBuilt2.sources = allLiveSrcs;
               directBuilt2.activeSourceIndex = hasIdx2 ? Number(reqIdx2) : 0;
@@ -2398,9 +2429,10 @@
           /* Canales con enlace directo (Argentina, Deportes, m3u.cl): no necesitan la sesión del portal */
           var localMatch2 = findLocalDirectChannel(params);
           var fbSrcs = collectSourcesForChannel(localMatch2 || params);
-          var directFb = (params && (params.streamUrl || params.url)) || (localMatch2 && (localMatch2.streamUrl || localMatch2.url)) || '';
+          var fbTop = fbSrcs.length ? fbSrcs[0] : null;
+          var directFb = (params && (params.embedUrl || params.streamUrl || params.url)) || (fbTop && (fbTop.embedUrl || fbTop.url || fbTop.streamUrl)) || (localMatch2 && (localMatch2.embedUrl || localMatch2.streamUrl || localMatch2.url)) || '';
           if (directFb && /^https?:\/\//i.test(directFb)) {
-            var fbBuilt = buildDirectLiveResponse(directFb, params, localMatch2);
+            var fbBuilt = buildDirectLiveResponse(directFb, params, fbTop || localMatch2);
             if (fbSrcs.length) {
               fbBuilt.sources = fbSrcs;
               fbBuilt.activeSourceIndex = (params && params.sourceIndex) || 0;

@@ -832,7 +832,7 @@ if(typeof isLiveCatsOpen!=="undefined"&&isLiveCatsOpen&&!document.documentElemen
     e.preventDefault&&e.preventDefault();
     e.stopPropagation&&e.stopPropagation();
     return;
-  }if("search"===ke.screen&&8===t&&(ke.searchQuery||"").length>0){var _sq=(ke.searchQuery||"").slice(0,-1);ke.searchQuery=_sq;Vt();if(!_sq)Wt();e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();return;}if(461===t||10009===t||27===t||8===t||"Back"===n||"GoBack"===n||"Escape"===n)return xeLiveBarFocused()?(Fe(se),pi(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):("player"===ke.screen&&"live"===ke.playerMode&&ke.focus&&ke.focus.classList&&ke.focus.classList.contains("pi-star"))?(Fe(se),ci(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):("player"===ke.screen&&"live"===ke.playerMode&&ke.infobar)?(ui(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):("player"===ke.screen&&"vod"===ke.playerMode&&isVodControlFocused())?(ui(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):ke.episodeBrowserOpen?(xeSeasonMenuIsOpen()?(xeCloseSeasonMenu(),document.getElementById("pe-season-toggle")&&Fe(document.getElementById("pe-season-toggle"))):qa(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):vt?(_t(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):ji?(Ha(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):Vi?(xa(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):ke.channelsOpen?(Sn(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):"filter"===ke.screen?(closeFilterScreen(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):(je(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation()));if(ke.episodeBrowserOpen){var o=s(ke.focus,"#pe-seasons"),l=s(ke.focus,"#pe-episodes");if(37===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("left")){}else if(l&&Mi&&"none"!==Mi.style.display){var d=document.getElementById("pe-season-toggle");d&&Fe(d)}else He("left")}else if(39===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("right")){}else if(o){var c=qi?qi.querySelector(".pe-ep.is-current")||Be(qi):null;c&&Fe(c)}else He("right")}else 38===t?He("up"):40===t?He("down"):13===t||32===t?We():r=!1;r&&e.preventDefault&&e.preventDefault()}else{var p=415===t||"MediaPlay"===n||"Play"===n,u=19===t||"MediaPause"===n||"Pause"===n,f=10252===t||"MediaPlayPause"===n,v=417===t||"MediaFastForward"===n||"FastForward"===n,h=412===t||"MediaRewind"===n||"Rewind"===n,m=413===t||"MediaStop"===n||"Stop"===n;if("player"===ke.screen){if(p){if(pe&&pe.paused){try{pe.play()}catch(e){}li("none"),pi()}return void(e.preventDefault&&e.preventDefault())}if(u){if(pe&&!pe.paused){try{pe.pause()}catch(e){}li("pause"),pi()}return void(e.preventDefault&&e.preventDefault())}if(f)return di(),void(e.preventDefault&&e.preventDefault());if(v)return si(15),void(e.preventDefault&&e.preventDefault());if(h)return si(-15),void(e.preventDefault&&e.preventDefault());if(m)return je(),void(e.preventDefault&&e.preventDefault())}var g=457===t||93===t||467===t||"Menu"===n||"ContextMenu"===n;if("player"===ke.screen&&"vod"===ke.playerMode&&g)return ji?Ha():Ba(),void(e.preventDefault&&e.preventDefault());if("player"===ke.screen&&"live"===ke.playerMode&&g&&xeIsTv()&&!ke.channelsOpen&&xeLiveBarEnter())return void(e.preventDefault&&e.preventDefault());if("player"===ke.screen&&(37===t||38===t||39===t||40===t)){if(ji)return 37===t?He("left"):38===t?He("up"):39===t?He("right"):40===t&&He("down"),void(e.preventDefault&&e.preventDefault());if(Vi)return wa(),37===t?He("left"):38===t?He("up"):39===t?He("right"):40===t&&He("down"),void(e.preventDefault&&e.preventDefault());if("vod"===ke.playerMode){if(isVodControlFocused()){if(37===t)return moveVodControlFocus("left"),void(e.preventDefault&&e.preventDefault());if(39===t)return moveVodControlFocus("right"),void(e.preventDefault&&e.preventDefault());if(38===t)return ui(),void(e.preventDefault&&e.preventDefault());if(40===t)return ci(),void(e.preventDefault&&e.preventDefault())}if(37===t)return si(-10),void(e.preventDefault&&e.preventDefault());if(39===t)return si(10),void(e.preventDefault&&e.preventDefault());if(40===t)return pi(),moveVodControlFocus("enter"),void(e.preventDefault&&e.preventDefault());if(38===t)return ke.infobar?ui():pi(),void(e.preventDefault&&e.preventDefault())}else if(ke.channelsOpen){var dir=37===t?"left":38===t?"up":39===t?"right":40===t?"down":null;if(dir&&ke.focus&&ke.focus._onMove&&ke.focus._onMove(dir))return void(e.preventDefault&&e.preventDefault());if(39===t)return Sn(),void(e.preventDefault&&e.preventDefault());if(38===t){var curIdx=De.indexOf(ke.focus);if(curIdx<0&&ke.focus&&void 0!==ke.focus._channel){for(var cj=0;cj<De.length;cj++)if(De[cj]._channel===ke.focus._channel){curIdx=cj;break;}}if(curIdx>0&&De[curIdx-1]){Fe(De[curIdx-1]);scrollChannelIntoView(De[curIdx-1]);}else{var C=ce?(ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill")):null;if(C)Fe(C);}return void(e.preventDefault&&e.preventDefault());}if(40===t){var curIdx=De.indexOf(ke.focus);if(curIdx<0&&ke.focus&&void 0!==ke.focus._channel){for(var cj=0;cj<De.length;cj++)if(De[cj]._channel===ke.focus._channel){curIdx=cj;break;}}if(curIdx>=0&&curIdx<De.length-1&&De[curIdx+1]){Fe(De[curIdx+1]);scrollChannelIntoView(De[curIdx+1]);}else if(s(ke.focus,".pc-categories")||s(ke.focus,".pc-header")){var curRow=De.filter(function(x){return x._channel===ke.channel;})[0]||De[0];if(curRow){Fe(curRow);scrollChannelIntoView(curRow);}}return void(e.preventDefault&&e.preventDefault());}if(37===t){var C=ce?(ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill")):null;if(C)Fe(C);return void(e.preventDefault&&e.preventDefault());}}else{if(xeLiveBarFocused()){if(37===t)xeLiveBarMove(-1);else if(39===t)xeLiveBarMove(1);else if(38===t){Fe(se);pi();}return void(e.preventDefault&&e.preventDefault());}if(38===t)return ke.channel>0?St(ke.channel-1,!1):z.length&&St(z.length-1,!1),pi(),void(e.preventDefault&&e.preventDefault());if(40===t)return ke.channel<z.length-1?St(ke.channel+1,!1):z.length&&St(0,!1),pi(),void(e.preventDefault&&e.preventDefault());if(37===t||39===t){var star=de?de.querySelector(".pi-star"):null;if(star&&star.style.display!=="none"){if(ke.focus===star){Fe(se);}else{Fe(star);}pi();}else if(ke.focus&&ke.focus.classList&&ke.focus.classList.contains("pi-star")){Fe(se);pi();}return void(e.preventDefault&&e.preventDefault());}ke.infobar?ci():pi()}}if(37===t)He("left");else if(38===t)He("up");else if(39===t)He("right");else if(40===t)He("down");else if(13===t||32===t){if(ke.episodeBrowserOpen){We();return void(e.preventDefault&&e.preventDefault(),e.stopPropagation&&e.stopPropagation());}if(ji){We();return void(e.preventDefault&&e.preventDefault(),e.stopPropagation&&e.stopPropagation());}else if(Vi)wa(),We();else if("player"===ke.screen&&ke.channelsOpen){var ch=ke.focus&&void 0!==ke.focus._channel?ke.focus._channel:ke.channel;if(ke.focus&&s(ke.focus,".pc-list")){St(ch,!0);Sn();Fe(se);return void(e.preventDefault&&e.preventDefault());}else{We();return void(e.preventDefault&&e.preventDefault());}}else if("player"===ke.screen&&ke.streamError&&pe&&pe.src&&!("live"===ke.playerMode&&xeIsTvOrPc())&&!("vod"===ke.playerMode&&isVodControlFocused())){var S=pe.play();S&&S.catch&&S.catch(function(){}),ke.streamError="",cn("")}else if("player"===ke.screen&&"live"===ke.playerMode){if(ke.focus&&ke.focus.classList&&(ke.focus.classList.contains("pi-star")||ke.focus.classList.contains("ptb-btn"))){We();return void(e.preventDefault&&e.preventDefault());}if(xeIsTvOrPc()&&xeLiveBarEnter()){pi();return void(e.preventDefault&&e.preventDefault());}wn(!1);return void(e.preventDefault&&e.preventDefault());}else"player"===ke.screen&&"vod"===ke.playerMode?(isVodControlFocused()?(We(),ci()):di()):We()}else if("search"===ke.screen&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&n&&1===n.length&&/^[a-zA-Z0-9 ]$/.test(n)&&32!==t&&13!==t){jt((ke.searchQuery||"")+n.toUpperCase());}else r=!1;r&&e.preventDefault&&e.preventDefault()}}function Xe(){try{Pe&&(clearInterval(Pe),Pe=null);var startTab=isMobileViewport()?1:0;ke.tab=startTab;Ie||Ke();ze("home");Ze(startTab,!1);if(Ee.length&&Ee[startTab]){Fe(Ee[startTab]);}else if(Ee.length&&Ee[0]){Fe(Ee[0]);}else if(Me.length&&Me[0]){Fe(Me[0]);}else if(X){Fe(X);}var e=r("home-tabs");e&&(e.classList.add("is-expanded"),e.classList.remove("is-collapsed"));var t=document.querySelector(".home-sidebar-bg");t&&t.classList.add("is-on");}catch(err){console.error("[Xe crash]",err);try{ze("home");}catch(e){for(var s=document.querySelectorAll(".screen"),k=0;k<s.length;k++)s[k].classList.remove("is-active");var home=r("screen-home");home&&home.classList.add("is-active");}}}var Qe=[function(e){$=n("div","live-main"),(dt=document.createElement("video")).className="live-preview-video",dt.setAttribute("poster","data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"),dt.preload="auto",dt.muted=!1,dt.volume=1,dt.removeAttribute("muted"),dt.setAttribute("playsinline",""),dt.setAttribute("webkit-playsinline",""),$.appendChild(dt),$.appendChild(n("div","live-frame")),$.appendChild(n("div","live-logo")),ct=n("div","live-preview-status"),$.appendChild(ct),$.appendChild(n("div","live-prompt-select","SELECCIONE UN CANAL PARA CONTINUAR")),$.addEventListener("click",function(ev){if(s(ev.target,".live-mute-btn,.live-play-btn,.live-fullscreen"))return;var wasHidden=$.classList.contains("live-controls-hidden");xeInlineLiveArm();if(wasHidden)return;toggleInlineLivePlayPause();}),e.appendChild($);var t=n("div","live-info");var livePlay=n("button","live-play-btn","");livePlay.type="button";livePlay.setAttribute("aria-label","Pausar o reproducir");livePlay.textContent="▶";livePlay.onclick=function(ev){ev.stopPropagation();xeInlineLiveArm();toggleInlineLivePlayPause();};t.appendChild(livePlay);var liveMute=n("button","live-mute-btn is-muted","");liveMute.type="button";liveMute.setAttribute("aria-label","Silenciar o activar audio");liveMute.innerHTML='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';liveMute.onclick=function(ev){ev.stopPropagation();xeInlineLiveArm();if(dt){dt.muted=!dt.muted;dt.volume=dt.muted?0:1;window.__xeInlineAudioPref=dt.muted?"muted":"unmuted";window.__xeInlineAudioRequested=!dt.muted;liveMute.classList.toggle("is-muted",!!dt.muted);if(!dt.muted&&dt.paused){try{var mp=dt.play();mp&&mp.catch&&mp.catch(function(){});}catch(_){}}syncInlineLiveControls();}};t.appendChild(liveMute);(W=n("div","live-channel")).style.right="112.5px",t.appendChild(W);var i=n("button","live-fullscreen");i.type="button";i.setAttribute("aria-label","Maximizar pantalla");i.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';i._activate=function(){ht();hn("live");enterPlayerMaximize(!0,!0);};i.onclick=function(ev){ev.preventDefault();ev.stopPropagation();ht();hn("live");enterPlayerMaximize(!0,!0);};t.appendChild(i),$.appendChild(t);
+  }if("search"===ke.screen&&8===t&&(ke.searchQuery||"").length>0){var _sq=(ke.searchQuery||"").slice(0,-1);ke.searchQuery=_sq;Vt();if(!_sq)Wt();e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();return;}if(461===t||10009===t||27===t||8===t||"Back"===n||"GoBack"===n||"Escape"===n)return xeLiveBarFocused()?(Fe(se),pi(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):("player"===ke.screen&&"live"===ke.playerMode&&ke.focus&&ke.focus.classList&&ke.focus.classList.contains("pi-star"))?(Fe(se),ci(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):("player"===ke.screen&&"live"===ke.playerMode&&ke.infobar)?(ui(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):("player"===ke.screen&&"vod"===ke.playerMode&&isVodControlFocused())?(ui(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):ke.episodeBrowserOpen?(xeSeasonMenuIsOpen()?(xeCloseSeasonMenu(),document.getElementById("pe-season-toggle")&&Fe(document.getElementById("pe-season-toggle"))):qa(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):vt?(_t(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):ji?(Ha(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):Vi?(xa(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):ke.channelsOpen?(Sn(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):"filter"===ke.screen?(closeFilterScreen(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation())):(je(),e.preventDefault&&e.preventDefault(),void(e.stopPropagation&&e.stopPropagation()));if(ke.episodeBrowserOpen){var o=s(ke.focus,"#pe-seasons"),l=s(ke.focus,"#pe-episodes");if(37===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("left")){}else if(l&&Mi&&"none"!==Mi.style.display){var d=document.getElementById("pe-season-toggle");d&&Fe(d)}else He("left")}else if(39===t){if(ke.focus&&ke.focus._onMove&&ke.focus._onMove("right")){}else if(o){var c=qi?qi.querySelector(".pe-ep.is-current")||Be(qi):null;c&&Fe(c)}else He("right")}else 38===t?He("up"):40===t?He("down"):13===t||32===t?We():r=!1;r&&e.preventDefault&&e.preventDefault()}else{var p=415===t||"MediaPlay"===n||"Play"===n,u=19===t||"MediaPause"===n||"Pause"===n,f=10252===t||"MediaPlayPause"===n,v=417===t||"MediaFastForward"===n||"FastForward"===n,h=412===t||"MediaRewind"===n||"Rewind"===n,m=413===t||"MediaStop"===n||"Stop"===n;if("player"===ke.screen){if(p){if(pe&&pe.paused){try{pe.play()}catch(e){}li("none"),pi()}return void(e.preventDefault&&e.preventDefault())}if(u){if(pe&&!pe.paused){try{pe.pause()}catch(e){}li("pause"),pi()}return void(e.preventDefault&&e.preventDefault())}if(f)return di(),void(e.preventDefault&&e.preventDefault());if(v)return si(15),void(e.preventDefault&&e.preventDefault());if(h)return si(-15),void(e.preventDefault&&e.preventDefault());if(m)return je(),void(e.preventDefault&&e.preventDefault())}var g=457===t||93===t||467===t||"Menu"===n||"ContextMenu"===n;if("player"===ke.screen&&"vod"===ke.playerMode&&g)return ji?Ha():Ba(),void(e.preventDefault&&e.preventDefault());if("player"===ke.screen&&"live"===ke.playerMode&&g&&xeIsTv()&&!ke.channelsOpen&&xeLiveBarEnter())return void(e.preventDefault&&e.preventDefault());if("player"===ke.screen&&(37===t||38===t||39===t||40===t)){if(ji)return 37===t?He("left"):38===t?He("up"):39===t?He("right"):40===t&&He("down"),void(e.preventDefault&&e.preventDefault());if(Vi)return wa(),37===t?He("left"):38===t?He("up"):39===t?He("right"):40===t&&He("down"),void(e.preventDefault&&e.preventDefault());if("vod"===ke.playerMode){if(isVodControlFocused()){if(37===t)return moveVodControlFocus("left"),void(e.preventDefault&&e.preventDefault());if(39===t)return moveVodControlFocus("right"),void(e.preventDefault&&e.preventDefault());if(38===t)return ui(),void(e.preventDefault&&e.preventDefault());if(40===t)return ci(),void(e.preventDefault&&e.preventDefault())}if(37===t)return si(-10),void(e.preventDefault&&e.preventDefault());if(39===t)return si(10),void(e.preventDefault&&e.preventDefault());if(40===t)return pi(),moveVodControlFocus("enter"),void(e.preventDefault&&e.preventDefault());if(38===t)return ke.infobar?ui():pi(),void(e.preventDefault&&e.preventDefault())}else if(ke.channelsOpen){var dir=37===t?"left":38===t?"up":39===t?"right":40===t?"down":null;if(dir&&ke.focus&&ke.focus._onMove&&ke.focus._onMove(dir))return void(e.preventDefault&&e.preventDefault());if(39===t)return Sn(),void(e.preventDefault&&e.preventDefault());if(38===t){var curIdx=De.indexOf(ke.focus);if(curIdx<0&&ke.focus&&void 0!==ke.focus._channel){for(var cj=0;cj<De.length;cj++)if(De[cj]._channel===ke.focus._channel){curIdx=cj;break;}}if(curIdx>0&&De[curIdx-1]){Fe(De[curIdx-1]);scrollChannelIntoView(De[curIdx-1]);}else{var C=ce?(ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill")):null;if(C)Fe(C);}return void(e.preventDefault&&e.preventDefault());}if(40===t){var curIdx=De.indexOf(ke.focus);if(curIdx<0&&ke.focus&&void 0!==ke.focus._channel){for(var cj=0;cj<De.length;cj++)if(De[cj]._channel===ke.focus._channel){curIdx=cj;break;}}if(curIdx>=0&&curIdx<De.length-1&&De[curIdx+1]){Fe(De[curIdx+1]);scrollChannelIntoView(De[curIdx+1]);}else if(s(ke.focus,".pc-categories")||s(ke.focus,".pc-header")){var curRow=De.filter(function(x){return x._channel===ke.channel;})[0]||De[0];if(curRow){Fe(curRow);scrollChannelIntoView(curRow);}}return void(e.preventDefault&&e.preventDefault());}if(37===t){var C=ce?(ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill")):null;if(C)Fe(C);return void(e.preventDefault&&e.preventDefault());}}else{if(xeLiveBarFocused()){if(37===t)xeLiveBarMove(-1);else if(39===t)xeLiveBarMove(1);else if(38===t){Fe(se);pi();}return void(e.preventDefault&&e.preventDefault());}if(38===t)return ke.channel>0?St(ke.channel-1,!1):z.length&&St(z.length-1,!1),pi(),void(e.preventDefault&&e.preventDefault());if(40===t)return ke.channel<z.length-1?St(ke.channel+1,!1):z.length&&St(0,!1),pi(),void(e.preventDefault&&e.preventDefault());if(37===t||39===t){var star=de?de.querySelector(".pi-star"):null;if(star&&star.style.display!=="none"){if(ke.focus===star){Fe(se);}else{Fe(star);}pi();}else if(ke.focus&&ke.focus.classList&&ke.focus.classList.contains("pi-star")){Fe(se);pi();}return void(e.preventDefault&&e.preventDefault());}ke.infobar?ci():pi()}}if(37===t)He("left");else if(38===t)He("up");else if(39===t)He("right");else if(40===t)He("down");else if(13===t||32===t){if(ke.episodeBrowserOpen){We();return void(e.preventDefault&&e.preventDefault(),e.stopPropagation&&e.stopPropagation());}if(ji){We();return void(e.preventDefault&&e.preventDefault(),e.stopPropagation&&e.stopPropagation());}else if(Vi)wa(),We();else if("player"===ke.screen&&ke.channelsOpen){var ch=ke.focus&&void 0!==ke.focus._channel?ke.focus._channel:ke.channel;if(ke.focus&&s(ke.focus,".pc-list")){St(ch,!0);Sn();Fe(se);return void(e.preventDefault&&e.preventDefault());}else{We();return void(e.preventDefault&&e.preventDefault());}}else if("player"===ke.screen&&ke.streamError&&pe&&pe.src&&!("live"===ke.playerMode&&xeIsTvOrPc())&&!("vod"===ke.playerMode&&isVodControlFocused())){var S=pe.play();S&&S.catch&&S.catch(function(){}),ke.streamError="",cn("")}else if("player"===ke.screen&&"live"===ke.playerMode){if(ke.focus&&ke.focus.classList&&(ke.focus.classList.contains("pi-star")||ke.focus.classList.contains("ptb-btn"))){We();return void(e.preventDefault&&e.preventDefault());}if(xeIsTvOrPc()&&xeLiveBarEnter()){pi();return void(e.preventDefault&&e.preventDefault());}wn(!1);return void(e.preventDefault&&e.preventDefault());}else"player"===ke.screen&&"vod"===ke.playerMode?(isVodControlFocused()?(We(),ci()):di()):We()}else if("search"===ke.screen&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&n&&1===n.length&&/^[a-zA-Z0-9 ]$/.test(n)&&32!==t&&13!==t){jt((ke.searchQuery||"")+n.toUpperCase());}else r=!1;r&&e.preventDefault&&e.preventDefault()}}function Xe(){try{Pe&&(clearInterval(Pe),Pe=null);var startTab=isMobileViewport()?1:0;ke.tab=startTab;Ie||Ke();ze("home");Ze(startTab,!1);if(Ee.length&&Ee[startTab]){Fe(Ee[startTab]);}else if(Ee.length&&Ee[0]){Fe(Ee[0]);}else if(Me.length&&Me[0]){Fe(Me[0]);}else if(X){Fe(X);}var e=r("home-tabs");e&&(e.classList.add("is-expanded"),e.classList.remove("is-collapsed"));var t=document.querySelector(".home-sidebar-bg");t&&t.classList.add("is-on");}catch(err){console.error("[Xe crash]",err);try{ze("home");}catch(e){for(var s=document.querySelectorAll(".screen"),k=0;k<s.length;k++)s[k].classList.remove("is-active");var home=r("screen-home");home&&home.classList.add("is-active");}}}var Qe=[function(e){$=n("div","live-main"),(dt=document.createElement("video")).className="live-preview-video",dt.setAttribute("poster","data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"),dt.preload="auto",dt.muted=!1,dt.volume=1,dt.removeAttribute("muted"),dt.setAttribute("playsinline",""),dt.setAttribute("webkit-playsinline",""),$.appendChild(dt),$.appendChild(n("div","live-frame")),$.appendChild(n("div","live-logo")),ct=n("div","live-preview-status"),$.appendChild(ct),$.appendChild(n("div","live-prompt-select","SELECCIONE UN CANAL PARA CONTINUAR")),$.addEventListener("click",function(ev){if(s(ev.target,".live-mute-btn,.live-play-btn,.live-fullscreen,.live-sources-btn"))return;var wasHidden=$.classList.contains("live-controls-hidden");xeInlineLiveArm();if(wasHidden)return;toggleInlineLivePlayPause();}),e.appendChild($);var t=n("div","live-info");var livePlay=n("button","live-play-btn","");livePlay.type="button";livePlay.setAttribute("aria-label","Pausar o reproducir");livePlay.textContent="▶";livePlay.onclick=function(ev){ev.stopPropagation();xeInlineLiveArm();toggleInlineLivePlayPause();};t.appendChild(livePlay);var liveMute=n("button","live-mute-btn is-muted","");liveMute.type="button";liveMute.setAttribute("aria-label","Silenciar o activar audio");liveMute.innerHTML='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';liveMute.onclick=function(ev){ev.stopPropagation();xeInlineLiveArm();if(dt){dt.muted=!dt.muted;dt.volume=dt.muted?0:1;window.__xeInlineAudioPref=dt.muted?"muted":"unmuted";window.__xeInlineAudioRequested=!dt.muted;liveMute.classList.toggle("is-muted",!!dt.muted);if(!dt.muted&&dt.paused){try{var mp=dt.play();mp&&mp.catch&&mp.catch(function(){});}catch(_){}}syncInlineLiveControls();}};t.appendChild(liveMute);(W=n("div","live-channel")).style.right="112.5px",t.appendChild(W);var srcBtn=n("button","live-sources-btn");srcBtn.type="button";srcBtn.setAttribute("aria-label","Cambiar fuente del canal");srcBtn.title="Fuentes";srcBtn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>';srcBtn.onclick=function(ev){ev.preventDefault();ev.stopPropagation();xeInlineLiveArm();if(window.XePlayerSources&&window.XePlayerSources.openFromMiniPlayer)window.XePlayerSources.openFromMiniPlayer(srcBtn);else if(window.XePlayerSources&&window.XePlayerSources.toggle)window.XePlayerSources.toggle(srcBtn);};t.appendChild(srcBtn);var i=n("button","live-fullscreen");i.type="button";i.setAttribute("aria-label","Maximizar pantalla");i.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';i._activate=function(){ht();hn("live");enterPlayerMaximize(!0,!0);};i.onclick=function(ev){ev.preventDefault();ev.stopPropagation();ht();hn("live");enterPlayerMaximize(!0,!0);};t.appendChild(i),$.appendChild(t);
 var mlp=n("div","mobile-live-panel");mlp.id="mobile-live-panel";
 var mlpTabs=n("div","mlp-tabs");
 var mlpTabCat=n("button","mlp-tab is-selected","Categoría");mlpTabCat.type="button";mlpTabCat.setAttribute("data-mode","cat");
@@ -1167,7 +1167,12 @@ function Ze(e, t, skipLiveAutoplay) {
       Te[r_idx].classList.toggle("is-current", r_idx === i.page);
     }
     i.page >= 0 && Je(i.page);
-    0 === i.page ? (!skipLiveAutoplay && mt(xeLiveChannelToPlay(), !1)) : ht();
+    if (0 === i.page) {
+      !skipLiveAutoplay && mt(xeLiveChannelToPlay(), !1);
+    } else {
+      if (window.XePlayerSources && window.XePlayerSources.closeInlineAgenda) window.XePlayerSources.closeInlineAgenda();
+      ht();
+    }
     sectionLoaded[i.page] = true;
     syncMobileChrome();
     if (t) {
@@ -1543,6 +1548,64 @@ function ht(){
   }
   syncInlineLiveControls();
 }
+function xeCollectFailoverSources(ch){
+  if(!ch)return[];
+  if(window.XePlayerSources&&typeof window.XePlayerSources.gatherForChannel==="function"){
+    var g=window.XePlayerSources.gatherForChannel(ch);
+    if(Array.isArray(g)&&g.length)return g;
+  }
+  if(typeof window.__xuperCollectSourcesForChannel==="function"){
+    var c=window.__xuperCollectSourcesForChannel(ch);
+    if(Array.isArray(c)&&c.length)return c;
+  }
+  return Array.isArray(ch.sources)?ch.sources:[];
+}
+function xeResetLiveTryState(ch,baseKey){
+  var srcs=xeCollectFailoverSources(ch);
+  var firstIdx=(ch&&typeof ch._sourceIndex==="number"&&ch._sourceIndex>=0)?ch._sourceIndex:0;
+  var tried={};
+  tried[firstIdx]=true;
+  window.__xeLiveTryState={key:baseKey||"",ch:ch,sources:srcs,tried:tried,activeIdx:firstIdx};
+}
+function xeTryNextLiveSource(ch,mode,failedUrl,errMsg){
+  var st=window.__xeLiveTryState;
+  var srcs=(st&&st.sources&&st.sources.length)?st.sources:xeCollectFailoverSources(ch);
+  if(failedUrl&&window.XeArgentinaLive&&typeof window.XeArgentinaLive.reportHealth==="function"){
+    try{window.XeArgentinaLive.reportHealth(failedUrl,false);}catch(_){}
+  }
+  if(!srcs||srcs.length<2)return false;
+  if(!st||st.ch!==ch){
+    var firstIdx=(ch&&typeof ch._sourceIndex==="number"&&ch._sourceIndex>=0)?ch._sourceIndex:0;
+    st={key:String((ch&&ch.channelCode)||(ch&&ch.name)||""),ch:ch,sources:srcs,tried:{},activeIdx:firstIdx};
+    st.tried[firstIdx]=true;
+    window.__xeLiveTryState=st;
+  }
+  var nextIdx=-1;
+  for(var si=0;si<srcs.length;si++){
+    if(!st.tried[si]){nextIdx=si;break;}
+  }
+  if(nextIdx<0)return false;
+  st.tried[nextIdx]=true;
+  st.activeIdx=nextIdx;
+  var nextSrc=srcs[nextIdx];
+  var nextCh={};
+  if(ch&&typeof ch==="object"){for(var pk in ch)if(Object.prototype.hasOwnProperty.call(ch,pk))nextCh[pk]=ch[pk];}
+  nextCh._sourceIndex=nextIdx;
+  nextCh._isFailoverRetry=true;
+  nextCh._forceNonYoutube=!(nextSrc&&(nextSrc.kind==="youtube"||nextSrc.embedUrl));
+  if(nextSrc&&nextSrc.embedUrl)nextCh.embedUrl=nextSrc.embedUrl;
+  var statusLabel="Probando fuente "+(nextIdx+1)+"/"+srcs.length+"…";
+  if(mode==="inline"){
+    if($){$.classList.add("is-preview-loading");$.classList.remove("is-preview-playing");}
+    if(ct)ct.textContent=statusLabel;
+    livePreviewKey="";
+    mt(nextCh,true);
+  }else{
+    cn(statusLabel);
+    yn(nextCh,true);
+  }
+  return true;
+}
 function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   if(!dt||reqId!==livePreviewReqId||"home"!==ke.screen||0!==ke.tab)return;
   var wantUnmuted=("muted"===window.__xeInlineAudioPref)?!1:("unmuted"===window.__xeInlineAudioPref?!0:(xeIsTv()?!0:!!unmutedPreferred));
@@ -1582,6 +1645,13 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
     if($&&!$.classList.contains("is-preview-playing"))$.classList.add("is-preview-loading");
     if(ct&&(!dt||dt.currentTime<=0))ct.textContent="Cargando "+(ch&&ch.name?ch.name:"señal")+"…";
   };
+  function failInlineOrNext(msg){
+    if(reqId!==livePreviewReqId)return;
+    if(xeTryNextLiveSource(ch,"inline",xeUnwrapRelayUrl(url)||url,msg))return;
+    if($)$.classList.remove("is-preview-loading","is-preview-playing");
+    if(ct)ct.textContent=msg||"Señal no disponible";
+    syncInlineLiveControls();
+  }
   dt.onerror=function(){
     if(reqId!==livePreviewReqId)return;
     if(!dt.currentSrc&&!dt.getAttribute("src")&&!dt._hlsInstance&&!dt._shakaInstance)return;
@@ -1592,9 +1662,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
       var prox=xeBuildRelayUrl(url,ch);
       if(prox&&prox!==url)return void startInlineLiveStream(prox,ch,reqId,unmutedPreferred);
     }
-    if($)$.classList.remove("is-preview-loading","is-preview-playing");
-    if(ct)ct.textContent="Señal no disponible";
-    syncInlineLiveControls();
+    failInlineOrNext("Señal no disponible");
   };
   var isDash=xeIsDashUrl(url,ch,"");
   var checkInlineUrl=xeUnwrapRelayUrl(url)||url;
@@ -1626,10 +1694,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
       attemptPlay();
     },
     onFatal:function(msg){
-      if(reqId!==livePreviewReqId)return;
-      if($)$.classList.remove("is-preview-loading","is-preview-playing");
-      if(ct)ct.textContent=msg||"Señal no disponible";
-      syncInlineLiveControls();
+      failInlineOrNext(msg||"Señal no disponible");
     }
   })){
     return;
@@ -1658,14 +1723,12 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
               if(reqId!==livePreviewReqId)throw Error("Vista previa cancelada.");
               url=nextUrl;hls.loadSource(nextUrl);
             });
-          },function(){if(reqId!==livePreviewReqId)return;dt._hlsFatal=!0;if($)$.classList.remove("is-preview-loading","is-preview-playing");if(ct)ct.textContent="Señal no disponible";syncInlineLiveControls();});
+          },function(){if(reqId!==livePreviewReqId)return;dt._hlsFatal=!0;failInlineOrNext("Señal no disponible");});
         }else if(data.type===window.Hls.ErrorTypes.MEDIA_ERROR){
-          window.XuperRelay.recoverHls(recovery,hls,data,function(){},function(){if(reqId!==livePreviewReqId)return;dt._hlsFatal=!0;if($)$.classList.remove("is-preview-loading","is-preview-playing");if(ct)ct.textContent="Señal no disponible";syncInlineLiveControls();});
+          window.XuperRelay.recoverHls(recovery,hls,data,function(){},function(){if(reqId!==livePreviewReqId)return;dt._hlsFatal=!0;failInlineOrNext("Señal no disponible");});
         }else{
           dt._hlsFatal=!0;
-          if($)$.classList.remove("is-preview-loading","is-preview-playing");
-          if(ct)ct.textContent="Señal no disponible";
-          syncInlineLiveControls();
+          failInlineOrNext("Señal no disponible");
         }
       }
     });
@@ -1677,11 +1740,12 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
 }
 function mt(ch,userInitiated){
   if(!ch||"home"!==ke.screen||0!==ke.tab)return;
+  if(window.XePlayerSources&&window.XePlayerSources.closeInlineAgenda&&!isMobileViewport())window.XePlayerSources.closeInlineAgenda();
   var sUrl=ch.streamUrl||ch.url||"";
-  if(!(ch.channelCode||sUrl))return;
+  if(!(ch.channelCode||sUrl||ch.embedUrl))return;
   window.__xuperCurrentLiveChannel=ch;
-  var chKey=String(ch.channelCode||sUrl||ch.name||"");
-  if(chKey&&chKey===livePreviewKey&&$&&($.classList.contains("is-preview-playing")||$.classList.contains("is-preview-loading"))){
+  var chKey=String(ch.channelCode||sUrl||ch.embedUrl||ch.name||"");
+  if(!ch._isFailoverRetry&&chKey&&chKey===livePreviewKey&&$&&($.classList.contains("is-preview-playing")||$.classList.contains("is-preview-loading"))){
     if(userInitiated&&dt){
       var wantU=("muted"!==window.__xeInlineAudioPref);
       window.__xeInlineAudioRequested=wantU;
@@ -1690,7 +1754,8 @@ function mt(ch,userInitiated){
     }
     return;
   }
-  if(ch.embedUrl&&window.XeYouTube){
+  if(!ch._isFailoverRetry)xeResetLiveTryState(ch,chKey);
+  if(!ch._forceNonYoutube&&ch.embedUrl&&window.XeYouTube){
     /* canal de YouTube: se muestra su visor en el marco, sin reproductor de video */
     ht();
     livePreviewKey=chKey;
@@ -1705,19 +1770,30 @@ function mt(ch,userInitiated){
   window.__xeInlineAudioRequested=("muted"===window.__xeInlineAudioPref)?!1:("unmuted"===window.__xeInlineAudioPref?!0:!!userInitiated);
   if($)$.classList.add("is-preview-loading");
   if(ct)ct.textContent="Cargando "+(ch.name||"señal")+"…";
+  var resolveParams=sUrl?{channelCode:ch.channelCode,streamUrl:sUrl,name:ch.name,drmScheme:ch.drmScheme,drmLicenseUri:ch.drmLicenseUri,referer:ch.referer,origin:ch.origin,userAgent:ch.userAgent}:{channelCode:ch.channelCode,name:ch.name,liveAddressList:ch.liveAddressList};
+  if(typeof ch._sourceIndex==="number"&&ch._sourceIndex>=0)resolveParams.sourceIndex=ch._sourceIndex;
   var runResolve=function(){
     if(reqId!==livePreviewReqId||"home"!==ke.screen||0!==ke.tab)return;
-    D("resolveLive",sUrl?{channelCode:ch.channelCode,streamUrl:sUrl,name:ch.name,drmScheme:ch.drmScheme,drmLicenseUri:ch.drmLicenseUri,referer:ch.referer,origin:ch.origin,userAgent:ch.userAgent}:{channelCode:ch.channelCode,name:ch.name,liveAddressList:ch.liveAddressList},function(err,res){
+    D("resolveLive",resolveParams,function(err,res){
       if(reqId!==livePreviewReqId||"home"!==ke.screen||0!==ke.tab)return;
       if(err||!res||!1===res.returnValue){
+        if(xeTryNextLiveSource(ch,"inline",sUrl,(err&&err.message)||(res&&res.errorText)))return;
         if($)$.classList.remove("is-preview-loading","is-preview-playing");
         if(ct)ct.textContent=(err&&err.message)||(res&&res.errorText)||"Señal no disponible";
         syncInlineLiveControls();
         return;
       }
       xeMergeChannelMeta(ch,res);
+      if(res.isYoutube&&(res.embedUrl||res.proxyPath||res.url)&&window.XeYouTube){
+        var ytCh={name:ch.name||"YouTube Live",embedUrl:res.embedUrl||res.proxyPath||res.url,channelCode:ch.channelCode||""};
+        if($&&window.XeYouTube.show($,dt,ytCh)){$.classList.remove("is-preview-loading");$.classList.add("is-preview-playing");}
+        if(ct)ct.textContent="";
+        syncInlineLiveControls();
+        return;
+      }
       var playUrl=res.proxyPath||res.url;
       if(!playUrl){
+        if(xeTryNextLiveSource(ch,"inline","","Canal sin URL"))return;
         if($)$.classList.remove("is-preview-loading","is-preview-playing");
         if(ct)ct.textContent="Canal sin URL";
         syncInlineLiveControls();
@@ -1729,6 +1805,45 @@ function mt(ch,userInitiated){
   if(userInitiated){runResolve();}
   else{livePreviewTimer=setTimeout(function(){livePreviewTimer=null;runResolve();},120);}
 }
+window.__xePlayInlineResolved=function(playUrl,res,targetCh){
+  var ch=targetCh||window.__xuperCurrentLiveChannel||{};
+  window.__xuperCurrentLiveChannel=ch;
+  ht();
+  if(res)xeMergeChannelMeta(ch,res);
+  var reqId=++livePreviewReqId;
+  livePreviewKey=String(ch.channelCode||playUrl||ch.name||"");
+  if($)$.classList.add("is-preview-loading");
+  if(ct)ct.textContent="Cargando "+(ch.name||"señal")+"…";
+  startInlineLiveStream(playUrl,ch,reqId,!0);
+};
+window.__xePauseInlineLive=function(stopYt){
+  if(stopYt){ht();return;}
+  if(dt){try{dt.pause();}catch(_){}}
+  syncInlineLiveControls();
+};
+window.__xeTuneLiveChannel=function(chObj){
+  if(!chObj)return;
+  var foundIdx=-1;
+  for(var zi=0;zi<z.length;zi++){
+    if((chObj.channelCode&&z[zi].channelCode===chObj.channelCode)||(chObj.name&&z[zi].name===chObj.name)){
+      foundIdx=zi;break;
+    }
+  }
+  if(foundIdx>=0){
+    St(foundIdx,!0);
+    return;
+  }
+  window.__xuperCurrentLiveChannel=chObj;
+  ke.browseChannel=null;
+  for(var i=0;i<Me.length;i++)Me[i].classList.toggle("is-current",!1);
+  if(W)W.textContent=chObj.name||"";
+  xeSyncLiveFavBtn();
+  if("player"===ke.screen&&"live"===ke.playerMode){
+    bn();yn(chObj,!0);
+  }else if("home"===ke.screen&&0===ke.tab){
+    mt(chObj,!0);
+  }
+};
 var playerToastTimer=null;
 function showPlayerToast(msg){
   var toast=document.querySelector(".player-toast");
@@ -1861,6 +1976,11 @@ window.__categoryChannelsCache=window.__categoryChannelsCache||{};
 function gt(e,t,skipAutoplay){
   if(!e)return;
   rt=e;
+  if(e.id==="sports-agenda"||e.isAgenda){
+    if(window.XePlayerSources&&window.XePlayerSources.openInlineAgenda)window.XePlayerSources.openInlineAgenda();
+    return void(t&&t());
+  }
+  if(window.XePlayerSources&&window.XePlayerSources.closeInlineAgenda)window.XePlayerSources.closeInlineAgenda();
   if(e.id==="favorites"||e.isFavorite){
     loadFavoritesCategory(function(){t&&t();});
   }else if(e.isAddon){
@@ -1977,6 +2097,7 @@ function flushHomeTvLogos(immediate){
       (function(im){
         im._loaded=!0;
         im.onerror=function(){xeChannelLogoFallback(this,this.getAttribute("data-xe-ch-name")||"");};
+        im.onload=function(){if((this.naturalWidth===0||this.naturalHeight===0)&&String(this.src||"").indexOf("data:image/svg+xml")!==0)xeChannelLogoFallback(this,this.getAttribute("data-xe-ch-name")||"");};
         im.src=im._src;
       })(row._logoImg);
     }
@@ -4395,6 +4516,7 @@ function updateVisibleChannelLogos(targetEl,immediate){
       (function(im){
         im._loaded=!0;
         im.onerror=function(){xeChannelLogoFallback(this,this.getAttribute("data-xe-ch-name")||"");};
+        im.onload=function(){if((this.naturalWidth===0||this.naturalHeight===0)&&String(this.src||"").indexOf("data:image/svg+xml")!==0)xeChannelLogoFallback(this,this.getAttribute("data-xe-ch-name")||"");};
         im.src=im._src;
       })(row._logoImg);
     }
@@ -4690,6 +4812,8 @@ function startLiveWatchdog(reqId){
       var isHtmlPlaying=pe&&!pe.paused&&pe.currentTime>0;
       var isLivePlaying=(window.CactusLiveTV&&window.CactusLiveTV.active&&window.CactusLiveTV.active())||(window.CactusAVPlay&&window.CactusAVPlay.isActive&&window.CactusAVPlay.isActive());
       if(!isHtmlPlaying&&!isLivePlaying&&!window.__liveHasPlayed){
+        var curCh=window.__xuperCurrentLiveChannel;
+        if(curCh&&xeTryNextLiveSource(curCh,"player",Ya,"Tiempo de espera de señal agotado"))return;
         hideLiveChannelLoader();
         ke.streamError="Tiempo de espera de señal agotado";
         cn(ke.streamError,!0);
@@ -4714,6 +4838,10 @@ window.__onStreamPlaying=function(){
 window.__onStreamError=function(err){
   var errStr=String(err&&err.message||err||"");
   if(/cancelad/i.test(errStr))return;
+  if("player"===ke.screen&&"live"===ke.playerMode){
+    var curCh=window.__xuperCurrentLiveChannel;
+    if(curCh&&xeTryNextLiveSource(curCh,"player",Ya,errStr))return;
+  }
   hideLiveChannelLoader();
   if("player"===ke.screen){
     if("live"===ke.playerMode){
@@ -4778,7 +4906,7 @@ function xeRenewLiveChannel(ch){
 }
 window.__xuperRenewLiveChannel=xeRenewLiveChannel;
 window.__onXeArgentinaLiveLoaded=function(){try{if(rt&&(rt.id==="argentina"||Number(rt.id)===76206)){delete window.__categoryChannelsCache[rt.id];gt(rt);}}catch(_){}};
-function yn(e,t){if(gn&&(clearTimeout(gn),gn=null),e||(e=z[ke.channel]),e&&e.embedUrl&&window.XeYouTube){window.__xuperCurrentLiveChannel=e;var ytRun=function(){++mn;dn();window.__liveHasPlayed=!0;window.__liveConnecting=!1;clearLiveWatchdog();hideLiveChannelLoader();ke.streamError="";cn("");try{pi();}catch(_){}window.XeYouTube.show(se,pe,e);};t?ytRun():gn=setTimeout(ytRun,180);return;}if(e&&(e.channelCode||e.streamUrl||e.url)){window.__xuperCurrentLiveChannel=e;var sUrl=e.streamUrl||e.url||"";var i=function(){var t=++mn;dn();window.__liveHasPlayed=!1;window.__liveConnecting=!0;clearLiveWatchdog();showLiveChannelLoader(e.name||"");cn("Cargando señal "+(e.name||"")+"…");var resolveStarted=Date.now();D("resolveLive",sUrl?{channelCode:e.channelCode,streamUrl:sUrl,name:e.name,drmScheme:e.drmScheme,drmLicenseUri:e.drmLicenseUri,referer:e.referer,origin:e.origin,userAgent:e.userAgent}:{channelCode:e.channelCode,name:e.name,liveAddressList:e.liveAddressList},function(err,res){if(window.__xuperLiveDiag)console.info("[Live timing] resolveLive",Date.now()-resolveStarted,"ms",e.name||e.channelCode);if(t===mn){if(err||!res||!1===res.returnValue){hideLiveChannelLoader();ke.streamError=(err&&err.message)||(res&&res.errorText)||"Canal no disponible por el momento";return void cn(ke.streamError,!0);}xeMergeChannelMeta(e,res);var a=res.proxyPath||res.url;if(!a){hideLiveChannelLoader();ke.streamError="Canal sin URL de reproducción";return void cn(ke.streamError,!0);}cn("");pi();pn(a);startLiveWatchdog(t);}})};t?i():gn=setTimeout(i,180)}}function bn(){var playerScreen=r("screen-player");if(playerScreen){playerScreen.classList.toggle("is-vod","vod"===ke.playerMode);playerScreen.classList.toggle("is-series","vod"===ke.playerMode&&!!ke.playerItem&&!!I(ke.playerItem));}var e="live"===ke.playerMode,t=(e&&window.__xuperCurrentLiveChannel)||z[ke.channel]||{},i=de.querySelector(".pi-index"),a=de.querySelector(".pi-name"),c=de.querySelector(".pi-logo"),star=de.querySelector(".pi-star"),ptbFavBtn=r("ptb-btn-fav"),ptbSetBtn=r("ptb-btn-settings");if(ptbSetBtn){ptbSetBtn.textContent=e?"⚙ Formato":"⚙ Ajustes";}if(e){ve&&ve.classList.remove("is-active"),de&&(de.style.display=""),i&&(i.style.display="block",i.textContent=d(t.index||ke.channel+1)),a&&(a.textContent=t.name||""),c&&(function(logoBox,chObj){logoBox.style.display="block";logoBox.style.backgroundImage="";var piImg=logoBox.querySelector("img.pi-logo-img");if(!piImg){piImg=document.createElement("img");piImg.className="pi-logo-img";piImg.alt="";piImg.style.width="100%";piImg.style.height="100%";piImg.style.objectFit="contain";piImg.style.display="block";piImg.style.pointerEvents="none";logoBox.appendChild(piImg);}var chNm=chObj.name||"TV";var safePi=chObj.logo?xeSafeUrl(chObj.logo):"";piImg.removeAttribute("data-xe-relay");piImg.removeAttribute("data-xe-badge-done");piImg.setAttribute("data-xe-ch-name",chNm);piImg.onerror=function(){xeChannelLogoFallback(this,chNm);};piImg.src=safePi||xeChannelBadgeDataUri(chNm);})(c,t);var curChannelObj=t,isFav=isChannelFavorite(curChannelObj);if(ptbFavBtn){ptbFavBtn.textContent=isFav?"★":"☆";ptbFavBtn.classList.toggle("is-fav",!!isFav);}if(star){if(isFav){star.style.display="none";star.textContent="";}else{star.style.display="block";star.classList.remove("is-fav");star.textContent="☆";}}}else{de&&(de.classList.remove("is-active"),de.style.display="none");var p=ke.playerItem||u[0];if(me){if(I(p)&&ke.playerEpisode){var v=ke.playerEpisode.number||ke.playerEpisode.seriesNumber,h=xeEpisodeRealName(p,ke.playerEpisode,v)||(v?"Capítulo "+v:"");me.textContent=h?p.title+" - "+h:p.title}else me.textContent=p.title;}he&&(he.src=p.poster||p.cover||"media/ui/common/xsyetv-placeholder.png"),oi(pe?pe.currentTime:0,pe?pe.duration:0)}for(var m=0;m<De.length;m++)De[m].classList.toggle("is-current",xeIsCurrentPlayingLiveChannel(z[De[m]._channel],De[m]._channel));}function Cn(){}function wn(toCats){if("live"===ke.playerMode){ke.channelsOpen=!0;ce.style.zIndex="650";ce.classList.add("is-active");if(pe){try{pe.blur();}catch(e){}}if(!window.__categoryLoading){Ja();}if(toCats){var pill=ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill");if(pill){Fe(pill);Ga(ce.querySelector(".pc-categories"),pill);return;}}var e=De.filter(function(x){return xeIsCurrentPlayingLiveChannel(z[x._channel],x._channel);})[0]||De[0];if(e){Fe(e);scrollChannelIntoView(e);updateVisibleChannelLogos(e,!0);}else{updateVisibleChannelLogos(null,!0);var pill=ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill");pill&&(Fe(pill),Ga(ce.querySelector(".pc-categories"),pill));}}}function Sn(){ke.channelsOpen=!1,ce.classList.remove("is-active"),"player"===ke.screen&&Fe(se)}
+function yn(e,t){if(gn&&(clearTimeout(gn),gn=null),e||(e=z[ke.channel]),!e)return;if(!e._isFailoverRetry)xeResetLiveTryState(e,String(e.channelCode||e.streamUrl||e.url||e.embedUrl||e.name||""));if(!e._forceNonYoutube&&e.embedUrl&&window.XeYouTube){window.__xuperCurrentLiveChannel=e;var ytRun=function(){++mn;dn();window.__liveHasPlayed=!0;window.__liveConnecting=!1;clearLiveWatchdog();hideLiveChannelLoader();ke.streamError="";cn("");try{pi();}catch(_){}window.XeYouTube.show(se,pe,e);};t?ytRun():gn=setTimeout(ytRun,180);return;}if(e&&(e.channelCode||e.streamUrl||e.url||e.embedUrl)){window.__xuperCurrentLiveChannel=e;var sUrl=e.streamUrl||e.url||"";var pObj=sUrl?{channelCode:e.channelCode,streamUrl:sUrl,name:e.name,drmScheme:e.drmScheme,drmLicenseUri:e.drmLicenseUri,referer:e.referer,origin:e.origin,userAgent:e.userAgent}:{channelCode:e.channelCode,name:e.name,liveAddressList:e.liveAddressList};if(typeof e._sourceIndex==="number"&&e._sourceIndex>=0)pObj.sourceIndex=e._sourceIndex;var i=function(){var t=++mn;dn();window.__liveHasPlayed=!1;window.__liveConnecting=!0;clearLiveWatchdog();showLiveChannelLoader(e.name||"");cn("Cargando señal "+(e.name||"")+"…");var resolveStarted=Date.now();D("resolveLive",pObj,function(err,res){if(window.__xuperLiveDiag)console.info("[Live timing] resolveLive",Date.now()-resolveStarted,"ms",e.name||e.channelCode);if(t===mn){if(err||!res||!1===res.returnValue){if(xeTryNextLiveSource(e,"player",sUrl,(err&&err.message)||(res&&res.errorText)))return;hideLiveChannelLoader();ke.streamError=(err&&err.message)||(res&&res.errorText)||"Canal no disponible por el momento";return void cn(ke.streamError,!0);}xeMergeChannelMeta(e,res);if(res.isYoutube&&(res.embedUrl||res.proxyPath||res.url)&&window.XeYouTube){window.__liveHasPlayed=!0;window.__liveConnecting=!1;clearLiveWatchdog();hideLiveChannelLoader();ke.streamError="";cn("");try{pi();}catch(_){}window.XeYouTube.show(se,pe,{name:e.name||"YouTube Live",embedUrl:res.embedUrl||res.proxyPath||res.url,channelCode:e.channelCode||""});return;}var a=res.proxyPath||res.url;if(!a){if(xeTryNextLiveSource(e,"player","","Canal sin URL de reproducción"))return;hideLiveChannelLoader();ke.streamError="Canal sin URL de reproducción";return void cn(ke.streamError,!0);}cn("");pi();pn(a);startLiveWatchdog(t);}})};t?i():gn=setTimeout(i,180)}}function bn(){var playerScreen=r("screen-player");if(playerScreen){playerScreen.classList.toggle("is-vod","vod"===ke.playerMode);playerScreen.classList.toggle("is-series","vod"===ke.playerMode&&!!ke.playerItem&&!!I(ke.playerItem));}var e="live"===ke.playerMode,t=(e&&window.__xuperCurrentLiveChannel)||z[ke.channel]||{},i=de.querySelector(".pi-index"),a=de.querySelector(".pi-name"),c=de.querySelector(".pi-logo"),star=de.querySelector(".pi-star"),ptbFavBtn=r("ptb-btn-fav"),ptbSetBtn=r("ptb-btn-settings");if(ptbSetBtn){ptbSetBtn.textContent=e?"⚙ Formato":"⚙ Ajustes";}if(e){ve&&ve.classList.remove("is-active"),de&&(de.style.display=""),i&&(i.style.display="block",i.textContent=d(t.index||ke.channel+1)),a&&(a.textContent=t.name||""),c&&(function(logoBox,chObj){logoBox.style.display="block";logoBox.style.backgroundImage="";var piImg=logoBox.querySelector("img.pi-logo-img");if(!piImg){piImg=document.createElement("img");piImg.className="pi-logo-img";piImg.alt="";piImg.style.width="100%";piImg.style.height="100%";piImg.style.objectFit="contain";piImg.style.display="block";piImg.style.pointerEvents="none";logoBox.appendChild(piImg);}var chNm=chObj.name||"TV";var safePi=chObj.logo?xeSafeUrl(chObj.logo):"";piImg.removeAttribute("data-xe-relay");piImg.removeAttribute("data-xe-badge-done");piImg.setAttribute("data-xe-ch-name",chNm);piImg.onerror=function(){xeChannelLogoFallback(this,chNm);};piImg.onload=function(){if((this.naturalWidth===0||this.naturalHeight===0)&&String(this.src||"").indexOf("data:image/svg+xml")!==0)xeChannelLogoFallback(this,chNm);};piImg.src=safePi||xeChannelBadgeDataUri(chNm);})(c,t);var curChannelObj=t,isFav=isChannelFavorite(curChannelObj);if(ptbFavBtn){ptbFavBtn.textContent=isFav?"★":"☆";ptbFavBtn.classList.toggle("is-fav",!!isFav);}if(star){if(isFav){star.style.display="none";star.textContent="";}else{star.style.display="block";star.classList.remove("is-fav");star.textContent="☆";}}}else{de&&(de.classList.remove("is-active"),de.style.display="none");var p=ke.playerItem||u[0];if(me){if(I(p)&&ke.playerEpisode){var v=ke.playerEpisode.number||ke.playerEpisode.seriesNumber,h=xeEpisodeRealName(p,ke.playerEpisode,v)||(v?"Capítulo "+v:"");me.textContent=h?p.title+" - "+h:p.title}else me.textContent=p.title;}he&&(he.src=p.poster||p.cover||"media/ui/common/xsyetv-placeholder.png"),oi(pe?pe.currentTime:0,pe?pe.duration:0)}for(var m=0;m<De.length;m++)De[m].classList.toggle("is-current",xeIsCurrentPlayingLiveChannel(z[De[m]._channel],De[m]._channel));}function Cn(){}function wn(toCats){if("live"===ke.playerMode){ke.channelsOpen=!0;ce.style.zIndex="650";ce.classList.add("is-active");if(pe){try{pe.blur();}catch(e){}}if(!window.__categoryLoading){Ja();}if(toCats){var pill=ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill");if(pill){Fe(pill);Ga(ce.querySelector(".pc-categories"),pill);return;}}var e=De.filter(function(x){return xeIsCurrentPlayingLiveChannel(z[x._channel],x._channel);})[0]||De[0];if(e){Fe(e);scrollChannelIntoView(e);updateVisibleChannelLogos(e,!0);}else{updateVisibleChannelLogos(null,!0);var pill=ce.querySelector(".pc-cat-pill.is-selected")||ce.querySelector(".pc-cat-pill");pill&&(Fe(pill),Ga(ce.querySelector(".pc-categories"),pill));}}}function Sn(){ke.channelsOpen=!1,ce.classList.remove("is-active"),"player"===ke.screen&&Fe(se)}
 function exitPlayerToMenu(){
   var spCheck=r("screen-player");
   var inActivePlayer=("player"===ke.screen)||(spCheck&&spCheck.classList.contains("is-active")&&!spCheck.classList.contains("is-mini"));
