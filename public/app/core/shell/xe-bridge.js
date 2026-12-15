@@ -553,11 +553,14 @@
     if (!params) return null;
     var code = params.channelCode || '';
     var sUrl = params.streamUrl || params.url || '';
+    if (code && w.XeArgentinaLive && typeof w.XeArgentinaLive.getByCode === 'function') {
+      var byCode = w.XeArgentinaLive.getByCode(code);
+      if (byCode) return byCode;
+    }
     var lists = [
       w.__ARG_CHANNELS,
       w.__DEPORTES_CHANNELS,
-      w.XeArgentinaLive && w.XeArgentinaLive.get ? w.XeArgentinaLive.get('argentina') : null,
-      w.XeArgentinaLive && w.XeArgentinaLive.get ? w.XeArgentinaLive.get('deportes') : null
+      liveChannelsCache[76182]
     ];
     for (var l = 0; l < lists.length; l++) {
       var arr = lists[l];
@@ -574,42 +577,166 @@
     return null;
   }
 
+  var REMOVED_PORTAL_CATEGORIES = [
+    'más popular', 'mas popular', 'full hd', 'hd+(265)', 'hd+ (265)',
+    'playback', 'desde internet', 'eventos ppv'
+  ];
+
+  function stripBridgeAcc(s) {
+    var str = String(s || '');
+    if (str.normalize) str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return str.toLowerCase();
+  }
+
+  function isRemovedPortalCategoryName(name) {
+    var low = stripBridgeAcc(name).replace(/\s+/g, ' ').trim();
+    for (var i = 0; i < REMOVED_PORTAL_CATEGORIES.length; i++) {
+      if (low === REMOVED_PORTAL_CATEGORIES[i] || low.indexOf(REMOVED_PORTAL_CATEGORIES[i]) !== -1) return true;
+    }
+    return false;
+  }
+
+  function canonicalLiveKey(rawName) {
+    var rawLow = stripBridgeAcc(rawName).replace(/\|.*$/, '').replace(/\[[^\]]*\]/g, '').trim();
+    var s = rawLow.replace(/\b(hd|fhd|uhd|4k|sd|tv|en vivo|live|oficial|latino|panregional|argentina|ar)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/\brosario\b/.test(rawLow)) {
+      if (/\btelefe\b/.test(s)) return 'teleferosario';
+      if (/\b(el tres|canal 3|lt83)\b/.test(s)) return 'eltresrosario';
+      if (/\bsomos\b/.test(s)) return 'somosrosario';
+    }
+    if (/^(?:el\s*trece|eltrece|canal\s*13)$/.test(s) || /\beltrece\b|\bel trece\b/.test(rawLow)) return 'eltrece';
+    if (/^(?:telefe|canal\s*11)$/.test(s)) return 'telefe';
+    if (/^(?:america(?:\s*2)?|america\s*tv)$/.test(s)) return 'americatv';
+    if (/^(?:el\s*nueve|el\s*9|canal\s*9)$/.test(s)) return 'elnueve';
+    if (/^(?:tv\s*publica|canal\s*7|tvp)$/.test(s)) return 'tvpublica';
+    if (/^(?:tn|todo noticias)$/.test(s)) return 'tn';
+    if (/^espn\s*2$/.test(s)) return 'espn2';
+    if (/^espn\s*3$/.test(s)) return 'espn3';
+    if (/^espn\s*4$/.test(s)) return 'espn4';
+    if (/^espn\s*(?:1)?$/.test(s)) return 'espn';
+    if (/^tyc\s*sports?$/.test(s)) return 'tycsports';
+    if (/^hbo\s*(?:1)?$/.test(s)) return 'hbo';
+    if (/^hbo\s*2$/.test(s)) return 'hbo2';
+    if (/^hbo\s*plus$/.test(s)) return 'hboplus';
+    return s.replace(/[^a-z0-9+]+/g, '') || rawLow.replace(/[^a-z0-9+]+/g, '');
+  }
+
+  function classifyLiveTheme(name, hintCat) {
+    var txt = stripBridgeAcc((name || '') + ' ' + (hintCat || ''));
+    if (/\b(hbo|cinemax|tnt(?!\s*sports)|space|warner|axn|sony|universal|studio universal|star channel|fx|paramount|amc|golden|cinecanal|film\s*&\s*arts|tcm|europa europa|i-?sat|a&e|syfy|comedy central|lifetime|multipremier|de pelicula|cine|pelicula|movies?|cinema|series|novelas)\b/i.test(txt)) return 'cine';
+    if (/\b(espn|tyc|fox sports|fox deportes|tnt sports|dsports|directv sports|showsport|win sports|goltv|gol tv|bein|dazn|fifa\+|real madrid|red bull|garage tv|claro sports|deport|futbol|soccer|tennis|nba|nfl|racing|esport3|combat|teledeporte)\b/i.test(txt)) return 'deportes';
+    if (/\b(cartoon|disney|nickelodeon|nick\s*jr|discovery kids|pakapaka|cartoonito|anime|babytv|tooncast|kids|infantil)\b/i.test(txt)) return 'infantil';
+    if (/\b(todo noticias|\btn\b|c5n|a24|ln\+|la nacion|canal 26|cronica|infobae|ip noticias|noticias|news|cnn|dw\b|france 24|euronews|24 horas)\b/i.test(txt)) return 'noticias';
+    if (/\b(mtv|vh1|quiero musica|\bcm\b|htv|telehit|trace|musica|music|hits|vorterix)\b/i.test(txt)) return 'musica';
+    if (/\b(discovery|nat\s*geo|national geographic|history|animal planet|encuentro|tectv|volver|canal a|hgtv|tlc|gourmet|mas chic|cultura|documental)\b/i.test(txt)) return 'cultura';
+    if (/argentina/i.test(txt)) return 'argentina';
+    return 'latam';
+  }
+
   function isWorkerLiveChannel(params, meta) {
     var code = String((params && params.channelCode) || (meta && meta.channelCode) || '');
-    if (meta && meta.group) return true;
-    if (params && params.group) return true;
-    return /^(?:arg|dep|yt)-/i.test(code);
+    if (meta && (meta.group || meta.category)) return true;
+    if (params && (params.group || params.category)) return true;
+    return /^(?:ch|arg|dep|yt)-/i.test(code);
   }
 
   function loadWorkerLiveGroup(colId, cb) {
-    var grp = (Number(colId) === 76206 || String(colId || '').toLowerCase() === 'deportes') ? 'deportes' : 'argentina';
+    var grp = String(colId || 'unified').toLowerCase();
+    if (Number(colId) === 76206) grp = 'deportes';
+    else if (Number(colId) === 76205) grp = 'cine';
+    else if (Number(colId) === 79146) grp = 'infantil';
+    else if (Number(colId) === 76193) grp = 'noticias';
+    else if (Number(colId) === 76183) grp = 'musica';
+    else if (Number(colId) === 76196) grp = 'cultura';
+    else if (Number(colId) === 76182) grp = 'unified';
+
     if (w.XeArgentinaLive && typeof w.XeArgentinaLive.loadGroup === 'function') {
       return w.XeArgentinaLive.loadGroup(grp, function (list) {
         cb((list || []).slice());
       });
     }
-    var arr = w.XeArgentinaLive && w.XeArgentinaLive.get
-      ? w.XeArgentinaLive.get(grp)
-      : (grp === 'deportes' ? w.__DEPORTES_CHANNELS : w.__ARG_CHANNELS);
-    cb((arr || []).slice());
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.loadAll === 'function') {
+      return w.XeArgentinaLive.loadAll(function (all) {
+        if (grp === 'unified') return cb((all || []).slice());
+        cb((all || []).filter(function (c) { return c.category === grp; }));
+      });
+    }
+    cb([]);
   }
 
   function mergeLiveChannelLists(primary, secondary) {
-    var out = [];
-    var seen = {};
-    var i, item, key;
+    var byKey = {};
+    var order = [];
     var lists = [primary || [], secondary || []];
+
+    function absorb(ch, isSecondary) {
+      if (!ch || !ch.name) return;
+      var k = canonicalLiveKey(ch.name) || String(ch.channelCode || ch.name);
+      var cat = classifyLiveTheme(ch.name, ch.category || ch.categoryName || ch.group);
+      var entry = byKey[k];
+      if (!entry) {
+        entry = {};
+        for (var prop in ch) {
+          if (Object.prototype.hasOwnProperty.call(ch, prop)) entry[prop] = ch[prop];
+        }
+        entry.category = ch.category || cat;
+        entry.group = entry.category;
+        entry.sources = Array.isArray(ch.sources) ? ch.sources.slice() : [];
+        if (!entry.sources.length && isSecondary && Array.isArray(ch.liveAddressList) && ch.liveAddressList.length) {
+          entry.sources.push({
+            index: 0,
+            id: 'xuper-' + k + '-1',
+            label: 'Xuper Host (Portal)',
+            provider: 'xuper',
+            quality: ch.uhd ? '1080p' : 'HD',
+            kind: 'hls',
+            health: 'healthy',
+            isXuperPortal: true,
+            channelCode: ch.channelCode,
+            liveAddressList: ch.liveAddressList
+          });
+        }
+        entry.sourceCount = entry.sources.length;
+        byKey[k] = entry;
+        order.push(entry);
+        return;
+      }
+
+      if (!entry.logo && ch.logo) entry.logo = ch.logo;
+      if (ch.uhd) entry.uhd = true;
+      if (Array.isArray(ch.liveAddressList) && ch.liveAddressList.length && (!entry.liveAddressList || !entry.liveAddressList.length)) {
+        entry.liveAddressList = ch.liveAddressList.slice();
+      }
+      if (Array.isArray(ch.sources) && ch.sources.length) {
+        for (var si = 0; si < ch.sources.length; si++) {
+          entry.sources.push(ch.sources[si]);
+        }
+      } else if (isSecondary && Array.isArray(ch.liveAddressList) && ch.liveAddressList.length) {
+        entry.sources.push({
+          index: entry.sources.length,
+          id: 'xuper-' + k + '-' + (entry.sources.length + 1),
+          label: 'Xuper Host (Portal)',
+          provider: 'xuper',
+          quality: ch.uhd ? '1080p' : 'HD',
+          kind: 'hls',
+          health: 'healthy',
+          isXuperPortal: true,
+          channelCode: ch.channelCode,
+          liveAddressList: ch.liveAddressList
+        });
+      }
+      entry.sourceCount = entry.sources.length;
+    }
+
     for (var l = 0; l < lists.length; l++) {
-      for (i = 0; i < lists[l].length; i++) {
-        item = lists[l][i];
-        if (!item) continue;
-        key = String(item.channelCode || item.name || i);
-        if (seen[key]) continue;
-        seen[key] = true;
-        out.push(item);
+      for (var i = 0; i < lists[l].length; i++) {
+        absorb(lists[l][i], l === 1);
       }
     }
-    return out;
+    for (var j = 0; j < order.length; j++) {
+      order[j].index = j + 1;
+    }
+    return order;
   }
 
   function buildDirectLiveResponse(directStream, params, resolvedMeta) {
@@ -715,21 +842,48 @@
 
     if (method === 'resolveLive') {
       var earlyMeta = findLocalDirectChannel(params);
-      var earlyDirect = (params && (params.streamUrl || params.url)) || (earlyMeta && (earlyMeta.streamUrl || earlyMeta.url)) || '';
-      if (earlyDirect && /^https?:\/\//i.test(earlyDirect)) {
-        return deliverDirectLiveResult(buildDirectLiveResponse(earlyDirect, params, earlyMeta), params, earlyMeta, callback);
-      }
-      if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
+      var reqSrcIdx = params && params.sourceIndex;
+      var hasExplicitSrcIdx = reqSrcIdx !== undefined && reqSrcIdx !== null && reqSrcIdx !== '';
+      var metaSrcs = earlyMeta && Array.isArray(earlyMeta.sources) ? earlyMeta.sources : [];
+      var chosenSrc = hasExplicitSrcIdx && metaSrcs[Number(reqSrcIdx)] ? metaSrcs[Number(reqSrcIdx)] : null;
+      var earlyDirect = (!hasExplicitSrcIdx)
+        ? ((params && (params.streamUrl || params.url)) || (earlyMeta && (earlyMeta.streamUrl || earlyMeta.url)) || '')
+        : ((chosenSrc && !chosenSrc.isXuperPortal && (chosenSrc.url || chosenSrc.streamUrl)) || '');
+
+      if (chosenSrc && chosenSrc.isXuperPortal && (chosenSrc.liveAddressList || (earlyMeta && earlyMeta.liveAddressList))) {
+        // Usuario eligió manualmente la fuente del portal Xuper -> continúa hacia el flujo portal
+      } else if (earlyDirect && /^https?:\/\//i.test(earlyDirect)) {
+        var earlyBuilt = buildDirectLiveResponse(earlyDirect, params, chosenSrc || earlyMeta);
+        if (metaSrcs.length) {
+          earlyBuilt.sources = metaSrcs;
+          earlyBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0;
+        }
+        if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+          w.XePlayerSources.updateFromResolved(earlyMeta || params, earlyBuilt);
+        }
+        return deliverDirectLiveResult(earlyBuilt, params, earlyMeta || chosenSrc, callback);
+      } else if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
         return w.XeArgentinaLive.resolve(params.channelCode, function (rErr, rData) {
           if (rErr || !rData || !(rData.proxyPath || rData.url)) {
+            if (earlyMeta && earlyMeta.liveAddressList && earlyMeta.liveAddressList.length) {
+              return;
+            }
             return callback(rErr || new Error('Canal no disponible'), {
               returnValue: false,
               errorText: String((rErr && rErr.message) || 'Canal no disponible')
             });
           }
           var built = buildDirectLiveResponse(rData.proxyPath || rData.url, params, rData);
+          var mergedSrcs = Array.isArray(rData.sources) ? rData.sources.slice() : metaSrcs.slice();
+          if (metaSrcs.length > mergedSrcs.length) mergedSrcs = metaSrcs.slice();
+          if (mergedSrcs.length) built.sources = mergedSrcs;
+          if (rData.activeSourceIndex !== undefined) built.activeSourceIndex = rData.activeSourceIndex;
+          else if (hasExplicitSrcIdx) built.activeSourceIndex = Number(reqSrcIdx);
+          if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+            w.XePlayerSources.updateFromResolved(earlyMeta || params, built);
+          }
           return deliverDirectLiveResult(built, params, earlyMeta || rData, callback);
-        }, params.forceRefresh === true);
+        }, params.forceRefresh === true, hasExplicitSrcIdx ? Number(reqSrcIdx) : undefined);
       }
     }
 
@@ -1460,9 +1614,20 @@
 
         if (method === 'liveChannels') {
           var colId = params.columnId || 76182;
-          if (colId === 'argentina') {
-            return loadWorkerLiveGroup(colId, function (localList) {
-              callback(null, { returnValue: true, channels: (localList && localList.length) ? localList : [] });
+          var thematicCols = ['argentina', 'deportes', 'cine', 'noticias', 'infantil', 'musica', 'cultura', 'latam'];
+          var colLower = String(colId).toLowerCase();
+          if (thematicCols.indexOf(colLower) !== -1) {
+            return loadWorkerLiveGroup(colLower, function (localList) {
+              var cachedAll = liveChannelsCache[76182] || [];
+              var portalThemed = [];
+              for (var pti = 0; pti < cachedAll.length; pti++) {
+                var pc = cachedAll[pti];
+                if (pc && (pc.category === colLower || classifyLiveTheme(pc.name, pc.categoryName) === colLower)) {
+                  portalThemed.push(pc);
+                }
+              }
+              var combinedThemed = portalThemed.length ? mergeLiveChannelLists(localList || [], portalThemed) : (localList || []);
+              callback(null, { returnValue: true, channels: combinedThemed });
             });
           }
           if (colId === 'favorites') {
@@ -1499,9 +1664,12 @@
             }, 0);
           }
           if (client && client.live) {
-            var isDeportesCat = Number(colId) === 76206 || String(colId || '').toLowerCase() === 'deportes';
-            var workerDepPromise = isDeportesCat
-              ? new Promise(function (resolveDep) { loadWorkerLiveGroup(76206, function (list) { resolveDep(list || []); }); })
+            var isTodosCat = Number(colId) === 76182;
+            var isDeportesCat = Number(colId) === 76206 || colLower === 'deportes';
+            var workerExtraPromise = (isDeportesCat || isTodosCat)
+              ? new Promise(function (resolveExtra) {
+                  loadWorkerLiveGroup(isTodosCat ? 'unified' : 76206, function (list) { resolveExtra(list || []); });
+                })
               : Promise.resolve([]);
             var timeoutPromise = new Promise(function(_, reject) {
               setTimeout(function() { reject(new Error('liveChannels fetch timeout')); }, 8000);
@@ -1511,13 +1679,13 @@
                 client.live.getLiveData({ columnId: colId, pageSize: 3000 }),
                 timeoutPromise
               ]).catch(function (portalErr) {
-                if (isDeportesCat) return { channelList: [], _portalErr: portalErr };
+                if (isDeportesCat || isTodosCat) return { channelList: [], _portalErr: portalErr };
                 throw portalErr;
               }),
-              workerDepPromise
+              workerExtraPromise
             ]).then(function (pair) {
               var res = pair[0];
-              var workerDep = pair[1] || [];
+              var workerExtra = pair[1] || [];
               var list = (res && res.channelList) || [];
               var chs = [];
               for (var i = 0; i < list.length; i++) {
@@ -1525,10 +1693,12 @@
                 if (!c || (Number(colId) === 76208 && !isAdultContentEnabled()) || shouldHideAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
                 channelCache[c.channelCode] = c;
                 var chIsAdult = Number(colId) === 76208 || isAdultChannel(c);
+                var themeCat = classifyLiveTheme(c.name, c.categoryName);
                 chs.push({
                   channelCode: c.channelCode,
                   columnId: Number(colId) || c.columnId || c.categoryId || null,
-                  categoryName: c.categoryName || (Number(colId) === 76208 ? '18+ Adultos' : ''),
+                  category: themeCat,
+                  categoryName: c.categoryName || (Number(colId) === 76208 ? '18+ Adultos' : themeCat),
                   isAdult: chIsAdult,
                   index: c.channelNumber || (chs.length + 1),
                   name: c.name,
@@ -1541,8 +1711,10 @@
                   liveAddressList: c.liveAddressList
                 });
               }
-              if (isDeportesCat && workerDep.length) {
-                chs = mergeLiveChannelLists(workerDep, chs);
+              if ((isDeportesCat || isTodosCat) && workerExtra.length) {
+                chs = mergeLiveChannelLists(workerExtra, chs);
+              } else if (chs.length) {
+                chs = mergeLiveChannelLists(chs, []);
               }
               if (chs.length > 0) {
                 liveChannelsCache[colId] = chs;
@@ -1599,14 +1771,22 @@
             var hasAdultCat = false;
             categories.push({ id: 76182, name: 'Todos' });
             categories.push({ id: 'favorites', name: '⭐ Favoritos', isFavorite: true });
+            categories.push({ id: 'sports-agenda', name: '⚽ Agenda Deportiva', isAgenda: true });
             categories.push({ id: 'argentina', name: 'Argentina' });
+            categories.push({ id: 'deportes', name: 'Deportes' });
+            categories.push({ id: 'cine', name: 'Cine y Series' });
+            categories.push({ id: 'noticias', name: 'Noticias' });
+            categories.push({ id: 'infantil', name: 'Infantil y Anime' });
+            categories.push({ id: 'musica', name: 'Música' });
+            categories.push({ id: 'cultura', name: 'Cultura y Doc' });
+            categories.push({ id: 'latam', name: 'Latinoamérica' });
             var pushCat = function(rawCol, idx) {
               var rawId = rawCol && (rawCol.columnId || rawCol.id);
               if (!rawId) return;
               var colId = Number(rawId);
               if (seenCatIds[String(rawId)]) return;
               var cName = rawCol.name || rawCol.title || ('Categoría ' + (idx + 1));
-              if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName)) return;
+              if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName) || isRemovedPortalCategoryName(cName)) return;
               var isAdultC = colId === 76208 || /18\+|\+18|adult|xxx|er[oó]t/i.test(cName);
               if (isAdultC && !adultOnCat) return;
               if (isAdultC) hasAdultCat = true;
@@ -1762,6 +1942,13 @@
             return deliverDirectLiveResult(buildDirectLiveResponse(directStream, params, localMatch1), params, localMatch1, callback);
           }
           var tuneWithItem = function(chItem) {
+            var metaPortal = findLocalDirectChannel(params) || chItem;
+            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+              var portalSrcs = (metaPortal && Array.isArray(metaPortal.sources) && metaPortal.sources.length)
+                ? metaPortal.sources
+                : [{ label: 'Xuper Host (Portal)', provider: 'xuper', quality: 'HD', health: 'healthy', isXuperPortal: true }];
+              w.XePlayerSources.updateFromResolved(metaPortal, { sources: portalSrcs, activeSourceIndex: (params && params.sourceIndex) || 0 });
+            }
             var playStarted = Date.now();
             return w.CactusDirect.http('play', [chItem]).then(function (res) {
               return res.json().then(function (json) {
