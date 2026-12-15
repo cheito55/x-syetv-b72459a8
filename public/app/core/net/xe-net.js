@@ -47,7 +47,7 @@
   }
 
   function isSessionError(error) {
-    return !!(error && error.portalError && /^(portal200001|aaa10002[78]|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|10002[78]|10008[0-9]|401|403)$/i.test(String(error.code || "")));
+    return !!(error && error.portalError && /^(portal10000[234]|portal10002[789]|portal100030|portal200001|aaa10002[789]|aaa100030|aaa10000[123]|aaa10008[0-9]|aaa10009[0-9]|10002[789]|100030|10008[0-9]|401|403)$/i.test(String(error.code || "")));
   }
 
   o.prototype.ensureSession = function (options) {

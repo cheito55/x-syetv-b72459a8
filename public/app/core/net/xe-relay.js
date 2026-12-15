@@ -231,7 +231,8 @@
     if (options.rotate) qs.push("rotate=1");
     var query = qs.length ? "?" + qs.join("&") : "";
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+    var ensureTimeoutMs = (options.exclude || options.rotate) ? 28000 : 20000;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ensureTimeoutMs) : null;
     var fetchOptions = {
       method: "GET",
       cache: "no-store",
