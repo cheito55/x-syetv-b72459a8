@@ -226,7 +226,10 @@
     options = options || {};
     var base = relayBase();
     if (!base || typeof fetchFn !== "function") return Promise.resolve(null);
-    var query = options.exclude ? "?exclude=" + encodeURIComponent(options.exclude) : "";
+    var qs = [];
+    if (options.exclude) qs.push("exclude=" + encodeURIComponent(options.exclude));
+    if (options.rotate) qs.push("rotate=1");
+    var query = qs.length ? "?" + qs.join("&") : "";
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
     var fetchOptions = {

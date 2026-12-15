@@ -55,10 +55,21 @@
     options = options || {};
     if (self._sessionPoolInflight) return self._sessionPoolInflight;
     var exclude = String(options.exclude || (self.device && self.device.store.get("xuper.invalidUserId")) || "");
-    self._sessionPoolInflight = Promise.resolve().then(function () {
-      return relay && relay.fetchFallbackSession ? relay.fetchFallbackSession(self._fetch, self.device, { exclude: exclude }) : null;
-    }).then(function (session) {
-      if (!session || !session.userId || !session.userToken || String(session.userToken).length < 16 || !session.sn || String(session.sn).length < 8 || session.sn === "imported" || String(session.userId) === exclude) {
+    var implicitExclude = !options.exclude && !!exclude; /* marca guardada de una sesión caída: no debe bloquear para siempre */
+    function usable(session) {
+      return !!(session && session.userId && session.userToken && String(session.userToken).length >= 16 && session.sn && String(session.sn).length >= 8 && session.sn !== "imported" && String(session.userId) !== exclude);
+    }
+    /* Reintenta antes de rendirse: arranque en frío del Worker, límite temporal o sesión repetida (rotate=1 pide otra del pool). */
+    function attempt(n) {
+      return Promise.resolve().then(function () {
+        return relay && relay.fetchFallbackSession ? relay.fetchFallbackSession(self._fetch, self.device, { exclude: exclude, rotate: n > 0 }) : null;
+      }).then(function (session) {
+        if (usable(session) || n >= 2 || !relay || !relay.fetchFallbackSession) return session;
+        return new Promise(function (resolve) { setTimeout(resolve, 1500 * (n + 1)); }).then(function () { return attempt(n + 1); });
+      });
+    }
+    self._sessionPoolInflight = attempt(0).then(function (session) {
+      if (!session || !session.userId || !session.userToken || String(session.userToken).length < 16 || !session.sn || String(session.sn).length < 8 || session.sn === "imported" || (String(session.userId) === exclude && !implicitExclude)) {
         throw new Error("No se recibió una nueva sesión válida del servicio de respaldo.");
       }
       if (!self.device || !self.device.adoptSession) throw new Error("No se encontró el dispositivo para aplicar la sesión.");
