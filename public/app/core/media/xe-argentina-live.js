@@ -1,7 +1,12 @@
-/* Cargador de canales en vivo protegidos en el Worker (ES5, sin URLs ni claves en el repo) */
+/* Cargador unificado de TV en vivo y Agenda Deportiva para X-SyEtv Worker v7.21.0 (ES5 compatible Tizen/webOS/Web) */
 (function (w) {
   "use strict";
+
   var LIVE_LIST_TTL_MS = 10 * 60 * 1000;
+  var SPORTS_TTL_MS = 5 * 60 * 1000;
+
+  var unifiedList = [];
+  var categoryList = [];
   var groups = { argentina: [], deportes: [] };
   var resolveCache = {};
   var waiters = [];
@@ -9,8 +14,9 @@
   var loadedTs = 0;
   var loading = false;
   var lastFailTs = 0;
-  var baseWaitTries = 0;
-  var baseWaitTimer = null;
+
+  var sportsEventsCache = [];
+  var sportsLoadedTs = 0;
 
   function relayBase() {
     try {
@@ -31,14 +37,6 @@
     return "";
   }
 
-  function fallbackLogo(channelOrName) {
-    if (channelOrName && typeof channelOrName === "object") {
-      if (channelOrName.fallbackLogo) return channelOrName.fallbackLogo;
-      return badgeUrl(channelOrName.name || channelOrName.channelCode || "TV");
-    }
-    return badgeUrl(channelOrName);
-  }
-
   function normalizeLogoUrl(rawLogo, name) {
     var s = String(rawLogo || "").replace(/^\s+|\s+$/g, "");
     if (!s) return badgeUrl(name);
@@ -46,12 +44,6 @@
     var nested = /^https?:\/\/(?:i\.)?postimg\.cc\/[^/]+\/(https?:\/\/.+)$/i.exec(s);
     if (nested) s = nested[1].replace(/^\s+|\s+$/g, "");
     return s || badgeUrl(name);
-  }
-
-  function normalizeGroupName(id) {
-    var s = String(id || "").toLowerCase();
-    if (s === "deportes" || s === "sports" || s === "76206") return "deportes";
-    return "argentina";
   }
 
   function normalizeChannel(ch, groupName) {
@@ -63,34 +55,24 @@
       }
     }
     var label = String(item.name || item.channelCode || "TV");
-    var badge = badgeUrl(label);
-    item.group = item.group || groupName || "argentina";
+    item.group = item.category || item.group || groupName || "argentina";
+    item.category = item.category || item.group || "argentina";
+    item.categoryLabel = item.categoryLabel || "TV en vivo";
     item.logo = normalizeLogoUrl(item.logo, label);
-    item.fallbackLogo = badge;
+    item.fallbackLogo = badgeUrl(label);
+    item.sources = Array.isArray(item.sources) ? item.sources : [];
     return item;
   }
 
-  function normalizeChannelList(list, groupName) {
-    var src = Array.isArray(list) ? list : [];
-    var out = [];
-    for (var i = 0; i < src.length; i++) {
-      out.push(normalizeChannel(src[i], groupName));
-    }
-    return out;
-  }
-
-  function copy(list) {
-    return (list || []).slice();
-  }
-
-  function httpGetJson(url, cb) {
+  function httpJson(method, url, body, cb) {
     var XHR = w.XMLHttpRequest || (typeof XMLHttpRequest !== "undefined" ? XMLHttpRequest : null);
     if (XHR) {
       try {
         var xhr = new XHR();
         var done = false;
-        xhr.open("GET", url, true);
+        xhr.open(method, url, true);
         xhr.timeout = 12000;
+        if (body) xhr.setRequestHeader("Content-Type", "application/json");
         xhr.onreadystatechange = function () {
           if (done || xhr.readyState !== 4) return;
           done = true;
@@ -110,81 +92,67 @@
         xhr.ontimeout = function () {
           if (!done) { done = true; cb(new Error("Tiempo de espera agotado"), null); }
         };
-        xhr.send(null);
+        xhr.send(body ? JSON.stringify(body) : null);
         return;
       } catch (_) {}
     }
     var fetchFn = w.fetch || (typeof fetch === "function" ? fetch : null);
     if (fetchFn) {
-      fetchFn(url, { method: "GET", cache: "no-store" }).then(function (r) {
+      var opts = { method: method, cache: "no-store" };
+      if (body) {
+        opts.headers = { "Content-Type": "application/json" };
+        opts.body = JSON.stringify(body);
+      }
+      fetchFn(url, opts).then(function (r) {
         if (!r || !r.ok) throw new Error("HTTP " + (r ? r.status : 0));
         return r.json();
-      }).then(function (j) {
-        cb(null, j);
-      }, function (err) {
+      }).then(function (data) {
+        cb(null, data);
+      }).catch(function (err) {
         cb(err || new Error("Error de red"), null);
       });
       return;
     }
-    cb(new Error("Sin transporte HTTP disponible"), null);
+    cb(new Error("Sin transporte HTTP"), null);
   }
 
   function flushWaiters() {
-    var q = waiters.slice();
-    waiters = [];
-    for (var i = 0; i < q.length; i++) {
-      try { q[i](); } catch (_) {}
+    var list = waiters.splice(0, waiters.length);
+    for (var i = 0; i < list.length; i++) {
+      try { list[i](unifiedList.slice()); } catch (_) {}
     }
   }
 
-  function isFresh() {
-    return !!(loaded && loadedTs && (Date.now() - loadedTs) < LIVE_LIST_TTL_MS);
-  }
-
-  function ensureLoaded(cb, forceReload) {
-    if (isFresh() && !forceReload) {
-      if (typeof cb === "function") cb();
-      return;
-    }
-    if (!forceReload && lastFailTs && (Date.now() - lastFailTs) < 4000) {
-      if (typeof cb === "function") cb();
+  function loadAll(cb, forceRefresh) {
+    var now = Date.now();
+    if (!forceRefresh && loaded && unifiedList.length && (now - loadedTs) < LIVE_LIST_TTL_MS) {
+      if (typeof cb === "function") cb(unifiedList.slice());
       return;
     }
     if (typeof cb === "function") waiters.push(cb);
-    if (loading && !forceReload) return;
-    var base = relayBase();
-    if (!base) {
-      if (typeof setTimeout === "function" && baseWaitTries < 15) {
-        baseWaitTries += 1;
-        if (!baseWaitTimer) {
-          baseWaitTimer = setTimeout(function () {
-            baseWaitTimer = null;
-            ensureLoaded(null, true);
-          }, 200);
-        }
-        return;
-      }
-      baseWaitTries = 0;
-      loading = false;
-      lastFailTs = Date.now();
+    if (loading) return;
+    if (!forceRefresh && lastFailTs && (now - lastFailTs) < 12000) {
       flushWaiters();
       return;
     }
-    baseWaitTries = 0;
+    var base = relayBase();
+    if (!base) {
+      lastFailTs = now;
+      flushWaiters();
+      return;
+    }
     loading = true;
-    httpGetJson(base + "/live/channels?group=all", function (err, json) {
+    var endpoint = base + "/live/channels?group=unified" + (forceRefresh ? "&refresh=1" : "");
+    httpJson("GET", endpoint, null, function (err, data) {
       loading = false;
-      if (!err && json && json.ok && json.groups) {
-        groups.argentina = normalizeChannelList(json.groups.argentina, "argentina");
-        groups.deportes = normalizeChannelList(json.groups.deportes, "deportes");
-        w.__ARG_CHANNELS = groups.argentina;
-        w.__DEPORTES_CHANNELS = groups.deportes;
+      if (!err && data && data.ok && Array.isArray(data.channels)) {
+        unifiedList = data.channels.map(function (c) { return normalizeChannel(c, c.category); });
+        categoryList = Array.isArray(data.categories) ? data.categories : [];
+        groups.argentina = unifiedList.filter(function (c) { return c.category !== "deportes" && c.category !== "latam"; });
+        groups.deportes = unifiedList.filter(function (c) { return c.category === "deportes"; });
         loaded = true;
         loadedTs = Date.now();
         lastFailTs = 0;
-        if (typeof w.__onXeArgentinaLiveLoaded === "function") {
-          try { w.__onXeArgentinaLiveLoaded(); } catch (_) {}
-        }
       } else {
         lastFailTs = Date.now();
       }
@@ -192,129 +160,88 @@
     });
   }
 
-  function get(id) {
-    var g = normalizeGroupName(id);
-    return copy(groups[g]);
+  function loadGroup(groupId, cb, forceRefresh) {
+    var g = String(groupId || "unified").toLowerCase();
+    loadAll(function (all) {
+      if (g === "all" || g === "unified" || g === "todos") return cb(all);
+      if (g === "76206" || g === "sports" || g === "deportes") {
+        return cb(all.filter(function (c) { return c.category === "deportes"; }));
+      }
+      if (g === "argentina") {
+        return cb(all.filter(function (c) { return c.category !== "deportes" && c.category !== "latam"; }));
+      }
+      return cb(all.filter(function (c) { return c.category === g; }));
+    }, forceRefresh);
   }
 
-  function loadGroup(id, cb) {
-    var g = normalizeGroupName(id);
-    ensureLoaded(function () {
-      if (typeof cb === "function") cb(get(g));
+  function resolve(code, cb, forceRefresh, sourceIndex) {
+    var c = String(code || "").replace(/^\s+|\s+$/g, "");
+    if (!c) return cb(new Error("Código inválido"), null);
+    var sIdx = (sourceIndex !== undefined && sourceIndex !== null && sourceIndex !== "") ? Number(sourceIndex) : -1;
+    var cacheKey = c + "::" + (sIdx >= 0 ? sIdx : "auto");
+    var now = Date.now();
+    if (!forceRefresh && resolveCache[cacheKey] && (now - resolveCache[cacheKey].ts) < 90000) {
+      return cb(null, resolveCache[cacheKey].data);
+    }
+    var base = relayBase();
+    if (!base) return cb(new Error("Sin relay configurado"), null);
+    var url = base + "/live/resolve?code=" + encodeURIComponent(c);
+    if (sIdx >= 0) url += "&sourceIndex=" + encodeURIComponent(String(sIdx));
+    httpJson("GET", url, null, function (err, data) {
+      if (err || !data || !data.ok) {
+        return cb(err || new Error((data && data.error) || "Canal no disponible"), null);
+      }
+      resolveCache[cacheKey] = { ts: Date.now(), data: data };
+      cb(null, data);
     });
   }
 
-  function normalizeResolvedPayload(json, cleanCode) {
-    var out = {};
-    var k;
-    if (json && typeof json === "object") {
-      for (k in json) {
-        if (Object.prototype.hasOwnProperty.call(json, k)) out[k] = json[k];
-      }
-    }
-    var playUrl = String(out.url || out.proxyPath || out.streamUrl || out.directUrl || "");
-    out.ok = true;
-    out.returnValue = true;
-    out.channelCode = String(out.channelCode || cleanCode);
-    out.url = playUrl;
-    out.proxyPath = String(out.proxyPath || playUrl);
-    out.directUrl = String(out.directUrl || "");
-    out.streamUrl = String(out.streamUrl || out.proxyPath || playUrl);
-    out.isDash = Boolean(out.isDash || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(out.directUrl || playUrl) || out.drmScheme);
-    out.isHls = Boolean(!out.isDash && (out.isHls || /\.m3u8(?:$|[?#])/i.test(out.directUrl || playUrl)));
-    out.drmScheme = String(out.drmScheme || "");
-    out.clearKeys = (out.clearKeys && typeof out.clearKeys === "object") ? out.clearKeys : undefined;
-    out.drmLicenseUri = String(out.drmLicenseUri || "");
-    out.referer = String(out.referer || "");
-    out.origin = String(out.origin || "");
-    out.userAgent = String(out.userAgent || "");
-    return out;
+  function reportHealth(streamUrl, ok) {
+    var base = relayBase();
+    if (!base || !streamUrl) return;
+    httpJson("POST", base + "/live/report-health", { url: streamUrl, ok: Boolean(ok) }, function () {});
   }
 
-  function resolve(code, cb, forceRefresh) {
-    var cleanCode = String(code || "").replace(/^\s+|\s+$/g, "");
-    var done = typeof cb === "function" ? cb : null;
-    var promise = null;
-    if (!done && typeof w.Promise === "function") {
-      promise = new w.Promise(function (res, rej) {
-        done = function (err, data) {
-          if (err) rej(err);
-          else res(data);
-        };
-      });
+  function loadSportsEvents(cb, forceRefresh) {
+    var now = Date.now();
+    if (!forceRefresh && sportsEventsCache.length && (now - sportsLoadedTs) < SPORTS_TTL_MS) {
+      return cb(null, sportsEventsCache.slice());
     }
-    if (!cleanCode) {
-      if (done) done(new Error("Falta identificador del canal"), null);
-      return promise;
-    }
-    if (forceRefresh) delete resolveCache[cleanCode];
-    var cached = resolveCache[cleanCode];
-    if (!forceRefresh && cached && (Date.now() - cached.ts) < 90000) {
-      if (done) done(null, cached.data);
-      return promise;
-    }
-    function attemptResolve(attemptNum) {
-      var base = relayBase();
-      if (!base) {
-        if (attemptNum === 0 && typeof setTimeout === "function") {
-          setTimeout(function () { attemptResolve(1); }, 250);
-          return;
-        }
-        if (done) done(new Error("Worker no configurado"), null);
-        return;
+    var base = relayBase();
+    if (!base) return cb(new Error("Sin relay configurado"), []);
+    var url = base + "/live/sports-events" + (forceRefresh ? "?refresh=1" : "");
+    httpJson("GET", url, null, function (err, data) {
+      if (err || !data || !data.ok || !Array.isArray(data.events)) {
+        return cb(err || new Error("No se pudo cargar la agenda deportiva"), []);
       }
-      var noCache = Boolean(forceRefresh || attemptNum > 0);
-      var reqUrl = base + "/live/resolve?code=" + encodeURIComponent(cleanCode) + (noCache ? "&_r=1" : "");
-      httpGetJson(reqUrl, function (err, json) {
-        if (!err && json && json.ok && (json.url || json.proxyPath || json.streamUrl || json.directUrl)) {
-          var normalized = normalizeResolvedPayload(json, cleanCode);
-          resolveCache[cleanCode] = { ts: Date.now(), data: normalized };
-          if (done) done(null, normalized);
-          return;
-        }
-        if (attemptNum < 1) {
-          attemptResolve(attemptNum + 1);
-          return;
-        }
-        delete resolveCache[cleanCode];
-        var msg = (json && json.error) || (err && err.message) || "Canal no disponible";
-        if (done) done(new Error(msg), null);
-      });
-    }
-    attemptResolve(0);
-    return promise;
+      sportsEventsCache = data.events;
+      sportsLoadedTs = Date.now();
+      cb(null, sportsEventsCache.slice());
+    });
   }
 
   w.XeArgentinaLive = {
+    load: function (cb) { return loadGroup("argentina", cb); },
     loadGroup: loadGroup,
-    whenReady: function (cb) { loadGroup("argentina", cb); },
-    whenAllReady: function (cb) {
-      ensureLoaded(function () {
-        if (typeof cb === "function") {
-          cb({
-            argentina: copy(groups.argentina),
-            deportes: copy(groups.deportes)
-          });
-        }
-      });
+    loadAll: loadAll,
+    getCategories: function () { return categoryList.slice(); },
+    getByCode: function (code) {
+      var c = String(code || "");
+      for (var i = 0; i < unifiedList.length; i++) {
+        if (unifiedList[i] && unifiedList[i].channelCode === c) return unifiedList[i];
+      }
+      return null;
     },
-    get: get,
     resolve: resolve,
-    badgeUrl: badgeUrl,
-    fallbackLogo: fallbackLogo,
-    reload: function (cb) {
-      loaded = false;
-      loadedTs = 0;
-      lastFailTs = 0;
-      baseWaitTries = 0;
-      ensureLoaded(cb, true);
-      return true;
+    reportHealth: reportHealth,
+    loadSportsEvents: loadSportsEvents,
+    fallbackLogo: function (chOrName) {
+      if (chOrName && typeof chOrName === "object") return chOrName.fallbackLogo || badgeUrl(chOrName.name || "TV");
+      return badgeUrl(chOrName);
     },
-    parse: function () { return copy(groups.argentina); },
-    channels: function () { return copy(groups.argentina); }
+    isSupportedChannelCode: function (code) {
+      var s = String(code || "");
+      return s.indexOf("ch-") === 0 || s.indexOf("arg-") === 0 || s.indexOf("dep-") === 0 || s.indexOf("yt-") === 0;
+    }
   };
-
-  if (typeof setTimeout === "function") {
-    setTimeout(function () { ensureLoaded(); }, 0);
-  }
 })(window);
