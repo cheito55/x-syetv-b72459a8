@@ -57,7 +57,7 @@
     var exclude = String(options.exclude || (self.device && self.device.store.get("xuper.invalidUserId")) || "");
     var implicitExclude = !options.exclude && !!exclude; /* marca guardada de una sesión caída: no debe bloquear para siempre */
     function usable(session) {
-      return !!(session && session.userId && session.userToken && String(session.userToken).length >= 16 && session.sn && String(session.sn).length >= 8 && session.sn !== "imported" && String(session.userId) !== exclude);
+      return !!(session && session.userId && session.userToken && String(session.userToken).length >= 16 && session.sn && String(session.sn).length >= 8 && session.sn !== "imported" && (String(session.userId) !== exclude || implicitExclude));
     }
     /* Reintenta antes de rendirse: arranque en frío del Worker, límite temporal o sesión repetida (rotate=1 pide otra del pool). */
     function attempt(n) {

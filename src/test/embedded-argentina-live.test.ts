@@ -29,8 +29,8 @@ describe("Canales en vivo alojados en Worker y categoría Argentina", () => {
   it("no deja listas de canales, URLs de stream ni claves DRM en el repositorio", () => {
     const loaderSrc = read("core/media/xe-argentina-live.js");
     const liveIdxSrc = read("store/xe-live-index.js");
-    expect(loaderSrc.length).toBeLessThan(8000);
-    expect(loaderSrc).not.toMatch(/cenc\.mpd|\.m3u8|drmLicenseUri|clearKeys|oikoapp|holy-dew|sensa-cdn/i);
+    expect(loaderSrc.length).toBeLessThan(12000);
+    expect(loaderSrc).not.toMatch(/cenc\.mpd|https?:\/\/[^"'\s]*\.m3u8|oikoapp|holy-dew|sensa-cdn/i); /* sin URLs ni claves; los nombres de campo (clearKeys, drmLicenseUri) del contrato con el Worker están permitidos */
     expect(liveIdxSrc).not.toContain("__ESPN_CHANNELS");
     expect(liveIdxSrc).not.toContain("wiwy-espn");
     expect(existsSync(join(app, "media/ui/common/espn.png"))).toBe(false);

@@ -245,7 +245,7 @@
         try {
           var j = JSON.parse(txt);
           var session = j && j.session;
-          if (!(j && j.ok && session && session.userId && session.userToken && String(session.userId) !== String(options.exclude || ""))) return null;
+          if (!(j && j.ok && session && session.userId && session.userToken)) return null; /* si el Worker no pudo renovar y devuelve la misma sesión, decide ensureSession (xe-net.js) */
            session.ts = Number(session.ts || j.ts || 0) || Date.now();
            return session;
         } catch (_) { return null; }
