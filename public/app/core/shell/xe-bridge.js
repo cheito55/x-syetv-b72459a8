@@ -9,12 +9,23 @@
   var channelCache = Object.create(null);
 
   function proxyImg(u, label) {
-    if (!u || !w.XuperRelay || !w.XuperRelay.imageUrl) return u;
-    var s = String(u);
-    if ((w.XuperRelay.isImgHostBlocked && w.XuperRelay.isImgHostBlocked(s)) || /^http:\/\//i.test(s)) {
-      return w.XuperRelay.imageUrl(s, label);
+    var relBase = (w.XuperRelay && typeof w.XuperRelay.relayBase === 'function') ? String(w.XuperRelay.relayBase() || '').replace(/\/+$/, '') : '';
+    var lbl = label ? String(label) : '';
+    if (!u) {
+      if (lbl && relBase) return relBase + '/img?badge=' + encodeURIComponent(lbl);
+      return u;
     }
-    return u;
+    var s = String(u).replace(/^\s+|\s+$/g, '');
+    if (s.indexOf('//') === 0) s = 'https:' + s;
+    if (!w.XuperRelay || !w.XuperRelay.imageUrl) return s;
+    if (relBase && s.indexOf(relBase + '/img') === 0) return s;
+    if (lbl && /^https?:\/\//i.test(s)) {
+      return w.XuperRelay.imageUrl(s, lbl);
+    }
+    if ((w.XuperRelay.isImgHostBlocked && w.XuperRelay.isImgHostBlocked(s)) || /^http:\/\//i.test(s)) {
+      return w.XuperRelay.imageUrl(s, lbl);
+    }
+    return s;
   }
 
   // Fallback automático por imagen: reintenta por /img con badge si falla o bloquea el host
@@ -467,14 +478,20 @@
         var c = list[i];
         if (!c || shouldHideAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
         channelCache[c.channelCode] = c;
+        var mInfo = detectBridgeCountryAndLanguage(c.name, c.categoryName || '');
+        var mCat = classifyLiveTheme(c.name, c.categoryName || '');
+        var mClean = cleanBridgeChannelDisplayName(c.name);
         chs.push({
           channelCode: c.channelCode,
           columnId: c.columnId || c.categoryId || 76182,
+          category: mCat,
           categoryName: c.categoryName || '',
+          country: mInfo.country,
+          language: mInfo.language,
           isAdult: isAdultChannel(c),
           index: c.channelNumber || (chs.length + 1),
-          name: c.name,
-          logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || ''),
+          name: mClean || c.name,
+          logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || '', mClean || c.name || ''),
           uhd: /fhd|uhd|4k/i.test(c.name || ''),
           fav: false,
           now: 'En vivo',
@@ -549,21 +566,32 @@
     }
   } catch(e) {}
 
+  function gatherAllLivePools() {
+    var pools = [];
+    if (w.__ARG_CHANNELS && w.__ARG_CHANNELS.length) pools.push(w.__ARG_CHANNELS);
+    if (w.__DEPORTES_CHANNELS && w.__DEPORTES_CHANNELS.length) pools.push(w.__DEPORTES_CHANNELS);
+    if (liveChannelsCache[76182] && liveChannelsCache[76182].length) pools.push(liveChannelsCache[76182]);
+    for (var ck in liveChannelsCache) {
+      if (Object.prototype.hasOwnProperty.call(liveChannelsCache, ck) && ck !== '76182' && Array.isArray(liveChannelsCache[ck])) {
+        pools.push(liveChannelsCache[ck]);
+      }
+    }
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.getAll === 'function') {
+      var workerAll = w.XeArgentinaLive.getAll();
+      if (Array.isArray(workerAll) && workerAll.length) pools.push(workerAll);
+    }
+    return pools;
+  }
+
   function findLocalDirectChannel(params) {
     if (!params) return null;
     var code = params.channelCode || '';
     var sUrl = params.streamUrl || params.url || '';
-    if (code && w.XeArgentinaLive && typeof w.XeArgentinaLive.getByCode === 'function') {
-      var byCode = w.XeArgentinaLive.getByCode(code);
-      if (byCode) return byCode;
-    }
-    var lists = [
-      w.__ARG_CHANNELS,
-      w.__DEPORTES_CHANNELS,
-      liveChannelsCache[76182]
-    ];
-    for (var l = 0; l < lists.length; l++) {
-      var arr = lists[l];
+    var key = params.name ? canonicalLiveKey(params.name) : '';
+    var pools = gatherAllLivePools();
+    var byKeyMatch = null;
+    for (var l = 0; l < pools.length; l++) {
+      var arr = pools[l];
       if (!Array.isArray(arr)) continue;
       for (var i = 0; i < arr.length; i++) {
         var item = arr[i];
@@ -571,11 +599,114 @@
         if ((code && item.channelCode === code) || (sUrl && (item.streamUrl === sUrl || item.url === sUrl))) {
           return item;
         }
+        if (!byKeyMatch && key && item.name && canonicalLiveKey(item.name) === key) {
+          byKeyMatch = item;
+        }
       }
     }
     if (code && channelCache[code]) return channelCache[code];
-    return null;
+    if (code && w.XeArgentinaLive && typeof w.XeArgentinaLive.getByCode === 'function') {
+      var byCode = w.XeArgentinaLive.getByCode(code);
+      if (byCode) return byCode;
+    }
+    return byKeyMatch;
   }
+
+  function collectSourcesForChannel(params) {
+    if (!params) return [];
+    var code = String(params.channelCode || '');
+    var key = params.name ? canonicalLiveKey(params.name) : '';
+    var out = [];
+    var seen = Object.create(null);
+
+    function pushSource(src, fallbackItem) {
+      if (!src || typeof src !== 'object') return;
+      var sUrl = String(src.url || src.streamUrl || '');
+      var sEmbed = String(src.embedUrl || '');
+      var dedup = src.isXuperPortal
+        ? ('xuper:' + String(src.channelCode || (fallbackItem && fallbackItem.channelCode) || key || code))
+        : (sUrl || sEmbed);
+      if (!dedup || seen[dedup]) return;
+      seen[dedup] = true;
+      var copy = {};
+      for (var p in src) {
+        if (Object.prototype.hasOwnProperty.call(src, p)) copy[p] = src[p];
+      }
+      if (!copy.country && fallbackItem && fallbackItem.country) copy.country = fallbackItem.country;
+      if (!copy.language && fallbackItem && fallbackItem.language) copy.language = fallbackItem.language;
+      if (!copy.language) copy.language = 'es';
+      out.push(copy);
+    }
+
+    function absorbItemSources(it) {
+      if (!it || typeof it !== 'object') return;
+      if (Array.isArray(it.liveAddressList) && it.liveAddressList.length) {
+        var pInfo = detectBridgeCountryAndLanguage(it.name || '', it.categoryName || '', it.country, it.language);
+        pushSource({
+          index: 0,
+          id: 'xuper-' + (key || String(it.channelCode || 'ch')) + '-1',
+          label: 'Xuper Host (Portal)',
+          provider: 'xuper',
+          quality: it.uhd ? '1080p' : 'HD',
+          kind: 'hls',
+          health: 'healthy',
+          country: it.country || pInfo.country,
+          language: it.language || pInfo.language || 'es',
+          isXuperPortal: true,
+          channelCode: it.channelCode,
+          liveAddressList: it.liveAddressList
+        }, it);
+      }
+      if (Array.isArray(it.sources) && it.sources.length) {
+        for (var si = 0; si < it.sources.length; si++) pushSource(it.sources[si], it);
+      } else if (it.streamUrl || it.url || it.embedUrl) {
+        pushSource({
+          index: out.length,
+          id: String(it.channelCode || key || 'src') + '-' + (out.length + 1),
+          label: it.providerLabel || it.provider || (it.isYoutube ? 'YouTube Live' : 'Señal Directa'),
+          provider: it.provider || (it.isYoutube ? 'youtube' : 'direct'),
+          url: it.streamUrl || it.url || '',
+          embedUrl: it.embedUrl || '',
+          quality: it.uhd ? '1080p' : 'HD',
+          kind: it.embedUrl ? 'youtube' : 'hls',
+          health: 'healthy',
+          country: it.country || 'LATAM',
+          language: it.language || 'es',
+          referer: it.referer || '',
+          origin: it.origin || '',
+          userAgent: it.userAgent || ''
+        }, it);
+      }
+    }
+
+    absorbItemSources(params);
+    var pools = gatherAllLivePools();
+    for (var l = 0; l < pools.length; l++) {
+      var arr = pools[l];
+      if (!Array.isArray(arr)) continue;
+      for (var i = 0; i < arr.length; i++) {
+        var it = arr[i];
+        if (!it) continue;
+        var sameCode = code && it.channelCode && String(it.channelCode) === code;
+        var sameKey = key && it.name && canonicalLiveKey(it.name) === key;
+        if (sameCode || sameKey) absorbItemSources(it);
+      }
+    }
+    if (code && channelCache[code]) absorbItemSources(channelCache[code]);
+
+    out.sort(function (a, b) {
+      var ap = a.isXuperPortal ? 1 : 0;
+      var bp = b.isXuperPortal ? 1 : 0;
+      if (ap !== bp) return bp - ap;
+      var al = (a.language || 'es') === 'es' ? 1 : 0;
+      var bl = (b.language || 'es') === 'es' ? 1 : 0;
+      if (al !== bl) return bl - al;
+      return 0;
+    });
+    for (var oi = 0; oi < out.length; oi++) out[oi].index = oi;
+    return out;
+  }
+  w.__xuperCollectSourcesForChannel = collectSourcesForChannel;
 
   var REMOVED_PORTAL_CATEGORIES = [
     'más popular', 'mas popular', 'full hd', 'hd+(265)', 'hd+ (265)',
@@ -596,8 +727,41 @@
     return false;
   }
 
+  function cleanBridgeChannelDisplayName(rawName) {
+    var n = String(rawName || '').replace(/\s+/g, ' ').trim();
+    n = n.replace(/\s*\|\s*(?:ar|arg|argentina|br|bra|brasil|brazil|mx|mex|mexico|co|col|colombia|cl|chl|chile|uy|uru|uruguay|pe|per|peru|ec|ecu|ecuador|es|esp|espana|españa|us|usa|uk|latam)\b.*$/i, '');
+    n = n.replace(/\s*\((?:argentina|brasil|brazil|brasileno|brasileño|mexico|méxico|colombia|chile|uruguay|peru|perú|ecuador|espana|españa|ee\.?uu\.?|usa|uk|portugal|latam|ar|br|mx|co|cl|uy|pe|ec|es|us)\)\s*$/i, '');
+    n = n.replace(/\[(?:geo-blocked|not 24\/7|hd|fhd|sd|ar|br|mx|co|cl|es|us)\]/gi, '');
+    return n.replace(/\s+/g, ' ').trim() || String(rawName || '').trim();
+  }
+
+  function detectBridgeCountryAndLanguage(rawName, hintCat, existingCountry, existingLang) {
+    var c = existingCountry ? String(existingCountry) : '';
+    var l = existingLang ? String(existingLang) : '';
+    var txt = stripBridgeAcc((rawName || '') + ' ' + (hintCat || ''));
+    if (!c) {
+      if (/\b(brasil|brazil|globo|band|sbt|record|sportv|premiere|combate)\b|\(\s*br\s*\)|\|\s*br\b/i.test(txt)) { c = 'Brasil'; l = l || 'pt'; }
+      else if (/\b(argentina|telefe|el trece|eltrece|tyc|tn|todo noticias|c5n|a24|ln\+|america tv|tv publica|el nueve|cronica|canal 26|pakapaka|encuentro|tectv|volver|ciudad magazine|el tres|rosario)\b|\(\s*ar\s*\)|\|\s*ar\b/i.test(txt)) { c = 'Argentina'; l = l || 'es'; }
+      else if (/\b(colombia|caracol|rcn|win sports)\b|\(\s*co\s*\)|\|\s*co\b/i.test(txt)) { c = 'Colombia'; l = l || 'es'; }
+      else if (/\b(mexico|televisa|tv azteca|las estrellas|tudn|canal 5)\b|\(\s*mx\s*\)|\|\s*mx\b/i.test(txt)) { c = 'México'; l = l || 'es'; }
+      else if (/\b(chile|mega|chv|chilevision|tvn)\b|\(\s*cl\s*\)|\|\s*cl\b/i.test(txt)) { c = 'Chile'; l = l || 'es'; }
+      else if (/\b(uruguay|vtv|teledoce|monte carlo)\b|\(\s*uy\s*\)|\|\s*uy\b/i.test(txt)) { c = 'Uruguay'; l = l || 'es'; }
+      else if (/\b(peru|america peru|latina|panamericana)\b|\(\s*pe\s*\)|\|\s*pe\b/i.test(txt)) { c = 'Perú'; l = l || 'es'; }
+      else if (/\b(ecuador|ecuavisa|teleamazonas)\b|\(\s*ec\s*\)|\|\s*ec\b/i.test(txt)) { c = 'Ecuador'; l = l || 'es'; }
+      else if (/\b(espana|rtve|la 1|la 2|antena 3|telecinco|cuatro|la sexta|dazn|movistar)\b|\(\s*es\s*\)|\|\s*es\b/i.test(txt)) { c = 'España'; l = l || 'es'; }
+      else if (/\b(estados unidos|usa|cbs|nbc|abc|fox news|bbc|sky sports)\b|\(\s*(?:us|uk|en)\s*\)/i.test(txt)) { c = 'EE.UU.'; l = l || 'en'; }
+      else { c = 'LATAM'; l = l || 'es'; }
+    }
+    if (!l) {
+      if (c === 'Brasil' || c === 'Portugal') l = 'pt';
+      else if (c === 'EE.UU.' || c === 'Reino Unido' || c === 'Internacional') l = 'en';
+      else l = 'es';
+    }
+    return { country: c, language: l };
+  }
+
   function canonicalLiveKey(rawName) {
-    var rawLow = stripBridgeAcc(rawName).replace(/\|.*$/, '').replace(/\[[^\]]*\]/g, '').trim();
+    var rawLow = stripBridgeAcc(rawName).replace(/\|.*$/, '').replace(/\[[^\]]*\]/g, '').replace(/\([^)]*\)/g, '').trim();
     var s = rawLow.replace(/\b(hd|fhd|uhd|4k|sd|tv|en vivo|live|oficial|latino|panregional|argentina|ar)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (/\brosario\b/.test(rawLow)) {
       if (/\btelefe\b/.test(s)) return 'teleferosario';
@@ -635,8 +799,8 @@
 
   function isWorkerLiveChannel(params, meta) {
     var code = String((params && params.channelCode) || (meta && meta.channelCode) || '');
-    if (meta && (meta.group || meta.category)) return true;
-    if (params && (params.group || params.category)) return true;
+    if (meta && (meta.group || meta.category) && (!meta.liveAddressList || !meta.liveAddressList.length)) return true;
+    if (params && (params.group || params.category) && (!params.liveAddressList || !params.liveAddressList.length)) return true;
     return /^(?:ch|arg|dep|yt)-/i.test(code);
   }
 
@@ -664,79 +828,158 @@
     cb([]);
   }
 
-  function mergeLiveChannelLists(primary, secondary) {
+  function mergeLiveChannelLists(portalList, complementaryList) {
     var byKey = {};
     var order = [];
-    var lists = [primary || [], secondary || []];
+    var lists = [portalList || [], complementaryList || []];
 
-    function absorb(ch, isSecondary) {
+    function buildPortalSource(ch, k, idx) {
+      var info = detectBridgeCountryAndLanguage(ch.name, ch.categoryName || ch.category, ch.country, ch.language);
+      return {
+        index: idx,
+        id: 'xuper-' + k + '-1',
+        label: 'Xuper Host (Portal)',
+        provider: 'xuper',
+        quality: ch.uhd ? '1080p' : 'HD',
+        kind: 'hls',
+        health: 'healthy',
+        country: info.country,
+        language: info.language || 'es',
+        isXuperPortal: true,
+        channelCode: ch.channelCode,
+        liveAddressList: ch.liveAddressList
+      };
+    }
+
+    function dedupSourcesList(srcs) {
+      var res = [];
+      var seenS = Object.create(null);
+      for (var s = 0; s < srcs.length; s++) {
+        var it = srcs[s];
+        if (!it || typeof it !== 'object') continue;
+        var keyS = it.isXuperPortal
+          ? ('xuper:' + String(it.channelCode || it.id || s))
+          : String(it.url || it.streamUrl || it.embedUrl || ('src:' + s));
+        if (seenS[keyS]) continue;
+        seenS[keyS] = true;
+        res.push(it);
+      }
+      res.sort(function (a, b) {
+        var ap = a.isXuperPortal ? 1 : 0;
+        var bp = b.isXuperPortal ? 1 : 0;
+        if (ap !== bp) return bp - ap;
+        var al = (a.language || 'es') === 'es' ? 1 : 0;
+        var bl = (b.language || 'es') === 'es' ? 1 : 0;
+        if (al !== bl) return bl - al;
+        return 0;
+      });
+      for (var r = 0; r < res.length; r++) res[r].index = r;
+      return res;
+    }
+
+    function absorb(ch) {
       if (!ch || !ch.name) return;
       var k = canonicalLiveKey(ch.name) || String(ch.channelCode || ch.name);
       var cat = classifyLiveTheme(ch.name, ch.category || ch.categoryName || ch.group);
+      var info = detectBridgeCountryAndLanguage(ch.name, ch.categoryName || ch.category, ch.country, ch.language);
+      var cleanName = cleanBridgeChannelDisplayName(ch.name);
+      var hasPortalStream = Array.isArray(ch.liveAddressList) && ch.liveAddressList.length > 0;
       var entry = byKey[k];
       if (!entry) {
         entry = {};
         for (var prop in ch) {
           if (Object.prototype.hasOwnProperty.call(ch, prop)) entry[prop] = ch[prop];
         }
+        entry.name = cleanName || ch.name;
         entry.category = ch.category || cat;
         entry.group = entry.category;
+        entry.country = ch.country || info.country;
+        entry.language = ch.language || info.language;
+        entry.logo = proxyImg(entry.logo || '', entry.name);
         entry.sources = Array.isArray(ch.sources) ? ch.sources.slice() : [];
-        if (!entry.sources.length && isSecondary && Array.isArray(ch.liveAddressList) && ch.liveAddressList.length) {
+        if (hasPortalStream) {
+          entry.sources.unshift(buildPortalSource(ch, k, 0));
+        } else if (!entry.sources.length && (ch.streamUrl || ch.url || ch.embedUrl)) {
           entry.sources.push({
             index: 0,
-            id: 'xuper-' + k + '-1',
-            label: 'Xuper Host (Portal)',
-            provider: 'xuper',
+            id: String(ch.channelCode || k) + '-1',
+            label: ch.providerLabel || ch.provider || 'Señal Directa',
+            provider: ch.provider || 'direct',
+            url: ch.streamUrl || ch.url || '',
+            embedUrl: ch.embedUrl || '',
             quality: ch.uhd ? '1080p' : 'HD',
-            kind: 'hls',
+            kind: ch.embedUrl ? 'youtube' : 'hls',
             health: 'healthy',
-            isXuperPortal: true,
-            channelCode: ch.channelCode,
-            liveAddressList: ch.liveAddressList
+            country: entry.country,
+            language: entry.language
           });
         }
+        entry.sources = dedupSourcesList(entry.sources);
         entry.sourceCount = entry.sources.length;
         byKey[k] = entry;
         order.push(entry);
         return;
       }
 
-      if (!entry.logo && ch.logo) entry.logo = ch.logo;
-      if (ch.uhd) entry.uhd = true;
-      if (Array.isArray(ch.liveAddressList) && ch.liveAddressList.length && (!entry.liveAddressList || !entry.liveAddressList.length)) {
+      if (hasPortalStream && (!Array.isArray(entry.liveAddressList) || !entry.liveAddressList.length)) {
         entry.liveAddressList = ch.liveAddressList.slice();
+        if (ch.channelCode) entry.channelCode = ch.channelCode;
+        delete entry.streamUrl;
+        delete entry.url;
+        entry.sources.unshift(buildPortalSource(ch, k, 0));
+      }
+      var hasRealEntryLogo = entry.logo && String(entry.logo).indexOf('/img?badge=') === -1;
+      var hasRealChLogo = ch.logo && String(ch.logo).indexOf('/img?badge=') === -1;
+      if ((!hasRealEntryLogo && hasRealChLogo) || (!entry.logo && ch.logo)) {
+        entry.logo = proxyImg(ch.logo, entry.name);
+      }
+      if (ch.uhd) entry.uhd = true;
+      if (entry.language !== 'es' && (ch.language === 'es' || info.language === 'es')) {
+        entry.language = 'es';
+        entry.country = ch.country || info.country;
       }
       if (Array.isArray(ch.sources) && ch.sources.length) {
         for (var si = 0; si < ch.sources.length; si++) {
           entry.sources.push(ch.sources[si]);
         }
-      } else if (isSecondary && Array.isArray(ch.liveAddressList) && ch.liveAddressList.length) {
+      } else if (!hasPortalStream && (ch.streamUrl || ch.url || ch.embedUrl)) {
         entry.sources.push({
           index: entry.sources.length,
-          id: 'xuper-' + k + '-' + (entry.sources.length + 1),
-          label: 'Xuper Host (Portal)',
-          provider: 'xuper',
+          id: String(ch.channelCode || k) + '-' + (entry.sources.length + 1),
+          label: ch.providerLabel || ch.provider || 'Señal Directa',
+          provider: ch.provider || 'direct',
+          url: ch.streamUrl || ch.url || '',
+          embedUrl: ch.embedUrl || '',
           quality: ch.uhd ? '1080p' : 'HD',
-          kind: 'hls',
+          kind: ch.embedUrl ? 'youtube' : 'hls',
           health: 'healthy',
-          isXuperPortal: true,
-          channelCode: ch.channelCode,
-          liveAddressList: ch.liveAddressList
+          country: ch.country || info.country,
+          language: ch.language || info.language
         });
       }
+      entry.sources = dedupSourcesList(entry.sources);
       entry.sourceCount = entry.sources.length;
     }
 
     for (var l = 0; l < lists.length; l++) {
       for (var i = 0; i < lists[l].length; i++) {
-        absorb(lists[l][i], l === 1);
+        absorb(lists[l][i]);
       }
     }
+    var spanishFirst = [];
+    var nonSpanish = [];
     for (var j = 0; j < order.length; j++) {
-      order[j].index = j + 1;
+      if ((order[j].language || 'es') === 'es') spanishFirst.push(order[j]);
+      else nonSpanish.push(order[j]);
     }
-    return order;
+    var finalOrder = spanishFirst.concat(nonSpanish);
+    for (var fIdx = 0; fIdx < finalOrder.length; fIdx++) {
+      finalOrder[fIdx].index = fIdx + 1;
+    }
+    if (w.XePlayerSources && typeof w.XePlayerSources.registerChannelList === 'function') {
+      try { w.XePlayerSources.registerChannelList(finalOrder); } catch (_) {}
+    }
+    return finalOrder;
   }
 
   function buildDirectLiveResponse(directStream, params, resolvedMeta) {
@@ -842,16 +1085,19 @@
 
     if (method === 'resolveLive') {
       var earlyMeta = findLocalDirectChannel(params);
+      var metaSrcs = collectSourcesForChannel(earlyMeta || params);
+      if (!metaSrcs.length && earlyMeta && Array.isArray(earlyMeta.sources)) metaSrcs = earlyMeta.sources.slice();
       var reqSrcIdx = params && params.sourceIndex;
       var hasExplicitSrcIdx = reqSrcIdx !== undefined && reqSrcIdx !== null && reqSrcIdx !== '';
-      var metaSrcs = earlyMeta && Array.isArray(earlyMeta.sources) ? earlyMeta.sources : [];
       var chosenSrc = hasExplicitSrcIdx && metaSrcs[Number(reqSrcIdx)] ? metaSrcs[Number(reqSrcIdx)] : null;
+      var hasPortalHost = (earlyMeta && Array.isArray(earlyMeta.liveAddressList) && earlyMeta.liveAddressList.length > 0) ||
+        (params && Array.isArray(params.liveAddressList) && params.liveAddressList.length > 0);
       var earlyDirect = (!hasExplicitSrcIdx)
-        ? ((params && (params.streamUrl || params.url)) || (earlyMeta && (earlyMeta.streamUrl || earlyMeta.url)) || '')
+        ? ((params && (params.streamUrl || params.url)) || (!hasPortalHost && earlyMeta && (earlyMeta.streamUrl || earlyMeta.url)) || '')
         : ((chosenSrc && !chosenSrc.isXuperPortal && (chosenSrc.url || chosenSrc.streamUrl)) || '');
 
-      if (chosenSrc && chosenSrc.isXuperPortal && (chosenSrc.liveAddressList || (earlyMeta && earlyMeta.liveAddressList))) {
-        // Usuario eligió manualmente la fuente del portal Xuper -> continúa hacia el flujo portal
+      if (params.forcePortal || (chosenSrc && chosenSrc.isXuperPortal && (chosenSrc.liveAddressList || hasPortalHost))) {
+        // Usuario eligió o priorizó la señal del portal Xuper -> continúa hacia el flujo portal manteniendo todas las fuentes
       } else if (earlyDirect && /^https?:\/\//i.test(earlyDirect)) {
         var earlyBuilt = buildDirectLiveResponse(earlyDirect, params, chosenSrc || earlyMeta);
         if (metaSrcs.length) {
@@ -863,9 +1109,10 @@
         }
         return deliverDirectLiveResult(earlyBuilt, params, earlyMeta || chosenSrc, callback);
       } else if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
-        return w.XeArgentinaLive.resolve(params.channelCode, function (rErr, rData) {
+        var workerTargetCode = (earlyMeta && isWorkerLiveChannel({}, earlyMeta) && earlyMeta.channelCode) || params.channelCode;
+        return w.XeArgentinaLive.resolve(workerTargetCode, function (rErr, rData) {
           if (rErr || !rData || !(rData.proxyPath || rData.url)) {
-            if (earlyMeta && earlyMeta.liveAddressList && earlyMeta.liveAddressList.length) {
+            if (hasPortalHost) {
               return;
             }
             return callback(rErr || new Error('Canal no disponible'), {
@@ -874,8 +1121,8 @@
             });
           }
           var built = buildDirectLiveResponse(rData.proxyPath || rData.url, params, rData);
-          var mergedSrcs = Array.isArray(rData.sources) ? rData.sources.slice() : metaSrcs.slice();
-          if (metaSrcs.length > mergedSrcs.length) mergedSrcs = metaSrcs.slice();
+          var mergedSrcs = metaSrcs.length ? metaSrcs.slice() : (Array.isArray(rData.sources) ? rData.sources.slice() : []);
+          if (Array.isArray(rData.sources) && rData.sources.length > mergedSrcs.length) mergedSrcs = rData.sources.slice();
           if (mergedSrcs.length) built.sources = mergedSrcs;
           if (rData.activeSourceIndex !== undefined) built.activeSourceIndex = rData.activeSourceIndex;
           else if (hasExplicitSrcIdx) built.activeSourceIndex = Number(reqSrcIdx);
@@ -970,15 +1217,33 @@
         }
         if (method === 'liveChannels') {
           var fbCol = params && params.columnId;
-          if (fbCol === 'argentina' || Number(fbCol) === 76206 || String(fbCol || '').toLowerCase() === 'deportes') {
-            return loadWorkerLiveGroup(fbCol, function (fbList) {
-              callback(null, { returnValue: true, channels: fbList || [] });
+          var fbColLower = String(fbCol || '').toLowerCase();
+          var fbThemes = ['argentina', 'deportes', 'cine', 'noticias', 'infantil', 'musica', 'cultura', 'latam'];
+          if (fbThemes.indexOf(fbColLower) !== -1 || Number(fbCol) === 76206 || Number(fbCol) === 76182) {
+            return loadWorkerLiveGroup(fbCol || 'unified', function (fbList) {
+              var mergedFb = mergeLiveChannelLists(getBundledChannels(), fbList || []);
+              if (fbThemes.indexOf(fbColLower) !== -1) {
+                mergedFb = mergedFb.filter(function (c) { return c.category === fbColLower || classifyLiveTheme(c.name, c.categoryName) === fbColLower; });
+              }
+              callback(null, { returnValue: true, channels: mergedFb });
             });
           }
-          return callback(null, { returnValue: true, channels: getBundledChannels() });
+          return callback(null, { returnValue: true, channels: mergeLiveChannelLists(getBundledChannels(), []) });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [
+            { id: 76182, name: 'Todos' },
+            { id: 'favorites', name: '⭐ Favoritos', isFavorite: true },
+            { id: 'sports-agenda', name: '⚽ Agenda Deportiva', isAgenda: true },
+            { id: 'argentina', name: 'Argentina' },
+            { id: 'deportes', name: 'Deportes' },
+            { id: 'cine', name: 'Cine y Series' },
+            { id: 'noticias', name: 'Noticias' },
+            { id: 'infantil', name: 'Infantil y Anime' },
+            { id: 'musica', name: 'Música' },
+            { id: 'cultura', name: 'Cultura y Doc' },
+            { id: 'latam', name: 'Latinoamérica' }
+          ] });
         }
         return setTimeout(function () {
           callback(new Error('CactusDirect no disponible'), { returnValue: false });
@@ -1617,16 +1882,34 @@
           var thematicCols = ['argentina', 'deportes', 'cine', 'noticias', 'infantil', 'musica', 'cultura', 'latam'];
           var colLower = String(colId).toLowerCase();
           if (thematicCols.indexOf(colLower) !== -1) {
-            return loadWorkerLiveGroup(colLower, function (localList) {
-              var cachedAll = liveChannelsCache[76182] || [];
+            var ensureMasterForTheme = (liveChannelsCache[76182] && liveChannelsCache[76182].length)
+              ? Promise.resolve(liveChannelsCache[76182])
+              : ((client && client.live)
+                  ? Promise.race([
+                      refreshMasterChannelCache(client, false).catch(function () { return []; }),
+                      new Promise(function (resolveT) { setTimeout(function () { resolveT(liveChannelsCache[76182] || []); }, 4500); })
+                    ])
+                  : Promise.resolve([]));
+            var workerThemePromise = new Promise(function (resolveW) {
+              loadWorkerLiveGroup(colLower, function (list) { resolveW(list || []); });
+            });
+            return Promise.all([ensureMasterForTheme, workerThemePromise]).then(function (themePair) {
+              var cachedAll = (themePair[0] && themePair[0].length) ? themePair[0] : (liveChannelsCache[76182] || []);
+              var localList = themePair[1] || [];
               var portalThemed = [];
               for (var pti = 0; pti < cachedAll.length; pti++) {
                 var pc = cachedAll[pti];
-                if (pc && (pc.category === colLower || classifyLiveTheme(pc.name, pc.categoryName) === colLower)) {
+                if (!pc) continue;
+                var pCat = classifyLiveTheme(pc.name, pc.categoryName || pc.category);
+                if (pc.category === colLower || pCat === colLower) {
                   portalThemed.push(pc);
                 }
               }
-              var combinedThemed = portalThemed.length ? mergeLiveChannelLists(localList || [], portalThemed) : (localList || []);
+              var combinedThemed = portalThemed.length
+                ? mergeLiveChannelLists(portalThemed, localList)
+                : mergeLiveChannelLists(localList, []);
+              liveChannelsCache[colLower] = combinedThemed;
+              liveChannelsCacheTs[colLower] = Date.now();
               callback(null, { returnValue: true, channels: combinedThemed });
             });
           }
@@ -1694,15 +1977,19 @@
                 channelCache[c.channelCode] = c;
                 var chIsAdult = Number(colId) === 76208 || isAdultChannel(c);
                 var themeCat = classifyLiveTheme(c.name, c.categoryName);
+                var clInfo = detectBridgeCountryAndLanguage(c.name, c.categoryName || '');
+                var cleanChName = cleanBridgeChannelDisplayName(c.name);
                 chs.push({
                   channelCode: c.channelCode,
                   columnId: Number(colId) || c.columnId || c.categoryId || null,
                   category: themeCat,
                   categoryName: c.categoryName || (Number(colId) === 76208 ? '18+ Adultos' : themeCat),
+                  country: clInfo.country,
+                  language: clInfo.language,
                   isAdult: chIsAdult,
                   index: c.channelNumber || (chs.length + 1),
-                  name: c.name,
-                  logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || '', c.name || ''),
+                  name: cleanChName || c.name,
+                  logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || '', cleanChName || c.name || ''),
                   uhd: /fhd|uhd|4k/i.test(c.name || ''),
                   fav: false,
                   now: 'En vivo',
@@ -1712,7 +1999,7 @@
                 });
               }
               if ((isDeportesCat || isTodosCat) && workerExtra.length) {
-                chs = mergeLiveChannelLists(workerExtra, chs);
+                chs = mergeLiveChannelLists(chs, workerExtra);
               } else if (chs.length) {
                 chs = mergeLiveChannelLists(chs, []);
               }
@@ -1937,16 +2224,34 @@
 
         if (method === 'resolveLive') {
           var localMatch1 = findLocalDirectChannel(params);
-          var directStream = params.streamUrl || params.url || (localMatch1 && (localMatch1.streamUrl || localMatch1.url)) || '';
-          if (directStream && /^https?:\/\//i.test(directStream)) {
-            return deliverDirectLiveResult(buildDirectLiveResponse(directStream, params, localMatch1), params, localMatch1, callback);
+          var allLiveSrcs = collectSourcesForChannel(localMatch1 || params);
+          var reqIdx2 = params && params.sourceIndex;
+          var hasIdx2 = reqIdx2 !== undefined && reqIdx2 !== null && reqIdx2 !== '';
+          var chosenSrc2 = hasIdx2 && allLiveSrcs[Number(reqIdx2)] ? allLiveSrcs[Number(reqIdx2)] : null;
+          var hasPortal1 = (localMatch1 && Array.isArray(localMatch1.liveAddressList) && localMatch1.liveAddressList.length > 0) ||
+            (params && Array.isArray(params.liveAddressList) && params.liveAddressList.length > 0);
+          var directStream = !hasIdx2
+            ? ((params.streamUrl || params.url) || (!hasPortal1 && localMatch1 && (localMatch1.streamUrl || localMatch1.url)) || '')
+            : ((chosenSrc2 && !chosenSrc2.isXuperPortal && (chosenSrc2.url || chosenSrc2.streamUrl)) || '');
+          if (!params.forcePortal && (!chosenSrc2 || !chosenSrc2.isXuperPortal) && directStream && /^https?:\/\//i.test(directStream)) {
+            var directBuilt2 = buildDirectLiveResponse(directStream, params, chosenSrc2 || localMatch1);
+            if (allLiveSrcs.length) {
+              directBuilt2.sources = allLiveSrcs;
+              directBuilt2.activeSourceIndex = hasIdx2 ? Number(reqIdx2) : 0;
+            }
+            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+              w.XePlayerSources.updateFromResolved(localMatch1 || params, directBuilt2);
+            }
+            return deliverDirectLiveResult(directBuilt2, params, localMatch1 || chosenSrc2, callback);
           }
           var tuneWithItem = function(chItem) {
             var metaPortal = findLocalDirectChannel(params) || chItem;
+            var portalSrcs = collectSourcesForChannel(metaPortal || chItem);
+            if (!portalSrcs.length) {
+              var pInfo = detectBridgeCountryAndLanguage(chItem.name || '', '', '', '');
+              portalSrcs = [{ label: 'Xuper Host (Portal)', provider: 'xuper', quality: 'HD', health: 'healthy', country: pInfo.country, language: pInfo.language || 'es', isXuperPortal: true, channelCode: chItem.channelCode, liveAddressList: chItem.liveAddressList }];
+            }
             if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
-              var portalSrcs = (metaPortal && Array.isArray(metaPortal.sources) && metaPortal.sources.length)
-                ? metaPortal.sources
-                : [{ label: 'Xuper Host (Portal)', provider: 'xuper', quality: 'HD', health: 'healthy', isXuperPortal: true }];
               w.XePlayerSources.updateFromResolved(metaPortal, { sources: portalSrcs, activeSourceIndex: (params && params.sourceIndex) || 0 });
             }
             var playStarted = Date.now();
@@ -2061,33 +2366,68 @@
         }
         if (method === 'liveChannels') {
           var fbCol = params && params.columnId;
-          if (fbCol === 'argentina' || Number(fbCol) === 76206 || String(fbCol || '').toLowerCase() === 'deportes') {
-            return loadWorkerLiveGroup(fbCol, function (fbList) {
-              callback(null, { returnValue: true, channels: fbList || [] });
+          var fbColLower = String(fbCol || '').toLowerCase();
+          var fbThemes = ['argentina', 'deportes', 'cine', 'noticias', 'infantil', 'musica', 'cultura', 'latam'];
+          if (fbThemes.indexOf(fbColLower) !== -1 || Number(fbCol) === 76206 || Number(fbCol) === 76182) {
+            return loadWorkerLiveGroup(fbCol || 'unified', function (fbList) {
+              var mergedFb = mergeLiveChannelLists(getBundledChannels(), fbList || []);
+              if (fbThemes.indexOf(fbColLower) !== -1) {
+                mergedFb = mergedFb.filter(function (c) { return c.category === fbColLower || classifyLiveTheme(c.name, c.categoryName) === fbColLower; });
+              }
+              callback(null, { returnValue: true, channels: mergedFb });
             });
           }
-          return callback(null, { returnValue: true, channels: getBundledChannels() });
+          return callback(null, { returnValue: true, channels: mergeLiveChannelLists(getBundledChannels(), []) });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [
+            { id: 76182, name: 'Todos' },
+            { id: 'favorites', name: '⭐ Favoritos', isFavorite: true },
+            { id: 'sports-agenda', name: '⚽ Agenda Deportiva', isAgenda: true },
+            { id: 'argentina', name: 'Argentina' },
+            { id: 'deportes', name: 'Deportes' },
+            { id: 'cine', name: 'Cine y Series' },
+            { id: 'noticias', name: 'Noticias' },
+            { id: 'infantil', name: 'Infantil y Anime' },
+            { id: 'musica', name: 'Música' },
+            { id: 'cultura', name: 'Cultura y Doc' },
+            { id: 'latam', name: 'Latinoamérica' }
+          ] });
         }
         if (method === 'resolveLive') {
-          /* Canales con enlace directo (Argentina, Deportes): no necesitan la sesión del portal */
+          /* Canales con enlace directo (Argentina, Deportes, m3u.cl): no necesitan la sesión del portal */
           var localMatch2 = findLocalDirectChannel(params);
+          var fbSrcs = collectSourcesForChannel(localMatch2 || params);
           var directFb = (params && (params.streamUrl || params.url)) || (localMatch2 && (localMatch2.streamUrl || localMatch2.url)) || '';
           if (directFb && /^https?:\/\//i.test(directFb)) {
-            return deliverDirectLiveResult(buildDirectLiveResponse(directFb, params, localMatch2), params, localMatch2, callback);
+            var fbBuilt = buildDirectLiveResponse(directFb, params, localMatch2);
+            if (fbSrcs.length) {
+              fbBuilt.sources = fbSrcs;
+              fbBuilt.activeSourceIndex = (params && params.sourceIndex) || 0;
+            }
+            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+              w.XePlayerSources.updateFromResolved(localMatch2 || params, fbBuilt);
+            }
+            return deliverDirectLiveResult(fbBuilt, params, localMatch2, callback);
           }
           if (isWorkerLiveChannel(params, localMatch2) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
-            return w.XeArgentinaLive.resolve(params.channelCode, function (rErr2, rData2) {
+            var fbCode = (localMatch2 && isWorkerLiveChannel({}, localMatch2) && localMatch2.channelCode) || params.channelCode;
+            return w.XeArgentinaLive.resolve(fbCode, function (rErr2, rData2) {
               if (rErr2 || !rData2 || !(rData2.proxyPath || rData2.url)) {
                 return callback(rErr2 || new Error('Canal no disponible'), {
                   returnValue: false,
                   errorText: String((rErr2 && rErr2.message) || 'Canal no disponible')
                 });
               }
-              return deliverDirectLiveResult(buildDirectLiveResponse(rData2.proxyPath || rData2.url, params, rData2), params, localMatch2 || rData2, callback);
-            }, params.forceRefresh === true);
+              var fbBuilt2 = buildDirectLiveResponse(rData2.proxyPath || rData2.url, params, rData2);
+              var mergedFbSrcs = fbSrcs.length ? fbSrcs : (Array.isArray(rData2.sources) ? rData2.sources : []);
+              if (mergedFbSrcs.length) fbBuilt2.sources = mergedFbSrcs;
+              if (rData2.activeSourceIndex !== undefined) fbBuilt2.activeSourceIndex = rData2.activeSourceIndex;
+              if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+                w.XePlayerSources.updateFromResolved(localMatch2 || params, fbBuilt2);
+              }
+              return deliverDirectLiveResult(fbBuilt2, params, localMatch2 || rData2, callback);
+            }, params.forceRefresh === true, params && params.sourceIndex);
           }
         }
         callback(err, { returnValue: false, errorText: String(err && err.message || err) });

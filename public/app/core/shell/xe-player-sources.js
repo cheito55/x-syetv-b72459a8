@@ -1,4 +1,4 @@
-/* Selector in-player de "Fuentes" y panel de Agenda Deportiva clickeable para X-SyEtv
+/* Selector in-player de "Fuentes", etiquetas de país en canales y panel de Agenda Deportiva para X-SyEtv
  * Ubicación en repo: public/app/core/shell/xe-player-sources.js
  * Estilo alineado con xe-theme.css (#090c1c, #0ea5e9, #38bdf8, #f5a623)
  */
@@ -10,19 +10,22 @@
   var activeChannel = null;
   var activeSources = [];
   var activeSourceIndex = 0;
+  var countryRegistry = {};
+  var decorateScheduled = false;
 
   function ensureStyles() {
     if (d.getElementById("xe-sources-style")) return;
     var style = d.createElement("style");
     style.id = "xe-sources-style";
     style.textContent = [
-      ".xe-sources-drawer{position:fixed;right:24px;bottom:146px;z-index:820;width:360px;max-width:calc(100vw - 32px);max-height:58vh;overflow-y:auto;background:rgba(9,12,28,0.96);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:14px;color:#ffffff;display:none;box-shadow:0 18px 46px rgba(0,0,0,0.72);font-family:Roboto,'Helvetica Neue',Arial,sans-serif;}",
+      ".xe-ch-country{font-size:0.74em;font-weight:400;opacity:0.72;margin-left:5px;color:#cbd5e1;white-space:nowrap;}",
+      ".xe-sources-drawer{position:fixed;right:24px;bottom:146px;z-index:820;width:390px;max-width:calc(100vw - 32px);max-height:60vh;overflow-y:auto;background:rgba(9,12,28,0.96);backdrop-filter:blur(10px);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:14px;color:#ffffff;display:none;box-shadow:0 18px 46px rgba(0,0,0,0.72);font-family:Roboto,'Helvetica Neue',Arial,sans-serif;}",
       ".xe-sources-drawer.is-open{display:block;}",
       ".xe-sources-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;font-weight:700;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:8px;color:#38bdf8;}",
-      ".xe-src-btn{width:100%;text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px;margin-bottom:6px;color:#cbd5e1;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px;}",
+      ".xe-src-btn{width:100%;text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px;margin-bottom:6px;color:#cbd5e1;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;}",
       ".xe-src-btn:hover,.xe-src-btn:focus{background:rgba(14,165,233,0.22);color:#ffffff;outline:none;}",
       ".xe-src-btn.is-active{background:linear-gradient(135deg,#0ea5e9 0%,#2563eb 100%);border-color:#38bdf8;color:#ffffff;font-weight:700;}",
-      ".xe-src-meta{color:#94a3b8;font-size:11px;margin-left:8px;white-space:nowrap;}",
+      ".xe-src-meta{color:#94a3b8;font-size:11px;margin-left:6px;white-space:nowrap;}",
       ".xe-src-btn.is-active .xe-src-meta{color:#e0f2fe;}",
       ".xe-agenda-overlay{position:fixed;inset:0;z-index:780;background:rgba(8,12,18,0.94);backdrop-filter:blur(12px);display:none;flex-direction:column;padding:24px;color:#fff;font-family:Roboto,'Helvetica Neue',Arial,sans-serif;}",
       ".xe-agenda-overlay.is-open{display:flex;}",
@@ -35,6 +38,79 @@
       ".xe-agenda-ch-btn:hover,.xe-agenda-ch-btn:focus{filter:brightness(1.12);outline:none;}"
     ].join("");
     d.head.appendChild(style);
+  }
+
+  function normNameKey(name) {
+    var s = String(name || "");
+    if (s.normalize) s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return s.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, "").replace(/\b(hd|fhd|uhd|4k|sd|tv)\b/g, " ").replace(/[^a-z0-9+]+/g, "");
+  }
+
+  function registerChannelCountry(ch) {
+    if (!ch || !ch.name) return;
+    var country = ch.country || (ch.primarySource && ch.primarySource.country) || "";
+    if (!country) return;
+    countryRegistry[normNameKey(ch.name)] = country;
+    if (ch.channelCode) countryRegistry["code:" + String(ch.channelCode)] = country;
+  }
+
+  function registerChannelList(list) {
+    if (!Array.isArray(list)) return;
+    for (var i = 0; i < list.length; i++) registerChannelCountry(list[i]);
+    scheduleDecorateCountryBadges();
+  }
+
+  function lookupCountryForName(name, code) {
+    if (code && countryRegistry["code:" + String(code)]) return countryRegistry["code:" + String(code)];
+    var k = normNameKey(name);
+    if (k && countryRegistry[k]) return countryRegistry[k];
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.findByCodeOrName === "function") {
+      var found = w.XeArgentinaLive.findByCodeOrName(code || "", name || "");
+      if (found && found.country) {
+        countryRegistry[k] = found.country;
+        return found.country;
+      }
+    }
+    return "";
+  }
+
+  function decorateElementWithCountry(el, fallbackCountry) {
+    if (!el || el.querySelector(".xe-ch-country")) return;
+    var rawText = (el.textContent || "").replace(/^\s+|\s+$/g, "");
+    if (!rawText || /\([^)]{2,24}\)\s*$/.test(rawText)) return;
+    var country = fallbackCountry || lookupCountryForName(rawText);
+    if (!country) return;
+    var span = d.createElement("span");
+    span.className = "xe-ch-country";
+    span.textContent = "(" + country + ")";
+    el.appendChild(span);
+  }
+
+  function decorateCountryBadges() {
+    decorateScheduled = false;
+    var cur = w.__xuperCurrentLiveChannel;
+    if (cur) registerChannelCountry(cur);
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.getAll === "function") {
+      var all = w.XeArgentinaLive.getAll();
+      for (var ai = 0; ai < all.length; ai++) registerChannelCountry(all[ai]);
+    }
+    var listNodes = d.querySelectorAll(".live-row .row-name, .pc-row .pc-ch-name");
+    for (var i = 0; i < listNodes.length; i++) {
+      decorateElementWithCountry(listNodes[i], "");
+    }
+    var piName = d.querySelector(".player-infobar .pi-name");
+    if (piName) {
+      var piCountry = (activeSources[activeSourceIndex] && activeSources[activeSourceIndex].country) || (cur && cur.country) || "";
+      var existing = piName.querySelector(".xe-ch-country");
+      if (existing && piCountry) existing.textContent = "(" + piCountry + ")";
+      else decorateElementWithCountry(piName, piCountry);
+    }
+  }
+
+  function scheduleDecorateCountryBadges() {
+    if (decorateScheduled) return;
+    decorateScheduled = true;
+    setTimeout(decorateCountryBadges, 60);
   }
 
   function ensureTouchBarButton() {
@@ -69,6 +145,15 @@
     return drawerEl;
   }
 
+  function gatherBestSourcesForChannel(ch) {
+    if (!ch) return [];
+    if (w.__xuperCollectSourcesForChannel && typeof w.__xuperCollectSourcesForChannel === "function") {
+      var collected = w.__xuperCollectSourcesForChannel(ch);
+      if (Array.isArray(collected) && collected.length) return collected;
+    }
+    return Array.isArray(ch.sources) ? ch.sources : [];
+  }
+
   function renderDrawer() {
     var el = ensureDrawer();
     var chName = (activeChannel && activeChannel.name) || "Canal en vivo";
@@ -80,9 +165,11 @@
         var s = activeSources[i];
         var isCur = i === activeSourceIndex;
         var statusTxt = s.health === "healthy" ? "Estable" : (s.health === "failed" ? "Caída" : "Lista");
+        var langTxt = s.language === "es" ? "Español" : (s.language === "pt" ? "Portugués" : (s.language === "en" ? "Inglés" : ""));
+        var countryPart = s.country ? (" (" + String(s.country).replace(/</g, "&lt;") + ")") : "";
         html += '<button type="button" class="xe-src-btn' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
-        html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + '</span>';
-        html += '<span class="xe-src-meta">' + String(s.quality || "HD") + ' · ' + statusTxt + '</span>';
+        html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + countryPart + '</span>';
+        html += '<span class="xe-src-meta">' + (langTxt ? langTxt + " · " : "") + String(s.quality || "HD") + ' · ' + statusTxt + '</span>';
         html += '</button>';
       }
     }
@@ -97,26 +184,65 @@
     }
   }
 
+  function refreshActiveChannel() {
+    var cur = w.__xuperCurrentLiveChannel || activeChannel;
+    if (!cur) return;
+    activeChannel = cur;
+    var merged = gatherBestSourcesForChannel(cur);
+    if (merged.length >= activeSources.length) activeSources = merged;
+    var btn = d.getElementById("ptb-btn-sources");
+    if (btn) btn.textContent = activeSources.length > 1 ? ("Fuentes (" + activeSources.length + ")") : "Fuentes";
+    if (drawerEl && drawerEl.classList.contains("is-open")) renderDrawer();
+    scheduleDecorateCountryBadges();
+  }
+
   function toggleDrawer() {
     var el = ensureDrawer();
-    activeChannel = w.__xuperCurrentLiveChannel || activeChannel;
-    if (activeChannel && Array.isArray(activeChannel.sources) && !activeSources.length) {
-      activeSources = activeChannel.sources;
-    }
+    refreshActiveChannel();
     renderDrawer();
     el.classList.toggle("is-open");
+  }
+
+  function applyResolvedPlayback(res) {
+    if (!res) return;
+    var playUrl = res.proxyPath || res.url || "";
+    if (!playUrl) return;
+    if (res.isYoutube && w.XeYouTube && typeof w.XeYouTube.show === "function") {
+      w.XeYouTube.show(d.getElementById("screen-player"), d.getElementById("player-video"), res);
+    } else if (typeof w.pn === "function") {
+      w.pn(playUrl);
+    } else {
+      var v = d.getElementById("player-video");
+      if (v) { v.src = playUrl; v.play && v.play(); }
+    }
   }
 
   function selectSource(idx) {
     if (!activeChannel) return;
     activeSourceIndex = idx;
+    var chosen = activeSources[idx] || null;
     renderDrawer();
+    scheduleDecorateCountryBadges();
+    if (chosen && !chosen.isXuperPortal && (chosen.embedUrl || chosen.url)) {
+      applyResolvedPlayback({
+        url: chosen.url || chosen.embedUrl,
+        proxyPath: chosen.url || chosen.embedUrl,
+        embedUrl: chosen.embedUrl || "",
+        isYoutube: chosen.kind === "youtube" || Boolean(chosen.embedUrl),
+        referer: chosen.referer || "",
+        origin: chosen.origin || "",
+        userAgent: chosen.userAgent || ""
+      });
+      if (drawerEl) drawerEl.classList.remove("is-open");
+      return;
+    }
     var targetObj = {
-      channelCode: activeChannel.channelCode,
+      channelCode: (chosen && chosen.channelCode) || activeChannel.channelCode,
       name: activeChannel.name,
-      liveAddressList: activeChannel.liveAddressList,
+      liveAddressList: (chosen && chosen.liveAddressList) || activeChannel.liveAddressList,
       sources: activeSources,
       sourceIndex: idx,
+      forcePortal: Boolean(chosen && chosen.isXuperPortal),
       forceRefresh: true
     };
     if (w.webOS && w.webOS.service && typeof w.webOS.service.request === "function") {
@@ -124,31 +250,19 @@
         method: "resolveLive",
         parameters: targetObj,
         onSuccess: function (res) {
-          if (!res || !(res.proxyPath || res.url)) return;
-          if (Array.isArray(res.sources)) activeSources = res.sources;
+          if (res && Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
           renderDrawer();
-          if (res.isYoutube && w.XeYouTube && typeof w.XeYouTube.show === "function") {
-            w.XeYouTube.show(d.getElementById("screen-player"), d.getElementById("player-video"), res);
-          } else if (typeof w.pn === "function") {
-            w.pn(res.proxyPath || res.url);
-          } else {
-            var v = d.getElementById("player-video");
-            if (v) { v.src = res.proxyPath || res.url; v.play && v.play(); }
-          }
+          applyResolvedPlayback(res);
+          if (drawerEl) drawerEl.classList.remove("is-open");
         }
       });
     } else if (w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === "function") {
       w.XeArgentinaLive.resolve(activeChannel.channelCode, function (err, res) {
-        if (err || !res || !(res.proxyPath || res.url)) return;
-        if (Array.isArray(res.sources)) activeSources = res.sources;
+        if (err || !res) return;
+        if (Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
         renderDrawer();
-        var v = d.getElementById("player-video");
-        if (res.isYoutube && w.XeYouTube && typeof w.XeYouTube.show === "function") {
-          w.XeYouTube.show(d.getElementById("screen-player"), v, res);
-        } else if (v) {
-          v.src = res.proxyPath || res.url;
-          v.play && v.play();
-        }
+        applyResolvedPlayback(res);
+        if (drawerEl) drawerEl.classList.remove("is-open");
       }, true, idx);
     }
   }
@@ -229,7 +343,7 @@
       if (!found) return;
       w.__xuperCurrentLiveChannel = found;
       activeChannel = found;
-      activeSources = found.sources || [];
+      activeSources = gatherBestSourcesForChannel(found);
       activeSourceIndex = 0;
       openPlayerScreenIfNeeded(found);
       ensureTouchBarButton();
@@ -250,12 +364,36 @@
     }, true);
   }
 
+  function hookYouTubeAndObservers() {
+    if (w.XeYouTube && typeof w.XeYouTube.show === "function" && !w.XeYouTube.__xeWrapped) {
+      var origShow = w.XeYouTube.show;
+      w.XeYouTube.show = function (sp, pv, chObj) {
+        try {
+          if (chObj) updateFromResolved(chObj, chObj);
+        } catch (_) {}
+        return origShow.apply(this, arguments);
+      };
+      w.XeYouTube.__xeWrapped = true;
+    }
+    if (typeof w.MutationObserver === "function" && d.body) {
+      var obs = new w.MutationObserver(function () { scheduleDecorateCountryBadges(); });
+      obs.observe(d.body, { childList: true, subtree: true });
+    }
+  }
+
   function updateFromResolved(channelObj, resolvedPayload) {
     ensureTouchBarButton();
-    if (channelObj) activeChannel = channelObj;
-    if (resolvedPayload && Array.isArray(resolvedPayload.sources)) {
+    if (channelObj) {
+      activeChannel = channelObj;
+      registerChannelCountry(channelObj);
+    }
+    var collected = gatherBestSourcesForChannel(channelObj || activeChannel);
+    if (resolvedPayload && Array.isArray(resolvedPayload.sources) && resolvedPayload.sources.length >= collected.length) {
       activeSources = resolvedPayload.sources;
       activeSourceIndex = Number(resolvedPayload.activeSourceIndex || 0);
+    } else if (collected.length) {
+      activeSources = collected;
+      activeSourceIndex = Number((resolvedPayload && resolvedPayload.activeSourceIndex) || 0);
     } else if (channelObj && Array.isArray(channelObj.sources)) {
       activeSources = channelObj.sources;
       activeSourceIndex = 0;
@@ -263,10 +401,18 @@
     var btn = d.getElementById("ptb-btn-sources");
     if (btn) btn.textContent = activeSources.length > 1 ? ("Fuentes (" + activeSources.length + ")") : "Fuentes";
     if (drawerEl && drawerEl.classList.contains("is-open")) renderDrawer();
+    scheduleDecorateCountryBadges();
   }
 
   w.XePlayerSources = {
-    init: function () { ensureTouchBarButton(); hookCategoryAgendaClicks(); },
+    init: function () {
+      ensureTouchBarButton();
+      hookCategoryAgendaClicks();
+      hookYouTubeAndObservers();
+      scheduleDecorateCountryBadges();
+    },
+    registerChannelList: registerChannelList,
+    refreshActiveChannel: refreshActiveChannel,
     updateFromResolved: updateFromResolved,
     selectSource: selectSource,
     toggle: toggleDrawer,
