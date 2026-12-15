@@ -9,14 +9,10 @@
   var waiters = [];
   var resolveCache = {};
   var groups = {
-    argentina: [],
-    sensa: [],
-    deportes: []
+    argentina: []
   };
 
   w.__ARG_CHANNELS = groups.argentina;
-  w.__SENSA_ARG_CHANNELS = groups.sensa;
-  w.__SPORTS_ARG_CHANNELS = groups.deportes;
 
   function trimSlash(u) {
     return String(u || "").replace(/\/+$/, "");
@@ -90,13 +86,6 @@
       out.push(normalizeChannel(src[i], groupName));
     }
     return out;
-  }
-
-  function normGroup(id) {
-    var s = String(id || "").toLowerCase();
-    if (s === "sensa" || s === "sensa-argentina") return "sensa";
-    if (s === "deportes" || s === "sports" || s === "xsy_deportes") return "deportes";
-    return "argentina";
   }
 
   function copy(list) {
@@ -194,11 +183,7 @@
       loading = false;
       if (!err && json && json.ok && json.groups) {
         groups.argentina = normalizeChannelList(json.groups.argentina, "argentina");
-        groups.sensa = normalizeChannelList(json.groups.sensa, "sensa");
-        groups.deportes = normalizeChannelList(json.groups.deportes, "deportes");
         w.__ARG_CHANNELS = groups.argentina;
-        w.__SENSA_ARG_CHANNELS = groups.sensa;
-        w.__SPORTS_ARG_CHANNELS = groups.deportes;
         loaded = true;
         lastFailTs = 0;
         if (typeof w.__onXeArgentinaLiveLoaded === "function") {
@@ -212,7 +197,7 @@
   }
 
   function get(id) {
-    return copy(groups[normGroup(id)]);
+    return id === "argentina" || !id ? copy(groups.argentina) : [];
   }
 
   function loadGroup(id, cb) {
@@ -308,16 +293,10 @@
   w.XeArgentinaLive = {
     loadGroup: loadGroup,
     whenReady: function (cb) { loadGroup("argentina", cb); },
-    whenSensaReady: function (cb) { loadGroup("sensa", cb); },
-    whenSportsReady: function (cb) { loadGroup("deportes", cb); },
     whenAllReady: function (cb) {
       ensureLoaded(function () {
         if (typeof cb === "function") {
-          cb({
-            argentina: copy(groups.argentina),
-            sensa: copy(groups.sensa),
-            deportes: copy(groups.deportes)
-          });
+          cb({ argentina: copy(groups.argentina) });
         }
       });
     },

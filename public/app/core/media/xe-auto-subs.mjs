@@ -10,8 +10,8 @@
  */
 
 const MODEL_ID = "onnx-community/whisper-tiny";
-const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v5:";
-const IMDB_CACHE_PREFIX = "xsyetv-imdb-v3:";
+const MODEL_CACHE_PREFIX = "xsyetv-auto-subs-v6:";
+const IMDB_CACHE_PREFIX = "xsyetv-imdb-v4:";
 const LEGACY_CACHE_PREFIXES = ["xsyetv-auto-subs-v4:", "xsyetv-auto-subs-v3:", "xsyetv-auto-subs-v2:", "xsyetv-auto-subs-v1:", "xsyetv-imdb-v2:", "xsyetv-imdb-v1:"];
 const IMDB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const SUBTITLE_CACHE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
