@@ -375,5 +375,17 @@
     refreshing = null;
   }
   setInterval(function () { if (client) client.session.ensure().catch(function () {}); }, 60000);
+  var lastResumeCheck = 0;
+  function resumeCheck() {
+    var now = Date.now();
+    if (!client || now - lastResumeCheck < 5000) return;
+    lastResumeCheck = now;
+    client.session.ensure().catch(function () {});
+  }
+  try {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) resumeCheck(); });
+    w.addEventListener('online', resumeCheck);
+    w.addEventListener('pageshow', resumeCheck);
+  } catch (e) {}
   w.CactusDirect = {http:http,connect:connect,request:handle,reset:resetClient,probeOwnSession:probeOwnSession,version:'2.0.19'};
 })(window);
