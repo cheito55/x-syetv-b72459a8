@@ -1,4 +1,4 @@
-/* Cargador unificado de TV en vivo y Agenda Deportiva para X-SyEtv Worker v7.21.0 (ES5 compatible Tizen/webOS/Web) */
+/* Cargador complementario de TV en vivo y Agenda Deportiva para X-SyEtv Worker v7.21.0 (ES5 compatible Tizen/webOS/Web) */
 (function (w) {
   "use strict";
 
@@ -43,7 +43,42 @@
     if (s.indexOf("//") === 0) s = "https:" + s;
     var nested = /^https?:\/\/(?:i\.)?postimg\.cc\/[^/]+\/(https?:\/\/.+)$/i.exec(s);
     if (nested) s = nested[1].replace(/^\s+|\s+$/g, "");
+    var base = relayBase();
+    if (base && /^https?:\/\//i.test(s) && s.indexOf(base + "/img") !== 0) {
+      return base + "/img?url=" + encodeURIComponent(s) + "&label=" + encodeURIComponent(String(name || "TV"));
+    }
     return s || badgeUrl(name);
+  }
+
+  function stripAcc(s) {
+    var str = String(s || "");
+    if (str.normalize) str = str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return str.toLowerCase();
+  }
+
+  function canonicalKey(rawName) {
+    var rawLow = stripAcc(rawName).replace(/\|.*$/, "").replace(/\[[^\]]*\]/g, "").replace(/\([^)]*\)/g, "").trim();
+    var s = rawLow.replace(/\b(hd|fhd|uhd|4k|sd|tv|en vivo|live|oficial|latino|panregional|argentina|ar)\b/g, " ").replace(/\s+/g, " ").trim();
+    if (/\brosario\b/.test(rawLow)) {
+      if (/\btelefe\b/.test(s)) return "teleferosario";
+      if (/\b(el tres|canal 3|lt83)\b/.test(s)) return "eltresrosario";
+      if (/\bsomos\b/.test(s)) return "somosrosario";
+    }
+    if (/^(?:el\s*trece|eltrece|canal\s*13)$/.test(s) || /\beltrece\b|\bel trece\b/.test(rawLow)) return "eltrece";
+    if (/^(?:telefe|canal\s*11)$/.test(s)) return "telefe";
+    if (/^(?:america(?:\s*2)?|america\s*tv)$/.test(s)) return "americatv";
+    if (/^(?:el\s*nueve|el\s*9|canal\s*9)$/.test(s)) return "elnueve";
+    if (/^(?:tv\s*publica|canal\s*7|tvp)$/.test(s)) return "tvpublica";
+    if (/^(?:tn|todo noticias)$/.test(s)) return "tn";
+    if (/^espn\s*2$/.test(s)) return "espn2";
+    if (/^espn\s*3$/.test(s)) return "espn3";
+    if (/^espn\s*4$/.test(s)) return "espn4";
+    if (/^espn\s*(?:1)?$/.test(s)) return "espn";
+    if (/^tyc\s*sports?$/.test(s)) return "tycsports";
+    if (/^hbo\s*(?:1)?$/.test(s)) return "hbo";
+    if (/^hbo\s*2$/.test(s)) return "hbo2";
+    if (/^hbo\s*plus$/.test(s)) return "hboplus";
+    return s.replace(/[^a-z0-9+]+/g, "") || rawLow.replace(/[^a-z0-9+]+/g, "");
   }
 
   function normalizeChannel(ch, groupName) {
@@ -58,6 +93,8 @@
     item.group = item.category || item.group || groupName || "argentina";
     item.category = item.category || item.group || "argentina";
     item.categoryLabel = item.categoryLabel || "TV en vivo";
+    item.country = item.country || (item.primarySource && item.primarySource.country) || "LATAM";
+    item.language = item.language || (item.primarySource && item.primarySource.language) || "es";
     item.logo = normalizeLogoUrl(item.logo, label);
     item.fallbackLogo = badgeUrl(label);
     item.sources = Array.isArray(item.sources) ? item.sources : [];
@@ -153,6 +190,9 @@
         loaded = true;
         loadedTs = Date.now();
         lastFailTs = 0;
+        if (w.XePlayerSources && typeof w.XePlayerSources.refreshActiveChannel === "function") {
+          try { w.XePlayerSources.refreshActiveChannel(); } catch (_) {}
+        }
       } else {
         lastFailTs = Date.now();
       }
@@ -172,6 +212,18 @@
       }
       return cb(all.filter(function (c) { return c.category === g; }));
     }, forceRefresh);
+  }
+
+  function findByCodeOrName(code, name) {
+    var c = String(code || "");
+    var k = name ? canonicalKey(name) : "";
+    for (var i = 0; i < unifiedList.length; i++) {
+      var item = unifiedList[i];
+      if (!item) continue;
+      if (c && item.channelCode === c) return item;
+      if (k && canonicalKey(item.name) === k) return item;
+    }
+    return null;
   }
 
   function resolve(code, cb, forceRefresh, sourceIndex) {
@@ -224,14 +276,11 @@
     load: function (cb) { return loadGroup("argentina", cb); },
     loadGroup: loadGroup,
     loadAll: loadAll,
+    getAll: function () { return unifiedList.slice(); },
     getCategories: function () { return categoryList.slice(); },
-    getByCode: function (code) {
-      var c = String(code || "");
-      for (var i = 0; i < unifiedList.length; i++) {
-        if (unifiedList[i] && unifiedList[i].channelCode === c) return unifiedList[i];
-      }
-      return null;
-    },
+    getByCode: function (code) { return findByCodeOrName(code, ""); },
+    findByCodeOrName: findByCodeOrName,
+    canonicalKey: canonicalKey,
     resolve: resolve,
     reportHealth: reportHealth,
     loadSportsEvents: loadSportsEvents,
@@ -244,4 +293,6 @@
       return s.indexOf("ch-") === 0 || s.indexOf("arg-") === 0 || s.indexOf("dep-") === 0 || s.indexOf("yt-") === 0;
     }
   };
+
+  setTimeout(function () { loadAll(function () {}, false); }, 400);
 })(window);
