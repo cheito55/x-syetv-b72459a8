@@ -616,8 +616,10 @@ div, section, span { outline: none; }
 .live-row .row-icon {
   width: 100.5px; height: 100.5px;  /* 67dp */
   border-radius: 19.5px;            /* 13dp */
-  background: transparent !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   background-size: contain;
+  padding: 6px;
+  box-sizing: border-box;
   -ms-flex-negative: 0;
   flex-shrink: 0;
   display: flex;
@@ -5670,6 +5672,7 @@ html.xe-mobile .live-info {
   display: flex;
   align-items: center;
   gap: 8px;
+  overflow: visible !important;
   background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0) 100%);
 }
 html.xe-mobile .live-info .live-play-btn,
@@ -5715,6 +5718,28 @@ html.xe-mobile .live-info .live-fullscreen {
   background-size: 20px 20px;
   flex-shrink: 0;
   cursor: pointer;
+}
+html.xe-mobile .live-info .live-sources-btn {
+  position: absolute !important;
+  right: 8px !important;
+  bottom: 44px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #38bdf8 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  z-index: 16 !important;
+  cursor: pointer !important;
+}
+html.xe-mobile .live-info .live-sources-btn svg {
+  width: 17px !important;
+  height: 17px !important;
+  display: block !important;
 }
 html.xe-mobile #mobile-live-panel {
   display: flex !important;
@@ -10204,6 +10229,29 @@ html:not(.xe-mobile) .live-info .live-fullscreen {
   background-repeat: no-repeat !important;
   background-size: 34px 34px !important;
 }
+html:not(.xe-mobile) .live-info .live-sources-btn {
+  position: absolute !important;
+  top: auto !important;
+  right: 58px !important;
+  bottom: 58px !important;
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+  background: rgba(15, 23, 42, 0.84) !important;
+  color: #38bdf8 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  z-index: 16 !important;
+  cursor: pointer !important;
+}
+html:not(.xe-mobile) .live-info .live-sources-btn svg {
+  width: 20px !important;
+  height: 20px !important;
+  display: block !important;
+}
 
 /* En TV, bajar ligeramente toda la zona de reproducción y el listado para
    separarlos del encabezado y mantenerlos dentro del área visible. */
@@ -11849,6 +11897,17 @@ html.xe-device-tv #screen-home .live-info .live-fullscreen svg {
   width: 22px !important;
   height: 22px !important;
 }
+html.xe-device-tv #screen-home .live-info .live-sources-btn {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 54px !important;
+  width: 36px !important;
+  height: 36px !important;
+}
+html.xe-device-tv #screen-home .live-info .live-sources-btn svg {
+  width: 19px !important;
+  height: 19px !important;
+}
 
 /* TV/PC · Canal maximizado: botones abajo, debajo de la barra del canal (como en películas). */
 html.xe-device-tv #screen-player:not(.is-vod):not(.is-mini) .player-touch-bar,
@@ -12493,6 +12552,17 @@ html.xe-device-pc #screen-home .live-info .live-fullscreen svg {
   width: 22px !important;
   height: 22px !important;
 }
+html.xe-device-pc #screen-home .live-info .live-sources-btn {
+  left: auto !important;
+  right: 12px !important;
+  bottom: 54px !important;
+  width: 36px !important;
+  height: 36px !important;
+}
+html.xe-device-pc #screen-home .live-info .live-sources-btn svg {
+  width: 19px !important;
+  height: 19px !important;
+}
 html.xe-device-pc .live-prompt-select,
 html.xe-device-pc .live-info .live-mute-btn,
 html.xe-device-pc #xuper-live-unmute-btn,
@@ -13125,11 +13195,248 @@ html.xe-mobile .live-main.live-controls-hidden .live-info,
 html.xe-mobile .live-main.live-controls-hidden .live-play-btn,
 html.xe-mobile .live-main.live-controls-hidden .live-mute-btn,
 html.xe-mobile .live-main.live-controls-hidden .live-fullscreen,
+html.xe-mobile .live-main.live-controls-hidden .live-sources-btn,
 html.xe-mobile .live-main.live-controls-hidden .live-channel {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* ===== Agenda Deportiva integrada: en PC/TV dentro de .live-main; en Móvil en .live-list ===== */
+#screen-home .live-main.has-inline-agenda .live-info,
+#screen-home .live-main.has-inline-agenda .live-prompt-select,
+#screen-home .live-main.has-inline-agenda .live-preview-status {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+#screen-home .live-main .xe-inline-agenda {
+  position: absolute;
+  inset: 0;
+  z-index: 24;
+  background: rgba(7, 11, 20, 0.96);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.xe-agenda-inline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.xe-agenda-inline-close {
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.xe-agenda-inline-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.xe-agenda-inline-foot {
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+.xe-agenda-inner-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.xe-agenda-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.xe-agenda-sub {
+  font-size: 14px;
+  color: #94a3b8;
+}
+.xe-agenda-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.xe-agenda-filter {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.xe-agenda-filter.is-active,
+.xe-agenda-filter.is-focused {
+  background: #2563eb;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+.xe-agenda-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.xe-agenda-day {
+  margin: 6px 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f5a623;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.xe-agenda-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.xe-agenda-card.is-live {
+  border-color: rgba(239, 68, 68, 0.55);
+}
+.xe-agenda-time {
+  min-width: 72px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #38bdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.xe-agenda-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.xe-agenda-main {
+  flex: 1;
+  min-width: 0;
+}
+.xe-agenda-match {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.xe-agenda-comp {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #94a3b8;
+}
+.xe-agenda-channels {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.xe-agenda-ch-btn,
+.xe-agenda-ch-tag {
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.xe-agenda-ch-btn {
+  border: 1px solid rgba(56, 189, 248, 0.48);
+  background: rgba(14, 116, 144, 0.35);
+  color: #e0f2fe;
+  cursor: pointer;
+}
+.xe-agenda-ch-btn.is-focused {
+  background: #2563eb;
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+.xe-agenda-ch-tag {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.72);
+  color: #94a3b8;
+}
+.xe-agenda-empty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 15px;
+  color: #cbd5e1;
+}
+html.xe-mobile #screen-home .live-list .xe-list-agenda {
+  padding: 10px 10px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-title {
+  font-size: 16px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-sub {
+  font-size: 12px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-card {
+  padding: 8px 10px;
+  gap: 10px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-time {
+  min-width: 52px;
+  font-size: 13px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-match {
+  font-size: 14px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-comp {
+  font-size: 11px;
+}
+html.xe-mobile #screen-home .live-list .xe-agenda-ch-btn,
+html.xe-mobile #screen-home .live-list .xe-agenda-ch-tag,
+html.xe-mobile #screen-home .live-list .xe-agenda-filter {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+/* Buscador: los canales en vivo muestran el logo completo (sin zoom) y una etiqueta "Canal en Vivo" */
+.search-cell .poster.is-live-ch { background: #0f172a; }
+.search-cell .poster.is-live-ch .p-img,
+html.xe-mobile .search-cell .poster.is-live-ch .p-img {
+  -o-object-fit: contain !important;
+  object-fit: contain !important;
+  box-sizing: border-box !important;
+  padding: 24px 24px 84px !important;
+  background-color: #0f172a !important;
+}
+.search-cell .poster.is-live-ch .p-title { bottom: 40px; }
+.search-cell .poster.is-live-ch .p-live-tag {
+  position: absolute;
+  left: 0; right: 0; bottom: 12px;
+  text-align: center;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #93c5fd;
+  pointer-events: none;
+  z-index: 5;
+}
+html.xe-mobile .search-cell .poster.is-live-ch .p-img { padding: 10px 10px 46px !important; }
+html.xe-mobile .search-cell .poster.is-live-ch .p-title { bottom: 22px !important; }
+html.xe-mobile .search-cell .poster.is-live-ch .p-live-tag { bottom: 6px; font-size: 10px; line-height: 14px; }
 
 /* ===== TV: ninguna capa del mini reproductor ni del cargador usa recorte ovalado ===== */
 html.xe-device-tv .live-main,
@@ -13663,33 +13970,6 @@ html.xe-device-pc .carousel-section .carousel-track {
   html.xe-device-pc #screen-player .player-touch-bar .ptb-btn.ptb-max { margin-right: 0 !important; }
 }
 
-/* Buscador: los canales en vivo muestran el logo completo (sin zoom) y una etiqueta "Canal en Vivo" */
-.search-cell .poster.is-live-ch { background: #0f172a; }
-.search-cell .poster.is-live-ch .p-img,
-html.xe-mobile .search-cell .poster.is-live-ch .p-img {
-  -o-object-fit: contain !important;
-  object-fit: contain !important;
-  box-sizing: border-box !important;
-  padding: 24px 24px 84px !important;
-  background-color: #0f172a !important;
-}
-.search-cell .poster.is-live-ch .p-title { bottom: 40px; }
-.search-cell .poster.is-live-ch .p-live-tag {
-  position: absolute;
-  left: 0; right: 0; bottom: 12px;
-  text-align: center;
-  font-size: 17px;
-  line-height: 22px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  color: #93c5fd;
-  pointer-events: none;
-  z-index: 5;
-}
-html.xe-mobile .search-cell .poster.is-live-ch .p-img { padding: 10px 10px 46px !important; }
-html.xe-mobile .search-cell .poster.is-live-ch .p-title { bottom: 22px !important; }
-html.xe-mobile .search-cell .poster.is-live-ch .p-live-tag { bottom: 6px; font-size: 10px; line-height: 14px; }
 
 /* =============================================================================
    Navegadores viejos (Samsung Tizen 5.5 = Chromium 69; también Chromium < 88)
