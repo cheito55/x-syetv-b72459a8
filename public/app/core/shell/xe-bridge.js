@@ -553,7 +553,7 @@
     if (!params) return null;
     var code = params.channelCode || '';
     var sUrl = params.streamUrl || params.url || '';
-    var lists = [w.__ARG_CHANNELS, w.__SENSA_ARG_CHANNELS, w.__SPORTS_ARG_CHANNELS];
+    var lists = [w.__ARG_CHANNELS];
     for (var l = 0; l < lists.length; l++) {
       var arr = lists[l];
       if (!Array.isArray(arr)) continue;
@@ -573,11 +573,11 @@
     var code = String((params && params.channelCode) || (meta && meta.channelCode) || '');
     if (meta && meta.group) return true;
     if (params && params.group) return true;
-    return /^(?:arg|sensa|dep|sports)-/i.test(code);
+    return /^(?:arg|yt)-/i.test(code);
   }
 
   function loadWorkerLiveGroup(colId, cb) {
-    var grp = colId === 'sensa-argentina' ? 'sensa' : (colId === 'xsy_deportes' ? 'deportes' : 'argentina');
+    var grp = 'argentina';
     if (w.XeArgentinaLive && typeof w.XeArgentinaLive.loadGroup === 'function') {
       return w.XeArgentinaLive.loadGroup(grp, function (list) {
         cb((list || []).slice());
@@ -585,7 +585,7 @@
     }
     var arr = w.XeArgentinaLive && w.XeArgentinaLive.get
       ? w.XeArgentinaLive.get(grp)
-      : (grp === 'sensa' ? w.__SENSA_ARG_CHANNELS : (grp === 'deportes' ? w.__SPORTS_ARG_CHANNELS : w.__ARG_CHANNELS));
+      : w.__ARG_CHANNELS;
     cb((arr || []).slice());
   }
 
@@ -793,7 +793,7 @@
         }
         if (method === 'liveChannels') {
           var fbCol = params && params.columnId;
-          if (fbCol === 'argentina' || fbCol === 'sensa-argentina' || fbCol === 'xsy_deportes') {
+          if (fbCol === 'argentina') {
             return loadWorkerLiveGroup(fbCol, function (fbList) {
               callback(null, { returnValue: true, channels: fbList || [] });
             });
@@ -801,7 +801,7 @@
           return callback(null, { returnValue: true, channels: getBundledChannels() });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 'sensa-argentina', name: 'Sensa Argentina' }, { id: 'xsy_deportes', name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
         }
         return setTimeout(function () {
           callback(new Error('CactusDirect no disponible'), { returnValue: false });
@@ -1437,7 +1437,7 @@
 
         if (method === 'liveChannels') {
           var colId = params.columnId || 76182;
-          if (colId === 'argentina' || colId === 'sensa-argentina' || colId === 'xsy_deportes') {
+          if (colId === 'argentina') {
             return loadWorkerLiveGroup(colId, function (localList) {
               callback(null, { returnValue: true, channels: (localList && localList.length) ? localList : [] });
             });
@@ -1450,8 +1450,6 @@
               if (Array.isArray(favCodes) && favCodes.length > 0) {
                 var pool = (liveChannelsCache[76182] && liveChannelsCache[76182].length) ? liveChannelsCache[76182] : getBundledChannels();
                 if (w.__ARG_CHANNELS && w.__ARG_CHANNELS.length) pool = pool.concat(w.__ARG_CHANNELS);
-                if (w.__SENSA_ARG_CHANNELS && w.__SENSA_ARG_CHANNELS.length) pool = pool.concat(w.__SENSA_ARG_CHANNELS);
-                if (w.__SPORTS_ARG_CHANNELS && w.__SPORTS_ARG_CHANNELS.length) pool = pool.concat(w.__SPORTS_ARG_CHANNELS);
                 for (var f = 0; f < pool.length; f++) {
                   var pch = pool[f];
                   if (favCodes.indexOf(pch.channelCode || pch.name) !== -1 || pch.fav) {
@@ -1563,15 +1561,13 @@
             categories.push({ id: 76182, name: 'Todos' });
             categories.push({ id: 'favorites', name: '⭐ Favoritos', isFavorite: true });
             categories.push({ id: 'argentina', name: 'Argentina' });
-            categories.push({ id: 'sensa-argentina', name: 'Sensa Argentina' });
-            categories.push({ id: 'xsy_deportes', name: 'Deportes' });
             var pushCat = function(rawCol, idx) {
               var rawId = rawCol && (rawCol.columnId || rawCol.id);
               if (!rawId) return;
               var colId = Number(rawId);
               if (seenCatIds[String(rawId)]) return;
               var cName = rawCol.name || rawCol.title || ('Categoría ' + (idx + 1));
-              if (cName === 'ChannelList' || colId === 76182 || /espn|deportes/i.test(cName)) return;
+              if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName)) return;
               var isAdultC = colId === 76208 || /18\+|\+18|adult|xxx|er[oó]t/i.test(cName);
               if (isAdultC && !adultOnCat) return;
               if (isAdultC) hasAdultCat = true;
@@ -1595,8 +1591,7 @@
               { id: 76182, name: 'Todos' },
               { id: 'favorites', name: '⭐ Favoritos', isFavorite: true },
               { id: 'argentina', name: 'Argentina' },
-              { id: 'sensa-argentina', name: 'Sensa Argentina' },
-              { id: 'xsy_deportes', name: 'Deportes' },
+              { id: 76206, name: 'Deportes' },
               { id: 76205, name: 'Cine y Series' },
               { id: 79146, name: 'Infantil' },
               { id: 76188, name: 'Colombia' },
@@ -1840,7 +1835,7 @@
         }
         if (method === 'liveChannels') {
           var fbCol = params && params.columnId;
-          if (fbCol === 'argentina' || fbCol === 'sensa-argentina' || fbCol === 'xsy_deportes') {
+          if (fbCol === 'argentina') {
             return loadWorkerLiveGroup(fbCol, function (fbList) {
               callback(null, { returnValue: true, channels: fbList || [] });
             });
@@ -1848,7 +1843,7 @@
           return callback(null, { returnValue: true, channels: getBundledChannels() });
         }
         if (method === 'liveCategories') {
-          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 'sensa-argentina', name: 'Sensa Argentina' }, { id: 'xsy_deportes', name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
+          return callback(null, { returnValue: true, categories: [{ id: 76182, name: 'Todos' }, { id: 'favorites', name: '⭐ Favoritos', isFavorite: true }, { id: 'argentina', name: 'Argentina' }, { id: 76206, name: 'Deportes' }, { id: 76205, name: 'Cine y Series' }] });
         }
         if (method === 'resolveLive') {
           /* Canales con enlace directo (Argentina, Sensa, Deportes): no necesitan la sesión del portal */

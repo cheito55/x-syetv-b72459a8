@@ -425,6 +425,8 @@
   function tryNext(why) {
     clearStall();
     if (fb.switching || !fb.chain) return;
+    var pv = byId("player-video");
+    if (!pv || !pv.getAttribute("src")) return; /* reproductor cerrado: no revivir el audio */
     var item = okruItem();
     var v = byId("player-video");
     if (!item || !v) return;
@@ -435,6 +437,7 @@
     try { t = v.currentTime || 0; } catch (e) {}
     setTimeout(function () {
       fb.switching = false;
+      if (!v.getAttribute("src") || item !== okruItem()) return;
       fb.idx += 1;
       var src = fb.chain[fb.idx];
       var url = wrapRelay(src.url);
@@ -467,6 +470,18 @@
     v.addEventListener("error", function () { if (okruItem()) tryNext("error"); }, false);
     v.addEventListener("loadstart", function () { if (okruItem()) armStall(); }, false);
     v.addEventListener("playing", clearStall, false);
+    /* MP4 que se corta: 3 pausas por falta de datos en 90 s => bajar a la calidad siguiente (solo en automática) */
+    var waits = [], seekAt = 0;
+    v.addEventListener("seeking", function () { seekAt = Date.now(); }, false);
+    v.addEventListener("loadstart", function () { waits = []; }, false);
+    v.addEventListener("waiting", function () {
+      var cur = fb.chain && fb.chain[fb.idx], next = fb.chain && fb.chain[fb.idx + 1], now = Date.now();
+      if (!okruItem() || parseInt(w.__xuperVodRes, 10) || !cur || cur.hls || !next || next.hls) return;
+      if (rankOf(next.label) >= rankOf(cur.label) || now - seekAt < 6000 || (v.currentTime || 0) < 5) return;
+      waits = waits.filter(function (t) { return now - t < 90000; });
+      waits.push(now);
+      if (waits.length >= 3) { waits = []; tryNext("cortes"); }
+    }, false);
     v.addEventListener("timeupdate", function () { if ((v.currentTime || 0) > 0.2) clearStall(); }, false);
     v.addEventListener("loadedmetadata", function () {
       if (!okruItem() || !fb.resume) return;
