@@ -137,6 +137,51 @@ function xeStartBoostSilenceWatchdog(graph){
     }
   },450);
 }
+/* Limitador suave: deja intacto todo hasta 0.8 y redondea los picos sin llegar a recortar */
+function xeCreateBoostLimiter(ctx){
+  if(typeof ctx.createWaveShaper!=="function"||typeof Float32Array==="undefined")return null;
+  try{
+    var n=4097,curve=new Float32Array(n),knee=0.8,room=0.19;
+    for(var i=0;i<n;i++){
+      var x=i*2/(n-1)-1,a=Math.abs(x);
+      var y=a<=knee?a:knee+room*(1-Math.exp(-(a-knee)/room));
+      curve[i]=x<0?-y:y;
+    }
+    var node=ctx.createWaveShaper();
+    node.curve=curve;
+    return node;
+  }catch(_){return null;}
+}
+function xeSetBoostGain(g,value,smooth){
+  var p=g.gain.gain;
+  if(smooth&&typeof p.setTargetAtTime==="function"){
+    try{p.setTargetAtTime(value,g.context.currentTime||0,0.03);return;}catch(_){}
+  }
+  try{if(typeof p.cancelScheduledValues==="function")p.cancelScheduledValues(0);}catch(_){}
+  p.value=value;
+}
+/* boosting=false: la fuente va directo a la salida, sin compresor, ganancia ni analizador.
+   Solo se desconectan los enlaces propios, para no cortar el de los subtítulos por voz. */
+function xeWireBoostGraph(g,boosting){
+  var src=g.source,out=g.context.destination;
+  var head=g.compressor||g.gain;
+  try{src.disconnect(out);}catch(_){}
+  try{src.disconnect(head);}catch(_){}
+  if(g.compressor)try{g.compressor.disconnect();}catch(_){}
+  try{g.gain.disconnect();}catch(_){}
+  if(g.limiter)try{g.limiter.disconnect();}catch(_){}
+  if(g.analyser)try{g.analyser.disconnect();}catch(_){}
+  if(!boosting){
+    src.connect(out);
+    return;
+  }
+  var last=g.gain;
+  src.connect(head);
+  if(g.compressor)g.compressor.connect(g.gain);
+  if(g.limiter){last.connect(g.limiter);last=g.limiter;}
+  if(g.analyser){last.connect(g.analyser);last=g.analyser;}
+  last.connect(out);
+}
 function xeApplyAudioBoost(levelKey,userInitiated){
   var norm=xeNormalizeBoostKey(levelKey);
   xeClearBoostSilenceWatchdog();
@@ -145,13 +190,7 @@ function xeApplyAudioBoost(levelKey,userInitiated){
   if("off"===norm){
     if(g){
       try{
-        if(g.source&&g.compressor&&g.gain&&g.context){
-          try{g.source.disconnect(g.compressor);}catch(_){}
-          try{g.compressor.disconnect(g.gain);}catch(_){}
-          try{g.source.disconnect(g.gain);}catch(_){}
-          try{g.source.connect(g.gain);}catch(_){}
-          g.gain.gain.value=1;
-        }
+        xeWireBoostGraph(g,false);
         g.level="off";
         g.active=false;
       }catch(_){}
@@ -173,20 +212,23 @@ function xeApplyAudioBoost(levelKey,userInitiated){
     return false;
   }
   var preset=({
-    low:{gain:1.45,threshold:-16,knee:18,ratio:3.5,attack:0.005,release:0.22},
-    med:{gain:1.95,threshold:-20,knee:20,ratio:5,attack:0.004,release:0.20},
-    high:{gain:2.60,threshold:-24,knee:22,ratio:7,attack:0.003,release:0.18}
+    low:{gain:1.12,threshold:-16,knee:18,ratio:3.5,attack:0.003,release:0.25},
+    med:{gain:1.25,threshold:-20,knee:20,ratio:5,attack:0.003,release:0.25},
+    high:{gain:1.40,threshold:-24,knee:22,ratio:7,attack:0.003,release:0.25}
   })[norm];
   try{
     var createdNow=false;
     if(!g||!g.context||g.context.state==="closed"){
-      var ctx=new Ctx();
+      var ctx;
+      /* "playback" usa un búfer más grande: evita cortes y chasquidos en TV y equipos lentos */
+      try{ctx=new Ctx({latencyHint:"playback"});}catch(_){ctx=new Ctx();}
       var srcNode=ctx.createMediaElementSource(pe);
       var comp=typeof ctx.createDynamicsCompressor==="function"?ctx.createDynamicsCompressor():null;
       var gainNode=ctx.createGain();
       var analyser=typeof ctx.createAnalyser==="function"?ctx.createAnalyser():null;
       if(analyser)analyser.fftSize=256;
-      g={context:ctx,source:srcNode,compressor:comp,gain:gainNode,analyser:analyser,level:norm,active:true,audioVerified:false};
+      var limiter=xeCreateBoostLimiter(ctx);
+      g={context:ctx,source:srcNode,compressor:comp,gain:gainNode,limiter:limiter,analyser:analyser,level:norm,active:false,audioVerified:false};
       pe.__xeAudioGraph=g;
       createdNow=true;
     }
@@ -194,30 +236,18 @@ function xeApplyAudioBoost(levelKey,userInitiated){
       g.context.resume().catch(function(){});
     }
     if(g.compressor){
-      try{g.source.disconnect(g.gain);}catch(_){}
-      try{g.source.disconnect(g.compressor);}catch(_){}
-      try{g.compressor.disconnect();}catch(_){}
-      try{g.gain.disconnect();}catch(_){}
-      if(g.analyser)try{g.analyser.disconnect();}catch(_){}
       g.compressor.threshold.value=preset.threshold;
       g.compressor.knee.value=preset.knee;
       g.compressor.ratio.value=preset.ratio;
       g.compressor.attack.value=preset.attack;
       g.compressor.release.value=preset.release;
-      g.source.connect(g.compressor);
-      g.compressor.connect(g.gain);
-    }else{
-      try{g.source.disconnect(g.gain);}catch(_){}
-      try{g.gain.disconnect();}catch(_){}
-      g.source.connect(g.gain);
     }
-    if(g.analyser){
-      g.gain.connect(g.analyser);
-      g.analyser.connect(g.context.destination);
-    }else{
-      g.gain.connect(g.context.destination);
+    /* Si ya estaba potenciando no se recablea: cambiar de nivel no produce "clic" */
+    if(!g.active){
+      xeSetBoostGain(g,1,false);
+      xeWireBoostGraph(g,true);
     }
-    g.gain.gain.value=preset.gain;
+    xeSetBoostGain(g,preset.gain,true);
     g.level=norm;
     g.active=true;
     if(createdNow&&window.XeAutoSubs&&typeof window.XeAutoSubs.isRunning==="function"&&window.XeAutoSubs.isRunning(pe)&&typeof window.XeAutoSubs.rebind==="function"){
@@ -226,7 +256,7 @@ function xeApplyAudioBoost(levelKey,userInitiated){
     xeStartBoostSilenceWatchdog(g);
     return true;
   }catch(err){
-    if(g){g.active=false;g.level="off";}
+    if(g){try{xeWireBoostGraph(g,false);}catch(_){}g.active=false;g.level="off";}
     if(userInitiated)showPlayerToast("No se pudo activar el potenciador en este video");
     return false;
   }

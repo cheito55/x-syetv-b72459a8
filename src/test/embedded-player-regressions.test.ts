@@ -848,14 +848,14 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
     const hlsOk = createBoostHarness({ ya: "https://cdn.example/master.m3u8", hls: true });
     expect(hlsOk.api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: true, reason: "hls" });
     expect(hlsOk.api.xeApplyAudioBoost("med", false)).toBe(true);
-    expect(hlsOk.gains.at(-1)).toBeCloseTo(1.95);
+    expect(hlsOk.gains.at(-1)).toBeCloseTo(1.25);
     expect(hlsOk.compressorRatios.at(-1)).toBe(5);
     expect(hlsOk.getRebindCalls()).toBe(1);
     expect(hlsOk.peMock.__xeAudioGraph.active).toBe(true);
 
-    // Al volver a Normal ("off") el sonido pasa a ganancia 1 sin cortar la salida
+    // Al volver a Normal ("off") la fuente va directo a la salida, sin ganancia ni compresor
     expect(hlsOk.api.xeApplyAudioBoost("off", false)).toBe(true);
-    expect(hlsOk.gains.at(-1)).toBe(1);
+    expect(hlsOk.connectedPairs.at(-1)).toBe("src->dest");
     expect(hlsOk.peMock.__xeAudioGraph.active).toBe(false);
   });
 
