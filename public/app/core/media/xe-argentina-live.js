@@ -1,55 +1,40 @@
-/* Cargador en ES5 para canales en vivo alojados en Cloudflare Worker (sin listas ni claves expuestas en el repo). */
+/* Cargador de canales en vivo protegidos en el Worker (ES5, sin URLs ni claves en el repo) */
 (function (w) {
   "use strict";
+  var LIVE_LIST_TTL_MS = 10 * 60 * 1000;
+  var groups = { argentina: [], deportes: [] };
+  var resolveCache = {};
+  var waiters = [];
   var loaded = false;
+  var loadedTs = 0;
   var loading = false;
   var lastFailTs = 0;
   var baseWaitTries = 0;
   var baseWaitTimer = null;
-  var waiters = [];
-  var resolveCache = {};
-  var groups = {
-    argentina: []
-  };
-
-  w.__ARG_CHANNELS = groups.argentina;
-
-  function trimSlash(u) {
-    return String(u || "").replace(/\/+$/, "");
-  }
 
   function relayBase() {
-    if (w.XuperRelay && typeof w.XuperRelay.relayBase === "function") {
-      var fromRelay = trimSlash(w.XuperRelay.relayBase());
-      if (fromRelay && /^https?:\/\//i.test(fromRelay)) return fromRelay;
-    }
-    var cfg = w.XuperConfig;
-    if (cfg && cfg.RELAY_ENABLED === false) return "";
-    var candidates = [
-      cfg && cfg.RELAY_URL,
-      cfg && cfg.DEFAULT_RELAY_URL,
-      w.RELAY_URL,
-      w.DEFAULT_RELAY_URL
-    ];
-    for (var i = 0; i < candidates.length; i++) {
-      var raw = trimSlash(candidates[i]);
-      if (!raw || !/^https?:\/\//i.test(raw)) continue;
-      if (cfg && typeof cfg.isTrustedRelayUrl === "function" && !cfg.isTrustedRelayUrl(raw)) continue;
-      return raw;
-    }
+    try {
+      if (w.XuperRelay && typeof w.XuperRelay.relayBase === "function") {
+        return String(w.XuperRelay.relayBase() || "").replace(/\/+$/, "");
+      }
+      if (w.XuperConfig && w.XuperConfig.RELAY_URL) {
+        return String(w.XuperConfig.RELAY_URL || "").replace(/\/+$/, "");
+      }
+    } catch (_) {}
     return "";
   }
 
-  function badgeUrl(name) {
-    var label = String(name || "TV").replace(/^\s+|\s+$/g, "") || "TV";
+  function badgeUrl(label) {
     var base = relayBase();
-    if (!base) return "";
-    return base + "/img?badge=" + encodeURIComponent(label);
+    var text = String(label || "TV");
+    if (base) return base + "/img?badge=" + encodeURIComponent(text);
+    return "";
   }
 
   function fallbackLogo(channelOrName) {
     if (channelOrName && typeof channelOrName === "object") {
-      return badgeUrl(channelOrName.name || channelOrName.title || channelOrName.channelCode || "TV");
+      if (channelOrName.fallbackLogo) return channelOrName.fallbackLogo;
+      return badgeUrl(channelOrName.name || channelOrName.channelCode || "TV");
     }
     return badgeUrl(channelOrName);
   }
@@ -61,6 +46,12 @@
     var nested = /^https?:\/\/(?:i\.)?postimg\.cc\/[^/]+\/(https?:\/\/.+)$/i.exec(s);
     if (nested) s = nested[1].replace(/^\s+|\s+$/g, "");
     return s || badgeUrl(name);
+  }
+
+  function normalizeGroupName(id) {
+    var s = String(id || "").toLowerCase();
+    if (s === "deportes" || s === "sports" || s === "76206") return "deportes";
+    return "argentina";
   }
 
   function normalizeChannel(ch, groupName) {
@@ -146,8 +137,12 @@
     }
   }
 
+  function isFresh() {
+    return !!(loaded && loadedTs && (Date.now() - loadedTs) < LIVE_LIST_TTL_MS);
+  }
+
   function ensureLoaded(cb, forceReload) {
-    if (loaded && !forceReload) {
+    if (isFresh() && !forceReload) {
       if (typeof cb === "function") cb();
       return;
     }
@@ -157,7 +152,6 @@
     }
     if (typeof cb === "function") waiters.push(cb);
     if (loading && !forceReload) return;
-
     var base = relayBase();
     if (!base) {
       if (typeof setTimeout === "function" && baseWaitTries < 15) {
@@ -176,15 +170,17 @@
       flushWaiters();
       return;
     }
-
     baseWaitTries = 0;
     loading = true;
     httpGetJson(base + "/live/channels?group=all", function (err, json) {
       loading = false;
       if (!err && json && json.ok && json.groups) {
         groups.argentina = normalizeChannelList(json.groups.argentina, "argentina");
+        groups.deportes = normalizeChannelList(json.groups.deportes, "deportes");
         w.__ARG_CHANNELS = groups.argentina;
+        w.__DEPORTES_CHANNELS = groups.deportes;
         loaded = true;
+        loadedTs = Date.now();
         lastFailTs = 0;
         if (typeof w.__onXeArgentinaLiveLoaded === "function") {
           try { w.__onXeArgentinaLiveLoaded(); } catch (_) {}
@@ -197,12 +193,14 @@
   }
 
   function get(id) {
-    return id === "argentina" || !id ? copy(groups.argentina) : [];
+    var g = normalizeGroupName(id);
+    return copy(groups[g]);
   }
 
   function loadGroup(id, cb) {
+    var g = normalizeGroupName(id);
     ensureLoaded(function () {
-      if (typeof cb === "function") cb(get(id));
+      if (typeof cb === "function") cb(get(g));
     });
   }
 
@@ -245,18 +243,16 @@
         };
       });
     }
-
     if (!cleanCode) {
       if (done) done(new Error("Falta identificador del canal"), null);
       return promise;
     }
-
+    if (forceRefresh) delete resolveCache[cleanCode];
     var cached = resolveCache[cleanCode];
     if (!forceRefresh && cached && (Date.now() - cached.ts) < 90000) {
       if (done) done(null, cached.data);
       return promise;
     }
-
     function attemptResolve(attemptNum) {
       var base = relayBase();
       if (!base) {
@@ -267,7 +263,6 @@
         if (done) done(new Error("Worker no configurado"), null);
         return;
       }
-
       var noCache = Boolean(forceRefresh || attemptNum > 0);
       var reqUrl = base + "/live/resolve?code=" + encodeURIComponent(cleanCode) + (noCache ? "&_r=1" : "");
       httpGetJson(reqUrl, function (err, json) {
@@ -281,11 +276,11 @@
           attemptResolve(attemptNum + 1);
           return;
         }
+        delete resolveCache[cleanCode];
         var msg = (json && json.error) || (err && err.message) || "Canal no disponible";
         if (done) done(new Error(msg), null);
       });
     }
-
     attemptResolve(0);
     return promise;
   }
@@ -296,7 +291,10 @@
     whenAllReady: function (cb) {
       ensureLoaded(function () {
         if (typeof cb === "function") {
-          cb({ argentina: copy(groups.argentina) });
+          cb({
+            argentina: copy(groups.argentina),
+            deportes: copy(groups.deportes)
+          });
         }
       });
     },
@@ -306,6 +304,7 @@
     fallbackLogo: fallbackLogo,
     reload: function (cb) {
       loaded = false;
+      loadedTs = 0;
       lastFailTs = 0;
       baseWaitTries = 0;
       ensureLoaded(cb, true);
