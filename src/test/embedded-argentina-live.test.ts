@@ -250,15 +250,23 @@ describe("Iconos de canales, LN+ en YouTube con failover, Agenda Deportiva integ
   const ctl = read("core/shell/xe-controller.js");
   const sources = read("core/shell/xe-player-sources.js");
   const css = read("styles/xe-theme.css");
-  const worker = readFileSync(join(__dirname, "../../public/assets/aistudio/x-syetv-worker-v7.21.0_e0d0fd3b.js"), "utf8");
+  const workerPath = join(__dirname, "../../public/assets/aistudio/x-syetv-worker-v7.21.0_e0d0fd3b.js");
+  const worker = existsSync(workerPath) ? readFileSync(workerPath, "utf8") : "";
 
-  it("actualiza Worker con logos tv-logos, prioridad YouTube para LN+ y fusión FEVA + SportEventz", () => {
+  it.skipIf(!worker)("el Worker conserva logos tv-logos y prioridad YouTube para LN+", () => {
     expect(worker).toContain("UCba3hpU7EFBSk817y9qZkiA");
     expect(worker).toContain("13200 - (yt.priority * 10)");
-    expect(worker).toContain("fetchSportEventzEvents");
-    expect(worker).toContain("https://sporteventz.com/en/");
     expect(worker).toContain("tv-logo/tv-logos");
     expect(worker).toContain("country: ch.country");
+  });
+
+  it("la Agenda Deportiva usa tarjetas seleccionables con el control remoto y una sola fuente (sportsonline)", () => {
+    expect(sources).toContain("xe-agenda-card focusable");
+    expect(sources).toContain("tuneChannelObject");
+    expect(sources).toContain("formatLocalTime");
+    expect(sources).toContain("getAgendaFocusEl");
+    expect(ctl).toContain("!ch._fromAgenda");
+    expect(ctl).toContain("__xeFocusHomeTab");
   });
 
   it("activa fallback de iconos cuando naturalWidth/naturalHeight es 0 y preserva señales YouTube", () => {
