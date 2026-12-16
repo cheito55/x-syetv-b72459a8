@@ -17,6 +17,8 @@
   function embedSrc(ch) {
     var url = String((ch && ch.embedUrl) || "");
     if (!url) return "";
+    /* Solo YouTube entiende controls/enablejsapi/origin; otros visores incrustados (Agenda Deportiva) van tal cual. */
+    if (!/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(url)) return url;
     /* En TV no hay puntero: se ocultan los controles de YouTube (se maneja con el mando de la app). */
     var ctrl = "controls=" + (isTv() ? "0" : "1");
     if (!/[?&]controls=/.test(url)) {
