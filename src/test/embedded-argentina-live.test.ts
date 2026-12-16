@@ -261,12 +261,18 @@ describe("Iconos de canales, LN+ en YouTube con failover, Agenda Deportiva integ
   });
 
   it("la Agenda Deportiva usa tarjetas seleccionables con el control remoto y una sola fuente (sportsonline)", () => {
+    const yt = read("core/media/xe-youtube-live.js");
     expect(sources).toContain("xe-agenda-card focusable");
     expect(sources).toContain("tuneChannelObject");
     expect(sources).toContain("formatLocalTime");
     expect(sources).toContain("getAgendaFocusEl");
+    expect(sources).toContain('label: "Señal " + (srcs.length + 1)');
+    expect(yt).toContain("allow-scripts allow-same-origin allow-forms allow-presentation");
+    expect(yt).toContain("xe-agenda-frame");
     expect(ctl).toContain("!ch._fromAgenda");
     expect(ctl).toContain("__xeFocusHomeTab");
+    expect(ctl).toContain("XePlayerSources.openAgenda()");
+    expect(bridge).toContain("addPortalCatAlias('deportes', colId)");
   });
 
   it("activa fallback de iconos cuando naturalWidth/naturalHeight es 0 y preserva señales YouTube", () => {
@@ -290,7 +296,7 @@ describe("Iconos de canales, LN+ en YouTube con failover, Agenda Deportiva integ
   });
 
   it("mantiene sintaxis ES5 estricta en xe-bridge.js, xe-player-sources.js y xe-argentina-live.js", () => {
-    for (const file of ["core/shell/xe-bridge.js", "core/shell/xe-player-sources.js", "core/media/xe-argentina-live.js"]) {
+    for (const file of ["core/shell/xe-bridge.js", "core/shell/xe-player-sources.js", "core/media/xe-argentina-live.js", "core/media/xe-youtube-live.js"]) {
       const code = read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
       expect(code).not.toMatch(/=>|\blet\s|\bconst\s|`/);
     }
