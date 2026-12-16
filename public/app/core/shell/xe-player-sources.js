@@ -428,6 +428,8 @@
     if (!activeChannel) return;
     activeSourceIndex = idx;
     var chosen = activeSources[idx] || null;
+    activeChannel._sourceIndex = idx;
+    if (chosen && chosen.agendaUrl) activeChannel.agendaUrl = chosen.agendaUrl;
     renderDrawer();
     scheduleDecorateCountryBadges();
     if (chosen && !chosen.isXuperPortal && (chosen.embedUrl || chosen.url || chosen.streamUrl)) {
@@ -448,34 +450,58 @@
       if (drawerEl) drawerEl.classList.remove("is-open");
       return;
     }
+    var reqAgendaUrl = (chosen && chosen.agendaUrl) || activeChannel.agendaUrl || "";
     var targetObj = {
       channelCode: (chosen && chosen.channelCode) || activeChannel.channelCode,
       name: activeChannel.name,
       liveAddressList: (chosen && chosen.liveAddressList) || activeChannel.liveAddressList,
       sources: activeSources,
       sourceIndex: idx,
+      agendaUrl: reqAgendaUrl,
       forcePortal: Boolean(chosen && chosen.isXuperPortal),
       forceRefresh: true
     };
+    var onFail = function (msg) {
+      if (chosen) chosen.health = "failed";
+      renderDrawer();
+      var txt = msg || "Señal aún no disponible";
+      if (!isFullscreenPlayerActive()) {
+        var liveMain = d.querySelector("#screen-home .live-main");
+        var st = liveMain && liveMain.querySelector(".live-preview-status");
+        if (liveMain) liveMain.classList.remove("is-preview-loading", "is-preview-playing");
+        if (st) st.textContent = txt;
+      }
+    };
+    if (!isFullscreenPlayerActive() && reqAgendaUrl) {
+      var lm = d.querySelector("#screen-home .live-main");
+      var stEl = lm && lm.querySelector(".live-preview-status");
+      if (lm) { lm.classList.add("is-preview-loading"); lm.classList.remove("is-preview-playing"); }
+      if (stEl) stEl.textContent = "Cargando señal " + (idx + 1) + "…";
+    }
     if (w.webOS && w.webOS.service && typeof w.webOS.service.request === "function") {
       w.webOS.service.request("luna://com.xuper.app", {
         method: "resolveLive",
         parameters: targetObj,
         onSuccess: function (res) {
+          if (chosen) chosen.health = "healthy";
           if (res && Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
           renderDrawer();
           applyResolvedPlayback(res, activeChannel);
           if (drawerEl) drawerEl.classList.remove("is-open");
+        },
+        onFailure: function (err) {
+          onFail((err && (err.errorText || err.message)) || "Señal aún no disponible");
         }
       });
     } else if (w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === "function") {
       w.XeArgentinaLive.resolve(activeChannel.channelCode, function (err, res) {
-        if (err || !res) return;
+        if (err || !res) { onFail((err && err.message) || "Señal aún no disponible"); return; }
+        if (chosen) chosen.health = "healthy";
         if (Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
         renderDrawer();
         applyResolvedPlayback(res, activeChannel);
         if (drawerEl) drawerEl.classList.remove("is-open");
-      }, true, idx);
+      }, true, idx, reqAgendaUrl);
     }
   }
 
@@ -672,9 +698,11 @@
         label: "Señal " + (srcs.length + 1),
         provider: "agenda",
         url: "",
-        embedUrl: streams[i].url,
+        embedUrl: "",
+        agendaUrl: streams[i].url,
         quality: "HD",
-        kind: "youtube",
+        kind: "hls",
+        isHls: true,
         health: "unknown",
         language: streams[i].lang || "es",
         langLabel: streams[i].langLabel || "",
@@ -682,11 +710,13 @@
         isAgendaStream: true
       });
     }
-    return {
+    var agendaCh = {
       channelCode: "evt-" + ev.id,
       name: ev.title,
-      embedUrl: srcs.length ? srcs[0].embedUrl : "",
-      isYoutube: true,
+      embedUrl: "",
+      agendaUrl: srcs.length ? srcs[0].agendaUrl : "",
+      isYoutube: false,
+      isHls: true,
       sources: srcs,
       sourceCount: srcs.length,
       category: "deportes",
@@ -700,6 +730,10 @@
       time: "",
       _fromAgenda: true
     };
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.registerAgendaChannel === "function") {
+      w.XeArgentinaLive.registerAgendaChannel(agendaCh);
+    }
+    return agendaCh;
   }
 
   function playAgendaEvent(ev, closeFn) {
@@ -915,7 +949,7 @@
         }
       }
     }
-    if (typeof w.__xeTuneLiveChannel === "function" && homeActive && !isFullscreenPlayerActive()) {
+    if (typeof w.__xeTuneLiveChannel === "function" && (homeActive || isFullscreenPlayerActive())) {
       w.__xeTuneLiveChannel(found);
       if (fromAgenda) updateFromResolved(found, { sources: found.sources, activeSourceIndex: 0 });
       return;

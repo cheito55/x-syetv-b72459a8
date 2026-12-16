@@ -632,9 +632,10 @@
       if (!src || typeof src !== 'object') return;
       var sUrl = String(src.url || src.streamUrl || '');
       var sEmbed = String(src.embedUrl || '');
+      var sAgenda = String(src.agendaUrl || '');
       var dedup = src.isXuperPortal
         ? ('xuper:' + String(src.channelCode || (fallbackItem && fallbackItem.channelCode) || key || code))
-        : (sUrl || sEmbed);
+        : (sUrl || sEmbed || sAgenda);
       if (!dedup || seen[dedup]) return;
       seen[dedup] = true;
       var copy = {};
@@ -668,7 +669,7 @@
       }
       if (Array.isArray(it.sources) && it.sources.length) {
         for (var si = 0; si < it.sources.length; si++) pushSource(it.sources[si], it);
-      } else if (it.streamUrl || it.url || it.embedUrl) {
+      } else if (it.streamUrl || it.url || it.embedUrl || it.agendaUrl) {
         pushSource({
           index: out.length,
           id: String(it.channelCode || key || 'src') + '-' + (out.length + 1),
@@ -676,6 +677,8 @@
           provider: it.provider || (it.isYoutube ? 'youtube' : 'direct'),
           url: it.streamUrl || it.url || '',
           embedUrl: it.embedUrl || '',
+          agendaUrl: it.agendaUrl || '',
+          isAgendaStream: Boolean(it.isAgendaStream || it.agendaUrl),
           quality: it.uhd ? '1080p' : 'HD',
           kind: it.embedUrl ? 'youtube' : 'hls',
           health: 'healthy',
@@ -707,6 +710,7 @@
       var ah = a.health === 'failed' ? 0 : 1;
       var bh = b.health === 'failed' ? 0 : 1;
       if (ah !== bh) return bh - ah;
+      if (a.isAgendaStream && b.isAgendaStream) return (Number(a.index) || 0) - (Number(b.index) || 0);
       var ap = (a.kind === 'youtube' || a.embedUrl) ? 2 : (a.isXuperPortal ? 1 : 0);
       var bp = (b.kind === 'youtube' || b.embedUrl) ? 2 : (b.isXuperPortal ? 1 : 0);
       if (ap !== bp) return bp - ap;
@@ -901,9 +905,10 @@
 
   function isWorkerLiveChannel(params, meta) {
     var code = String((params && params.channelCode) || (meta && meta.channelCode) || '');
+    if ((params && params.agendaUrl) || (meta && meta.agendaUrl)) return true;
     if (meta && (meta.group || meta.category) && (!meta.liveAddressList || !meta.liveAddressList.length)) return true;
     if (params && (params.group || params.category) && (!params.liveAddressList || !params.liveAddressList.length)) return true;
-    return /^(?:ch|arg|dep|yt)-/i.test(code);
+    return /^(?:ch|arg|dep|yt|evt)-/i.test(code);
   }
 
   function loadWorkerLiveGroup(colId, cb) {
@@ -1229,6 +1234,7 @@
         return deliverDirectLiveResult(earlyBuilt, params, earlyMeta || chosenSrc, callback);
       } else if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
         var workerTargetCode = (earlyMeta && isWorkerLiveChannel({}, earlyMeta) && earlyMeta.channelCode) || params.channelCode;
+        var reqAgendaUrl1 = (chosenSrc && chosenSrc.agendaUrl) || (!hasExplicitSrcIdx && topMetaSrc && topMetaSrc.agendaUrl) || (params && params.agendaUrl) || (earlyMeta && earlyMeta.agendaUrl) || '';
         return w.XeArgentinaLive.resolve(workerTargetCode, function (rErr, rData) {
           if (rErr || !rData || !(rData.proxyPath || rData.url)) {
             if (hasPortalHost) {
@@ -1249,7 +1255,7 @@
             w.XePlayerSources.updateFromResolved(earlyMeta || params, built);
           }
           return deliverDirectLiveResult(built, params, earlyMeta || rData, callback);
-        }, params.forceRefresh === true, hasExplicitSrcIdx ? Number(reqSrcIdx) : undefined);
+        }, params.forceRefresh === true, hasExplicitSrcIdx ? Number(reqSrcIdx) : undefined, reqAgendaUrl1);
       }
     }
 
@@ -2628,6 +2634,9 @@
           }
           if (isWorkerLiveChannel(params, localMatch2) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
             var fbCode = (localMatch2 && isWorkerLiveChannel({}, localMatch2) && localMatch2.channelCode) || params.channelCode;
+            var fbIdx = params && params.sourceIndex;
+            var fbChosen = (fbIdx !== undefined && fbIdx !== null && fbIdx !== '' && fbSrcs[Number(fbIdx)]) ? fbSrcs[Number(fbIdx)] : fbTop;
+            var reqAgendaUrl2 = (fbChosen && fbChosen.agendaUrl) || (params && params.agendaUrl) || (localMatch2 && localMatch2.agendaUrl) || '';
             return w.XeArgentinaLive.resolve(fbCode, function (rErr2, rData2) {
               if (rErr2 || !rData2 || !(rData2.proxyPath || rData2.url)) {
                 return callback(rErr2 || new Error('Canal no disponible'), {
@@ -2643,7 +2652,7 @@
                 w.XePlayerSources.updateFromResolved(localMatch2 || params, fbBuilt2);
               }
               return deliverDirectLiveResult(fbBuilt2, params, localMatch2 || rData2, callback);
-            }, params.forceRefresh === true, params && params.sourceIndex);
+            }, params.forceRefresh === true, params && params.sourceIndex, reqAgendaUrl2);
           }
         }
         callback(err, { returnValue: false, errorText: String(err && err.message || err) });
