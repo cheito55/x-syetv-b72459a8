@@ -262,14 +262,25 @@
     return Array.isArray(ch.sources) ? ch.sources : [];
   }
 
-  function closePageOverlay() {
-    var ov = d.getElementById("xe-page-overlay");
-    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
-    var b = d.getElementById("xe-sources-open-page");
-    if (b && typeof w.__xeFocus === "function") w.__xeFocus(b);
+  /* Página de la señal (sportsonline) mostrada DENTRO del área del reproductor, como si fuese nuestro video.
+     Usa el proxy del worker (/live/sports-page) en un iframe con sandbox sin pop-ups. Atrás lo cierra. */
+  var pageEmbed = null;
+
+  function closePageEmbed() {
+    if (!pageEmbed) return false;
+    var pe = pageEmbed;
+    pageEmbed = null;
+    if (pe.el && pe.el.parentNode) pe.el.parentNode.removeChild(pe.el);
+    if (pe.restorePos && pe.host) pe.host.style.position = pe.prevPos;
+    if (pe.video && pe.wasPlaying) {
+      try { var rp = pe.video.play(); if (rp && typeof rp.catch === "function") rp.catch(function () {}); } catch (_) {}
+    }
+    var back = d.getElementById("ptb-btn-sources") || d.getElementById("xe-sources-open-page");
+    if (back && typeof w.__xeFocus === "function") w.__xeFocus(back);
+    return true;
   }
 
-    function openSourcePage(agendaUrl) {
+  function openSourcePage(agendaUrl) {
     var targetUrl = String(agendaUrl || "").replace(/^\s+|\s+$/g, "");
     if (!targetUrl) return;
 
@@ -284,17 +295,59 @@
 
     if (drawerEl) drawerEl.classList.remove("is-open");
 
-    /* Un solo enlace, activado dentro del clic. (window.open con "noopener" devuelve null
-       aunque haya abierto la pestaña, y por eso antes se abría dos veces.) */
-    var link = d.createElement("a");
-    link.href = targetUrl;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    d.body.appendChild(link);
-    link.click();
-    if (link.parentNode) link.parentNode.removeChild(link);
-  }
+    var workerPage = (w.XeArgentinaLive && typeof w.XeArgentinaLive.getPageUrl === "function") ? w.XeArgentinaLive.getPageUrl(targetUrl) : "";
+    var host = isFullscreenPlayerActive()
+      ? (d.getElementById("player-stage") || d.getElementById("screen-player"))
+      : d.querySelector("#screen-home .live-main");
 
+    if (!host || !workerPage) {
+      /* Sin contenedor del reproductor o sin relay: enlace en pestaña nueva (un solo clic). */
+      var link = d.createElement("a");
+      link.href = workerPage || targetUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      d.body.appendChild(link);
+      link.click();
+      if (link.parentNode) link.parentNode.removeChild(link);
+      return;
+    }
+
+    closePageEmbed();
+    var prevPos = host.style.position;
+    var restorePos = false;
+    try {
+      if ((w.getComputedStyle(host).position || "static") === "static") { host.style.position = "relative"; restorePos = true; }
+    } catch (_) {}
+
+    var video = host.querySelector("video");
+    var wasPlaying = Boolean(video && !video.paused);
+    if (video && wasPlaying) { try { video.pause(); } catch (_) {} }
+
+    var ov = d.createElement("div");
+    ov.id = "xe-page-embed";
+    ov.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;z-index:4;background:#000;overflow:hidden;";
+    var fr = d.createElement("iframe");
+    fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+    fr.setAttribute("allow", "autoplay; fullscreen; encrypted-media");
+    fr.setAttribute("allowfullscreen", "");
+    fr.setAttribute("tabindex", "-1");
+    fr.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:#000;";
+    fr.src = workerPage;
+    var cl = d.createElement("button");
+    cl.type = "button";
+    cl.className = "focusable";
+    cl.textContent = "✕ Cerrar página";
+    cl.style.cssText = "position:absolute;top:8px;right:8px;z-index:2;background:rgba(17,24,39,.85);border:1px solid rgba(255,255,255,.25);color:#fff;padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;";
+    cl._hasDirectClick = true;
+    cl.onclick = closePageEmbed;
+    cl._activate = closePageEmbed;
+    cl._onMove = function () { return true; };
+    ov.appendChild(fr);
+    ov.appendChild(cl);
+    host.appendChild(ov);
+    pageEmbed = { el: ov, host: host, prevPos: prevPos, restorePos: restorePos, video: video, wasPlaying: wasPlaying };
+    if (typeof w.__xeFocus === "function") w.__xeFocus(cl);
+  }
 
   function renderDrawer() {
     var el = ensureDrawer();
@@ -322,6 +375,17 @@
       html += '<button type="button" id="xe-sources-open-page" class="xe-src-btn focusable"><span>🌐 Abrir página de esta señal</span><span class="xe-src-meta">En otra pestaña · si el video no carga</span></button>';
     }
     el.innerHTML = html;
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.prefetchAgenda === "function") {
+      var pfKey = String((activeChannel && activeChannel.channelCode) || "") + "|" + activeSources.length;
+      if (pfKey !== prefetchKey) {
+        prefetchKey = pfKey;
+        var pfUrls = [];
+        for (var pi = 0; pi < activeSources.length; pi++) {
+          if (pi !== activeSourceIndex && activeSources[pi] && activeSources[pi].agendaUrl) pfUrls.push(activeSources[pi].agendaUrl);
+        }
+        w.XeArgentinaLive.prefetchAgenda(pfUrls);
+      }
+    }
     var closeBtn = d.getElementById("xe-sources-close");
     var closeDrawerFn = function () {
       el.classList.remove("is-open");
@@ -498,8 +562,14 @@
     }
   }
 
+  var selectSeq = 0;
+  var prefetchKey = "";
+
   function selectSource(idx) {
     if (!activeChannel) return;
+    var mySeq = ++selectSeq;
+    closePageEmbed();
+    w.__xeLiveTryState = null; /* el failover automático arranca desde la fuente elegida, sin historial viejo */
     activeSourceIndex = idx;
     var chosen = activeSources[idx] || null;
     activeChannel._sourceIndex = idx;
@@ -533,9 +603,10 @@
       sourceIndex: idx,
       agendaUrl: reqAgendaUrl,
       forcePortal: Boolean(chosen && chosen.isXuperPortal),
-      forceRefresh: true
+      forceRefresh: Boolean(chosen && chosen.health === "failed")
     };
     var onFail = function (msg) {
+      if (mySeq !== selectSeq) return;
       if (chosen) chosen.health = "failed";
       renderDrawer();
       var txt = msg || "Señal aún no disponible";
@@ -559,6 +630,7 @@
         method: "resolveLive",
         parameters: targetObj,
         onSuccess: function (res) {
+          if (mySeq !== selectSeq) return;
           if (chosen) chosen.health = "healthy";
           if (res && Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
           renderDrawer();
@@ -571,13 +643,14 @@
       });
     } else if (w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === "function") {
       w.XeArgentinaLive.resolve(activeChannel.channelCode, function (err, res) {
+        if (mySeq !== selectSeq) return;
         if (err || !res) { onFail((err && err.message) || "Señal aún no disponible"); return; }
         if (chosen) chosen.health = "healthy";
         if (Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
         renderDrawer();
         applyResolvedPlayback(res, activeChannel);
         if (drawerEl) drawerEl.classList.remove("is-open");
-      }, true, idx, reqAgendaUrl);
+      }, Boolean(chosen && chosen.health === "failed"), idx, reqAgendaUrl);
     }
   }
 
@@ -1160,6 +1233,7 @@
     updateFromResolved: updateFromResolved,
     gatherForChannel: gatherBestSourcesForChannel,
     selectSource: selectSource,
+    closePageEmbed: closePageEmbed,
     toggle: toggleDrawer,
     openFromMiniPlayer: openFromMiniPlayer,
     openInlineAgenda: openInlineAgenda,
