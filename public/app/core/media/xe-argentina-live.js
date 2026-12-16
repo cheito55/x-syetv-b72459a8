@@ -116,6 +116,22 @@
       sportsResolveCache[target]={ts:Date.now(),data:data};cb(null,data);
     });
   }
+  function getPageUrl(agendaUrl){
+    var t=String(agendaUrl||"").replace(/^\s+|\s+$/g,"");var b=relayBase();
+    if(!t||!b)return "";
+    return b+"/live/sports-page?url="+encodeURIComponent(t);
+  }
+  var prefetchedAt={};
+  function prefetchAgenda(urls){
+    if(!Array.isArray(urls))return;
+    var n=0;
+    for(var i=0;i<urls.length&&n<4;i++){
+      var u=String(urls[i]||"");if(!u)continue;
+      if(prefetchedAt[u]&&Date.now()-prefetchedAt[u]<50000)continue;
+      prefetchedAt[u]=Date.now();n++;
+      (function(url,delay){setTimeout(function(){try{resolveAgenda(url,function(){},false);}catch(_){}},delay);})(u,n*350);
+    }
+  }
   function getPageLink(agendaUrl,cb){
     var target=String(agendaUrl||"").replace(/^\s+|\s+$/g,"");
     if(!target)return cb(new Error("Señal inválida"),null);
@@ -164,7 +180,7 @@
     getCategories:function(){return categoryList.slice();},
     getByCode:function(code){return findByCodeOrName(code,"");},
     findByCodeOrName:findByCodeOrName,canonicalKey:canonicalKey,
-    resolve:resolve,resolveAgenda:resolveAgenda,getPageLink:getPageLink,registerAgendaChannel:registerAgendaChannel,
+    resolve:resolve,resolveAgenda:resolveAgenda,getPageLink:getPageLink,getPageUrl:getPageUrl,prefetchAgenda:prefetchAgenda,registerAgendaChannel:registerAgendaChannel,
     reportHealth:reportHealth,loadSportsEvents:loadSportsEvents,
     fallbackLogo:function(chOrName){return(chOrName&&typeof chOrName==="object")?(chOrName.fallbackLogo||badgeUrl(chOrName.name||"TV")):badgeUrl(chOrName);},
     isSupportedChannelCode:function(code){var s=String(code||"");return s.indexOf("ch-")===0||s.indexOf("arg-")===0||s.indexOf("dep-")===0||s.indexOf("yt-")===0||s.indexOf("evt-")===0;}

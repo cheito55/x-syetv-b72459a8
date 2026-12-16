@@ -520,7 +520,7 @@
           });
         }
       }
-      var hls=new w.Hls({loader:Loader,startPosition:info&&Number(info.resume)>0?Number(info.resume):-1,backBufferLength:60,maxBufferLength:30,maxMaxBufferLength:60,fragLoadingTimeOut:state.transcodeH264?40000:20000,enableWorker:false,lowLatencyMode:false});
+      var hls=new w.Hls({loader:Loader,startPosition:info&&Number(info.resume)>0?Number(info.resume):-1,backBufferLength:30,maxBufferLength:50,maxMaxBufferLength:90,maxBufferSize:90000000,startFragPrefetch:true,maxBufferHole:0.5,nudgeMaxRetry:8,fragLoadingTimeOut:state.transcodeH264?40000:20000,fragLoadingMaxRetry:5,fragLoadingRetryDelay:600,fragLoadingMaxRetryTimeout:12000,levelLoadingMaxRetry:4,enableWorker:false,lowLatencyMode:false});
       state.hls=hls;w.XuperRelay.attachHls(video,hls);
       var triedTranscodeFallback=false;
       if(w.Hls.Events.AUDIO_TRACKS_UPDATED)hls.on(w.Hls.Events.AUDIO_TRACKS_UPDATED,function(){
