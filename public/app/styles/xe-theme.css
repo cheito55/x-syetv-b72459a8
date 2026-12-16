@@ -13971,6 +13971,44 @@ html.xe-device-pc .carousel-section .carousel-track {
 }
 
 
+/* Canales en vivo de YouTube (iframe) dentro del marco del reproductor */
+.xe-yt-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+  z-index: 1;
+}
+html.xe-device-tv .xe-yt-frame:not(.xe-agenda-frame) { pointer-events: none; }
+html.xe-device-tv .xe-yt-frame.xe-agenda-frame { pointer-events: auto; }
+
+/* ===== Agenda Deportiva v2: tarjetas seleccionables (móvil, PC y TV) en la columna de la lista ===== */
+.xe-list-agenda { padding: 8px 8px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+.xe-list-agenda .xe-agenda-inner-head { gap: 6px; margin-bottom: 4px; }
+.xe-list-agenda .xe-agenda-title { font-size: 20px; }
+.xe-list-agenda .xe-agenda-filter,
+.xe-list-agenda .xe-agenda-card { font-family: inherit; text-align: left; -webkit-appearance: none; appearance: none; }
+.xe-list-agenda .xe-agenda-filter { padding: 5px 10px; font-size: 14px; }
+.xe-agenda-card { width: 100%; box-sizing: border-box; color: #ffffff; cursor: pointer; }
+.xe-agenda-card .xe-agenda-main { display: block; }
+.xe-agenda-card .xe-agenda-match,
+.xe-agenda-card .xe-agenda-comp { display: block; }
+.xe-agenda-card .xe-agenda-match { font-size: 16px; line-height: 1.2; }
+.xe-agenda-card .xe-agenda-time { min-width: 58px; flex-shrink: 0; }
+.xe-agenda-card.is-focused,
+.xe-agenda-card:focus { background: #2563eb; border-color: #93c5fd; outline: none; }
+.xe-agenda-card.is-focused .xe-agenda-comp,
+.xe-agenda-card:focus .xe-agenda-comp { color: #dbeafe; }
+.xe-agenda-filter.is-focused,
+.xe-agenda-filter:focus { background: #2563eb; border-color: #93c5fd; color: #ffffff; outline: none; }
+.xe-agenda-filter.is-active:not(.is-focused) { background: rgba(37, 99, 235, 0.55); border-color: #60a5fa; color: #ffffff; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-card,
+html.xe-device-pc .xe-list-agenda .xe-agenda-card { padding: 10px 12px; }
+.xe-agenda-overlay .xe-agenda-card { max-width: 900px; }
+
 /* =============================================================================
    Navegadores viejos (Samsung Tizen 5.5 = Chromium 69; también Chromium < 88)
    Las reglas de TV/PC de arriba dimensionan las tarjetas con clamp() + aspect-ratio + height:auto
@@ -14024,43 +14062,3 @@ html.xe-device-pc .carousel-section .carousel-track {
     }
   }
 }
-
-
-/* Canales en vivo de YouTube (iframe) dentro del marco del reproductor */
-.xe-yt-frame {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: #000;
-  z-index: 1;
-}
-html.xe-device-tv .xe-yt-frame { pointer-events: none; }
-
-
-
-/* ===== Agenda Deportiva v2: tarjetas seleccionables (móvil, PC y TV) en la columna de la lista ===== */
-.xe-list-agenda { padding: 8px 8px 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
-.xe-list-agenda .xe-agenda-inner-head { gap: 6px; margin-bottom: 4px; }
-.xe-list-agenda .xe-agenda-title { font-size: 20px; }
-.xe-list-agenda .xe-agenda-filter,
-.xe-list-agenda .xe-agenda-card { font-family: inherit; text-align: left; -webkit-appearance: none; appearance: none; }
-.xe-list-agenda .xe-agenda-filter { padding: 5px 10px; font-size: 14px; }
-.xe-agenda-card { width: 100%; box-sizing: border-box; color: #ffffff; cursor: pointer; }
-.xe-agenda-card .xe-agenda-main { display: block; }
-.xe-agenda-card .xe-agenda-match,
-.xe-agenda-card .xe-agenda-comp { display: block; }
-.xe-agenda-card .xe-agenda-match { font-size: 16px; line-height: 1.2; }
-.xe-agenda-card .xe-agenda-time { min-width: 58px; flex-shrink: 0; }
-.xe-agenda-card.is-focused,
-.xe-agenda-card:focus { background: #2563eb; border-color: #93c5fd; outline: none; }
-.xe-agenda-card.is-focused .xe-agenda-comp,
-.xe-agenda-card:focus .xe-agenda-comp { color: #dbeafe; }
-.xe-agenda-filter.is-focused,
-.xe-agenda-filter:focus { background: #2563eb; border-color: #93c5fd; color: #ffffff; outline: none; }
-.xe-agenda-filter.is-active:not(.is-focused) { background: rgba(37, 99, 235, 0.55); border-color: #60a5fa; color: #ffffff; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-card,
-html.xe-device-pc .xe-list-agenda .xe-agenda-card { padding: 10px 12px; }
-.xe-agenda-overlay .xe-agenda-card { max-width: 900px; }
