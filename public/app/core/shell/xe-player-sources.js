@@ -223,6 +223,8 @@
       if (favBtn && favBtn.parentNode === bar) bar.insertBefore(btn, favBtn);
       else bar.appendChild(btn);
     }
+    btn._hasDirectClick = true;
+    btn._activate = function () { toggleDrawer(null); };
     btn.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       toggleDrawer(null);
@@ -251,7 +253,7 @@
   function renderDrawer() {
     var el = ensureDrawer();
     var chName = (activeChannel && activeChannel.name) || "Canal en vivo";
-    var html = '<div class="xe-sources-head"><span>Fuentes · ' + String(chName).replace(/</g, "&lt;") + '</span><button type="button" id="xe-sources-close" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:15px;">✕</button></div>';
+    var html = '<div class="xe-sources-head"><span>Fuentes · ' + String(chName).replace(/</g, "&lt;") + '</span><button type="button" id="xe-sources-close" class="focusable" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:15px;">✕</button></div>';
     if (!activeSources.length) {
       html += '<div style="font-size:12px;color:#94a3b8;padding:6px 0;">Única señal activa para este canal.</div>';
     } else {
@@ -261,7 +263,7 @@
         var statusTxt = s.health === "healthy" ? "Estable" : (s.health === "failed" ? "Caída" : "Lista");
         var langTxt = s.langLabel || (s.language === "es" ? "Español" : (s.language === "pt" ? "Portugués" : (s.language === "en" ? "Inglés" : "")));
         var countryPart = s.country ? (" (" + String(s.country).replace(/</g, "&lt;") + ")") : "";
-        html += '<button type="button" class="xe-src-btn' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
+        html += '<button type="button" class="xe-src-btn focusable' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
         html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + countryPart + '</span>';
         html += '<span class="xe-src-meta">' + (langTxt ? langTxt + " · " : "") + String(s.quality || "HD") + ' · ' + statusTxt + '</span>';
         html += '</button>';
@@ -269,12 +271,40 @@
     }
     el.innerHTML = html;
     var closeBtn = d.getElementById("xe-sources-close");
-    if (closeBtn) closeBtn.onclick = function () { el.classList.remove("is-open"); };
+    var closeDrawerFn = function () {
+      el.classList.remove("is-open");
+      var ptbSrc = d.getElementById("ptb-btn-sources");
+      if (ptbSrc && typeof w.__xeFocus === "function") w.__xeFocus(ptbSrc);
+    };
+    if (closeBtn) {
+      closeBtn._hasDirectClick = true;
+      closeBtn.onclick = closeDrawerFn;
+      closeBtn._activate = closeDrawerFn;
+      closeBtn._onMove = function (dir) {
+        if (dir === "down" && btns.length && typeof w.__xeFocus === "function") { w.__xeFocus(btns[0]); return true; }
+        return dir === "up" || dir === "left" || dir === "right";
+      };
+    }
     var btns = el.querySelectorAll("[data-src-idx]");
     for (var j = 0; j < btns.length; j++) {
-      (function (b) {
-        b.onclick = function () { selectSource(Number(b.getAttribute("data-src-idx"))); };
-      })(btns[j]);
+      (function (b, bIdx) {
+        var actSrc = function () { selectSource(Number(b.getAttribute("data-src-idx"))); };
+        b._hasDirectClick = true;
+        b.onclick = actSrc;
+        b._activate = actSrc;
+        b._onMove = function (dir) {
+          if (dir === "up") {
+            if (bIdx > 0 && typeof w.__xeFocus === "function") w.__xeFocus(btns[bIdx - 1]);
+            else if (closeBtn && typeof w.__xeFocus === "function") w.__xeFocus(closeBtn);
+            return true;
+          }
+          if (dir === "down") {
+            if (bIdx < btns.length - 1 && typeof w.__xeFocus === "function") w.__xeFocus(btns[bIdx + 1]);
+            return true;
+          }
+          return dir === "left" || dir === "right";
+        };
+      })(btns[j], j);
     }
   }
 
@@ -339,6 +369,10 @@
     } else {
       positionDrawer(anchorEl);
       el.classList.add("is-open");
+      if (d.documentElement.classList.contains("xe-device-tv") && typeof w.__xeFocus === "function") {
+        var actBtn = el.querySelector(".xe-src-btn.is-active") || el.querySelector(".xe-src-btn") || d.getElementById("xe-sources-close");
+        if (actBtn) w.__xeFocus(actBtn);
+      }
     }
   }
 
@@ -635,7 +669,7 @@
       srcs.push({
         index: srcs.length,
         id: "evt-" + ev.id + "-" + (srcs.length + 1),
-        label: ev.title,
+        label: "Señal " + (srcs.length + 1),
         provider: "agenda",
         url: "",
         embedUrl: streams[i].url,
@@ -809,7 +843,7 @@
   var overlayKeysBound = false;
   function overlayKeyHandler(ev) {
     if (!agendaOverlayEl || !agendaOverlayEl.classList.contains("is-open")) return;
-    var k = ev.keyCode;
+    var k = ev.keyCode || ev.which;
     var btns = agendaOverlayEl.querySelectorAll("button");
     if (!btns.length) return;
     var idx = indexOfEl(btns, d.activeElement);
@@ -818,10 +852,10 @@
       var t = btns[Math.max(0, Math.min(btns.length - 1, n))];
       if (t && t.focus) { try { t.focus(); } catch (_) {} if (t.scrollIntoView) { try { t.scrollIntoView({ block: "nearest" }); } catch (_) {} } }
     };
-    if (k === 40 || k === 39) { stop(); focusIdx(idx < 0 ? 0 : idx + 1); return; }
-    if (k === 38 || k === 37) { stop(); focusIdx(idx < 0 ? 0 : idx - 1); return; }
-    if (k === 13 || k === 32) { if (idx >= 0) { stop(); btns[idx].click(); } return; }
-    if (k === 27 || k === 8 || k === 10009 || k === 461) { stop(); agendaOverlayEl.classList.remove("is-open"); }
+    if (k === 40 || k === 20 || k === 39 || k === 22) { stop(); focusIdx(idx < 0 ? 0 : idx + 1); return; }
+    if (k === 38 || k === 19 || k === 37 || k === 21) { stop(); focusIdx(idx < 0 ? 0 : idx - 1); return; }
+    if (k === 13 || k === 23 || k === 66 || k === 32) { if (idx >= 0) { stop(); btns[idx].click(); } return; }
+    if (k === 27 || k === 8 || k === 4 || k === 10009 || k === 461 || k === 10182) { stop(); agendaOverlayEl.classList.remove("is-open"); }
   }
 
   function openAgendaOverlay() {
@@ -844,6 +878,8 @@
       closeOnPlay: true,
       onClose: closeOverlay
     });
+    var firstFocus = (box && (box.querySelector(".xe-agenda-card") || box.querySelector(".xe-agenda-filter"))) || closeBtn;
+    if (firstFocus && firstFocus.focus) { try { firstFocus.focus(); } catch (_) {} }
   }
 
   function openPlayerScreenIfNeeded(chObj) {
@@ -922,16 +958,19 @@
       if (!pill) return;
       var label = pill.textContent || "";
       if (/agenda deportiva/i.test(label)) {
+        if (drawerEl) drawerEl.classList.remove("is-open");
+        if (isFullscreenPlayerActive()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          openAgendaOverlay();
+          return;
+        }
+        /* Si el controlador ya gestiona la píldora (.onclick o _activate), actualiza `rt` y abre inline sin desincronizar móvil/TV. */
+        if (typeof pill.onclick === "function" || typeof pill._activate === "function") return;
         ev.preventDefault();
         ev.stopPropagation();
-        if (drawerEl) drawerEl.classList.remove("is-open");
         var homeScreen = d.getElementById("screen-home");
-        if (homeScreen && homeScreen.classList.contains("is-active") && !isFullscreenPlayerActive()) {
-          if (pill.parentNode) {
-            var siblings = pill.parentNode.querySelectorAll(".live-cat-pill, .mlp-cat-btn");
-            for (var i = 0; i < siblings.length; i++) siblings[i].classList.remove("is-selected");
-          }
-          pill.classList.add("is-selected");
+        if (homeScreen && homeScreen.classList.contains("is-active")) {
           openInlineAgenda();
         } else {
           openAgendaOverlay();

@@ -2248,7 +2248,12 @@
               var colId = Number(rawId);
               if (seenCatIds[String(rawId)]) return;
               var cName = rawCol.name || rawCol.title || ('Categoría ' + (idx + 1));
-              if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName) || isRemovedPortalCategoryName(cName)) return;
+              if (/espn/i.test(cName)) {
+                addPortalCatAlias('deportes', colId);
+                seenCatIds[String(rawId)] = true;
+                return;
+              }
+              if (cName === 'ChannelList' || colId === 76182 || isRemovedPortalCategoryName(cName)) return;
               var isAdultC = colId === 76208 || /18\+|\+18|adult|xxx|er[oó]t/i.test(cName);
               if (isAdultC && !adultOnCat) return;
               if (!isAdultC) {
