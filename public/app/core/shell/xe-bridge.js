@@ -816,10 +816,27 @@
     return t.toLowerCase().replace(/[^a-z0-9]+/g, '');
   }
 
+  var THEME_CAT_PATTERNS = [
+    ['deportes', /deporte|sport|futbol|soccer/],
+    ['cine', /cine|pelicula|movie/],
+    ['infantil', /infantil|kids|anime|dibujo|ninos/],
+    ['noticias', /noticia|news/],
+    ['musica', /music/],
+    ['cultura', /cultura|document/],
+    ['latam', /^latinoamerica$|^latam$/],
+    ['argentina', /^argentina$/]
+  ];
+
   function themeIdForCatKey(key) {
+    if (!key) return '';
     for (var th in THEME_CAT_NAME_KEYS) {
       if (!Object.prototype.hasOwnProperty.call(THEME_CAT_NAME_KEYS, th)) continue;
       if (THEME_CAT_NAME_KEYS[th].indexOf(key) !== -1) return th;
+    }
+    if (key.length <= 26) {
+      for (var i = 0; i < THEME_CAT_PATTERNS.length; i++) {
+        if (THEME_CAT_PATTERNS[i][1].test(key)) return THEME_CAT_PATTERNS[i][0];
+      }
     }
     return '';
   }
@@ -2262,6 +2279,22 @@
             };
             for (var i = 0; i < rec.length; i++) pushCat(rec[i], i);
             for (var j = 0; j < extraCols.length; j++) pushCat(extraCols[j], j);
+            /* pasada final: si quedó alguna categoría con el mismo nombre, se funde con la primera (sus canales se suman) */
+            var seenFinal = {};
+            var dedupedCats = [];
+            for (var dc = 0; dc < categories.length; dc++) {
+              var dCat = categories[dc];
+              var dKey = normCatKey(String(dCat.name || '').replace(/^[^A-Za-z0-9\u00C0-\u017F]+/, ''));
+              if (dCat.isAdult || dCat.isFavorite || dCat.isAgenda || !dKey) { dedupedCats.push(dCat); continue; }
+              if (seenFinal[dKey] !== undefined) {
+                var firstCat = seenFinal[dKey];
+                if (String(dCat.id) !== String(firstCat.id)) addPortalCatAlias(firstCat.id, dCat.id);
+                continue;
+              }
+              seenFinal[dKey] = dCat;
+              dedupedCats.push(dCat);
+            }
+            categories = dedupedCats;
             if (adultOnCat && !hasAdultCat) {
               categories.push({ id: 76208, name: '🔞 18+ Adultos', code: 'adult', isAdult: true });
             }
