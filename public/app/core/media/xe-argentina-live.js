@@ -103,6 +103,15 @@
       sportsResolveCache[target]={ts:Date.now(),data:data};cb(null,data);
     });
   }
+  function getPageLink(agendaUrl,cb){
+    var target=String(agendaUrl||"").replace(/^\s+|\s+$/g,"");
+    if(!target)return cb(new Error("Señal inválida"),null);
+    var base=relayBase();if(!base)return cb(new Error("Sin relay configurado"),null);
+    httpJson("GET",base+"/live/sports-page-link?url="+encodeURIComponent(target),null,function(err,data){
+      if(err||!data||!data.ok||!data.pageUrl)return cb(err||new Error((data&&data.error)||"Página no disponible"),null);
+      cb(null,data.pageUrl);
+    });
+  }
   function registerAgendaChannel(ch){if(ch&&ch.channelCode)agendaChannels[String(ch.channelCode)]=ch;}
   function resolve(code,cb,forceRefresh,sourceIndex,explicitAgendaUrl){
     var c=String(code||"").replace(/^\s+|\s+$/g,"");
@@ -142,7 +151,7 @@
     getCategories:function(){return categoryList.slice();},
     getByCode:function(code){return findByCodeOrName(code,"");},
     findByCodeOrName:findByCodeOrName,canonicalKey:canonicalKey,
-    resolve:resolve,resolveAgenda:resolveAgenda,registerAgendaChannel:registerAgendaChannel,
+    resolve:resolve,resolveAgenda:resolveAgenda,getPageLink:getPageLink,registerAgendaChannel:registerAgendaChannel,
     reportHealth:reportHealth,loadSportsEvents:loadSportsEvents,
     fallbackLogo:function(chOrName){return(chOrName&&typeof chOrName==="object")?(chOrName.fallbackLogo||badgeUrl(chOrName.name||"TV")):badgeUrl(chOrName);},
     isSupportedChannelCode:function(code){var s=String(code||"");return s.indexOf("ch-")===0||s.indexOf("arg-")===0||s.indexOf("dep-")===0||s.indexOf("yt-")===0||s.indexOf("evt-")===0;}
