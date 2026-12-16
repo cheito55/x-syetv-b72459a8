@@ -14,11 +14,15 @@
     try { return d.documentElement.classList.contains("xe-device-tv"); } catch (e) { return false; }
   }
 
+  function isYoutubeUrl(url) {
+    return /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(String(url || ""));
+  }
+
   function embedSrc(ch) {
     var url = String((ch && ch.embedUrl) || "");
     if (!url) return "";
     /* Solo YouTube entiende controls/enablejsapi/origin; otros visores incrustados (Agenda Deportiva) van tal cual. */
-    if (!/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(url)) return url;
+    if (!isYoutubeUrl(url)) return url;
     /* En TV no hay puntero: se ocultan los controles de YouTube (se maneja con el mando de la app). */
     var ctrl = "controls=" + (isTv() ? "0" : "1");
     if (!/[?&]controls=/.test(url)) {
@@ -47,18 +51,23 @@
     if (!host) return false;
     var src = embedSrc(ch);
     if (!src) return false;
+    var isYt = isYoutubeUrl(src);
     var fr = find(host);
     if (fr && fr.getAttribute("data-src") === src) { fr.style.display = ""; return true; }
     if (fr && fr.parentNode) fr.parentNode.removeChild(fr);
     fr = d.createElement("iframe");
-    fr.className = CLASS;
+    fr.className = CLASS + (isYt ? "" : " xe-agenda-frame");
     fr.setAttribute("data-src", src);
-    fr.setAttribute("title", String((ch && ch.name) || "YouTube"));
+    fr.setAttribute("title", String((ch && ch.name) || (isYt ? "YouTube" : "En vivo")));
     fr.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
     fr.setAttribute("allowfullscreen", "");
     fr.setAttribute("tabindex", "-1");
     fr.setAttribute("frameborder", "0");
-    /* la página usa referrer "no-referrer"; YouTube exige un referer para incrustar */
+    if (!isYt) {
+      /* Bloquea pop-ups/pop-unders publicitarios en embeds de Agenda Deportiva sin impedir el reproductor interno. */
+      fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
+    }
+    /* la página usa referrer "no-referrer"; YouTube y embeds externos exigen referer */
     fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
     fr.src = src;
     if (after && after.parentNode === host) host.insertBefore(fr, after.nextSibling);
