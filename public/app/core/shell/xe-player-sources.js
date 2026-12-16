@@ -44,13 +44,9 @@
       ".xe-agenda-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:12px;margin-bottom:14px;gap:10px;flex-wrap:wrap;}",
       ".xe-agenda-title{font-size:22px;font-weight:700;color:#ffffff;}",
       ".xe-agenda-title b{color:#f5a623;}",
-      ".xe-agenda-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}",
-      ".xe-agenda-filter-btn{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);color:#cbd5e1;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;}",
-      ".xe-agenda-filter-btn.is-selected{background:#0ea5e9;border-color:#38bdf8;color:#ffffff;}",
-      ".xe-agenda-list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;}",
-      ".xe-agenda-row{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}",
-      ".xe-agenda-ch-btn{background:linear-gradient(135deg,#0ea5e9 0%,#2563eb 100%);color:#ffffff;border:none;border-radius:6px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;}",
-      ".xe-agenda-ch-btn:hover,.xe-agenda-ch-btn:focus{filter:brightness(1.12);outline:none;}"
+      ".xe-agenda-list{flex:1;overflow-y:auto;}",
+      ".xe-agenda-overlay .xe-agenda-items{display:flex;flex-direction:column;gap:8px;}",
+      ".xe-agenda-overlay button:focus{outline:2px solid #38bdf8;outline-offset:2px;}"
     ].join("");
     d.head.appendChild(style);
   }
@@ -263,7 +259,7 @@
         var s = activeSources[i];
         var isCur = i === activeSourceIndex;
         var statusTxt = s.health === "healthy" ? "Estable" : (s.health === "failed" ? "Caída" : "Lista");
-        var langTxt = s.language === "es" ? "Español" : (s.language === "pt" ? "Portugués" : (s.language === "en" ? "Inglés" : ""));
+        var langTxt = s.langLabel || (s.language === "es" ? "Español" : (s.language === "pt" ? "Portugués" : (s.language === "en" ? "Inglés" : "")));
         var countryPart = s.country ? (" (" + String(s.country).replace(/</g, "&lt;") + ")") : "";
         html += '<button type="button" class="xe-src-btn' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
         html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + countryPart + '</span>';
@@ -449,16 +445,67 @@
     }
   }
 
+  /* ===== Agenda Deportiva (fuente: Worker /live/sports-events → sportsonline.st/prog.txt) =====
+   * - Una sola tarjeta seleccionable por partido (nombres de los equipos); al reproducir, los demás links del
+   *   mismo evento quedan en "Fuentes" (también con los nombres de los equipos). El español va primero.
+   * - Los horarios llegan como instante UTC (startTs) y se muestran en la hora local del dispositivo.
+   * - En TV/PC se dibuja dentro de la columna de la lista (el reproductor sigue visible) y se maneja con el control remoto. */
+  var agendaEventsById = {};
+  var agendaNav = { filters: [], cards: [] };
+
   function classifyEventSportKey(ev) {
     var txt = stripAccLocal((ev && (ev.sport || ev.competition || ev.title)) || "");
-    if (/futbol|football|soccer|liga|champions|libertadores|sudamericana|copa|premier|serie a|bundesliga|ligue 1|ascenso|primera/.test(txt)) return "futbol";
+    if (/futbol|football|soccer|futsal|liga|champions|libertadores|sudamericana|copa|premier|serie a|bundesliga|ligue 1|ascenso|primera/.test(txt)) return "futbol";
     if (/basquet|basket|nba|euroleague|acb|wnba/.test(txt)) return "basquet";
     if (/tenis|tennis|atp|wta|grand slam|roland|wimbledon/.test(txt)) return "tenis";
     if (/f1|formula|motogp|moto gp|moto2|moto3|nascar|automovil|turismo carretera|rally|motor|indy/.test(txt)) return "motor";
     return "otros";
   }
 
-  function renderAgendaMarkup(events, includeCloseBtn) {
+  function escHtml(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+  /* hora local del dispositivo (24 h) del instante startTs */
+  function formatLocalTime(ts) {
+    var dt = new Date(ts);
+    return pad2(dt.getHours()) + ":" + pad2(dt.getMinutes());
+  }
+
+  function startOfLocalDay(ts) {
+    var dt = new Date(ts);
+    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+  }
+
+  function dayGroupLabel(ts, nowTs) {
+    var diff = Math.round((startOfLocalDay(ts) - startOfLocalDay(nowTs)) / 86400000);
+    if (diff <= 0) return "Hoy";
+    if (diff === 1) return "Mañana";
+    var names = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+    var dt = new Date(ts);
+    return names[dt.getDay()] + " " + pad2(dt.getDate()) + "/" + pad2(dt.getMonth() + 1);
+  }
+
+  function agendaEventEnd(ev) {
+    return Number(ev.startTs || 0) + Number(ev.durationMin || 120) * 60000;
+  }
+
+  /* eventos vigentes (no terminados) con al menos un link, ordenados por hora */
+  function visibleAgendaEvents(events, nowTs) {
+    var out = [];
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (!ev || !ev.startTs || !Array.isArray(ev.streams) || !ev.streams.length) continue;
+      if (agendaEventEnd(ev) < nowTs - 15 * 60000) continue;
+      out.push(ev);
+    }
+    out.sort(function (a, b) { return (a.startTs - b.startTs) || String(a.title).localeCompare(String(b.title)); });
+    return out;
+  }
+
+  function renderAgendaMarkup(events, includeCloseBtn, loading) {
     var sportsTabs = [
       { id: "todos", label: "Todos" },
       { id: "futbol", label: "Fútbol" },
@@ -467,138 +514,263 @@
       { id: "motor", label: "Motor" },
       { id: "otros", label: "Otros" }
     ];
+    var nowTs = Date.now();
+    var vis = visibleAgendaEvents(events || [], nowTs);
     var filtered = [];
-    for (var i = 0; i < events.length; i++) {
-      var ev = events[i];
-      if (!ev) continue;
-      if (activeAgendaSport === "todos" || classifyEventSportKey(ev) === activeAgendaSport) {
-        filtered.push(ev);
-      }
+    agendaEventsById = {};
+    for (var i = 0; i < vis.length; i++) {
+      agendaEventsById[vis[i].id] = vis[i];
+      if (activeAgendaSport === "todos" || classifyEventSportKey(vis[i]) === activeAgendaSport) filtered.push(vis[i]);
     }
     var html = '<div class="xe-agenda-inner-head">';
+    html += '<div class="xe-agenda-title">⚽ Agenda Deportiva</div>';
+    html += '<div class="xe-agenda-sub">Horarios en tu hora local</div>';
     html += '<div class="xe-agenda-filters">';
     for (var f = 0; f < sportsTabs.length; f++) {
       var st = sportsTabs[f];
-      html += '<button type="button" class="xe-agenda-filter-btn' + (activeAgendaSport === st.id ? " is-selected" : "") + '" data-agenda-sport="' + st.id + '">' + st.label + '</button>';
+      html += '<button type="button" class="xe-agenda-filter focusable' + (activeAgendaSport === st.id ? " is-active" : "") + '" data-agenda-sport="' + st.id + '">' + st.label + '</button>';
     }
-    html += '</div>';
     if (includeCloseBtn) {
-      html += '<button type="button" class="xe-agenda-inline-close" data-agenda-close="1">✕ Reproductor</button>';
+      html += '<button type="button" class="xe-agenda-inline-close focusable" data-agenda-close="1">✕ Cerrar</button>';
     }
-    html += '</div>';
+    html += '</div></div>';
+    if (loading && !filtered.length) {
+      html += '<div class="xe-agenda-empty">Cargando partidos y eventos…</div>';
+      return html;
+    }
     if (!filtered.length) {
-      html += '<div class="xe-agenda-empty">No hay eventos programados en esta disciplina para hoy o mañana.</div>';
+      html += '<div class="xe-agenda-empty">No hay eventos programados en esta disciplina por ahora.</div>';
       return html;
     }
     html += '<div class="xe-agenda-items">';
+    var lastDay = "";
     for (var ei = 0; ei < filtered.length; ei++) {
       var item = filtered[ei];
-      var dayBadge = item.dayLabel || "Hoy";
-      html += '<div class="xe-agenda-row">';
-      html += '<div class="xe-agenda-info">';
-      html += '<div class="xe-agenda-meta"><span class="xe-agenda-day">' + String(dayBadge).replace(/</g, "&lt;") + '</span> · <span class="xe-agenda-time">' + String(item.time || "").replace(/</g, "&lt;") + '</span> · ' + String(item.sport || "").replace(/</g, "&lt;") + (item.competition ? (" · " + String(item.competition).replace(/</g, "&lt;")) : "") + '</div>';
-      html += '<div class="xe-agenda-match">' + String(item.title || "").replace(/</g, "&lt;") + '</div>';
-      html += '</div>';
-      html += '<div class="xe-agenda-channels">';
-      var chs = Array.isArray(item.channels) ? item.channels : [];
-      for (var j = 0; j < chs.length; j++) {
-        var c = chs[j];
-        var clientMatch = resolveChannelInClientPool(c.matchedChannelCode, c.matchedChannelName || c.rawName);
-        var playCode = (clientMatch && clientMatch.channelCode) || c.matchedChannelCode || "";
-        var playName = (clientMatch && clientMatch.name) || c.matchedChannelName || c.rawName;
-        if ((c.playable && c.matchedChannelCode) || (clientMatch && playCode)) {
-          html += '<button type="button" class="xe-agenda-ch-btn" data-ch-code="' + String(playCode).replace(/"/g, "&quot;") + '" data-ch-name="' + String(playName).replace(/"/g, "&quot;") + '">▶ ' + String(playName).replace(/</g, "&lt;") + '</button>';
-        } else {
-          html += '<span class="xe-agenda-ch-tag">' + String(c.rawName || "").replace(/</g, "&lt;") + '</span>';
-        }
+      var dayLabel = dayGroupLabel(item.startTs, nowTs);
+      if (dayLabel !== lastDay) {
+        html += '<div class="xe-agenda-day">' + escHtml(dayLabel) + '</div>';
+        lastDay = dayLabel;
       }
-      html += '</div></div>';
+      var isLive = nowTs >= item.startTs - 5 * 60000 && nowTs <= agendaEventEnd(item);
+      var firstStream = item.streams[0] || {};
+      var meta = String(item.sport || "");
+      if (item.competition && item.competition !== item.sport) meta += " · " + String(item.competition);
+      if (firstStream.langLabel) meta += " · " + String(firstStream.langLabel);
+      html += '<button type="button" class="xe-agenda-card focusable' + (isLive ? " is-live" : "") + '" data-ev="' + escHtml(item.id) + '">';
+      html += '<span class="xe-agenda-time">' + formatLocalTime(item.startTs) + (isLive ? '<span class="xe-agenda-badge">EN VIVO</span>' : "") + '</span>';
+      html += '<span class="xe-agenda-main"><span class="xe-agenda-match">' + escHtml(item.title) + '</span>';
+      html += '<span class="xe-agenda-comp">' + escHtml(meta) + '</span></span>';
+      html += '</button>';
     }
     html += '</div>';
     return html;
+  }
+
+  function focusAgendaEl(el) {
+    if (!el) return false;
+    if (typeof w.__xeFocus === "function") return w.__xeFocus(el);
+    try { el.focus(); return true; } catch (_) { return false; }
+  }
+
+  function agendaSelectedFilter() {
+    for (var i = 0; i < agendaNav.filters.length; i++) {
+      if (agendaNav.filters[i].classList.contains("is-active")) return agendaNav.filters[i];
+    }
+    return agendaNav.filters[0] || null;
+  }
+
+  function indexOfEl(arr, el) {
+    for (var i = 0; i < arr.length; i++) if (arr[i] === el) return i;
+    return -1;
+  }
+
+  /* navegación con control remoto dentro de la agenda (retorna true si consumió la tecla) */
+  function agendaMove(el, dir) {
+    var idx;
+    if (indexOfEl(agendaNav.filters, el) >= 0) {
+      idx = indexOfEl(agendaNav.filters, el);
+      if (dir === "left") {
+        if (idx > 0) focusAgendaEl(agendaNav.filters[idx - 1]);
+        else if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
+        return true;
+      }
+      if (dir === "right") {
+        if (idx < agendaNav.filters.length - 1) focusAgendaEl(agendaNav.filters[idx + 1]);
+        return true;
+      }
+      if (dir === "down") {
+        if (agendaNav.cards.length) focusAgendaEl(agendaNav.cards[0]);
+        return true;
+      }
+      if (dir === "up") {
+        if (typeof w.__xeFocusLiveCategory === "function") w.__xeFocusLiveCategory();
+        return true;
+      }
+      return false;
+    }
+    idx = indexOfEl(agendaNav.cards, el);
+    if (idx < 0) return false;
+    if (dir === "down") {
+      if (idx < agendaNav.cards.length - 1) focusAgendaEl(agendaNav.cards[idx + 1]);
+      return true;
+    }
+    if (dir === "up") {
+      if (idx > 0) focusAgendaEl(agendaNav.cards[idx - 1]);
+      else focusAgendaEl(agendaSelectedFilter());
+      return true;
+    }
+    if (dir === "left") {
+      if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
+      return true;
+    }
+    if (dir === "right") return true;
+    return false;
+  }
+
+  function buildAgendaEventChannel(ev) {
+    var srcs = [];
+    var streams = Array.isArray(ev.streams) ? ev.streams : [];
+    for (var i = 0; i < streams.length; i++) {
+      if (!streams[i] || !streams[i].url) continue;
+      srcs.push({
+        index: srcs.length,
+        id: "evt-" + ev.id + "-" + (srcs.length + 1),
+        label: ev.title,
+        provider: "agenda",
+        url: "",
+        embedUrl: streams[i].url,
+        quality: "HD",
+        kind: "youtube",
+        health: "unknown",
+        language: streams[i].lang || "es",
+        langLabel: streams[i].langLabel || "",
+        country: "",
+        isAgendaStream: true
+      });
+    }
+    return {
+      channelCode: "evt-" + ev.id,
+      name: ev.title,
+      embedUrl: srcs.length ? srcs[0].embedUrl : "",
+      isYoutube: true,
+      sources: srcs,
+      sourceCount: srcs.length,
+      category: "deportes",
+      group: "deportes",
+      language: srcs.length ? srcs[0].language : "es",
+      logo: "",
+      uhd: false,
+      fav: false,
+      now: "En vivo",
+      next: "",
+      time: "",
+      _fromAgenda: true
+    };
+  }
+
+  function playAgendaEvent(ev, closeFn) {
+    if (!ev) return;
+    var ch = buildAgendaEventChannel(ev);
+    if (!ch.sources.length) return;
+    if (typeof closeFn === "function") closeFn();
+    tuneChannelObject(ch);
   }
 
   function bindAgendaContainerEvents(container, opts) {
     if (!container) return;
     opts = opts || {};
     var filterBtns = container.querySelectorAll("[data-agenda-sport]");
-    for (var fi = 0; fi < filterBtns.length; fi++) {
-      (function (fb) {
-        fb.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          activeAgendaSport = fb.getAttribute("data-agenda-sport") || "todos";
-          if (opts.rerender) opts.rerender();
-        };
-      })(filterBtns[fi]);
-    }
+    var cardBtns = container.querySelectorAll("[data-ev]");
     var closeBtns = container.querySelectorAll("[data-agenda-close]");
-    for (var ci = 0; ci < closeBtns.length; ci++) {
-      closeBtns[ci].onclick = function (ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        if (opts.onClose) opts.onClose();
-      };
-    }
-    var playBtns = container.querySelectorAll("[data-ch-code]");
-    for (var pi = 0; pi < playBtns.length; pi++) {
-      (function (pb) {
-        pb.onclick = function (ev) {
-          if (ev && ev.stopPropagation) ev.stopPropagation();
-          var code = pb.getAttribute("data-ch-code");
-          var chName = pb.getAttribute("data-ch-name") || "";
-          if (opts.closeOnPlay && opts.onClose) opts.onClose();
-          playChannelByCode(code, chName);
+    agendaNav = { filters: [], cards: [] };
+    var i;
+    for (i = 0; i < filterBtns.length; i++) {
+      (function (fb) {
+        var act = function () {
+          activeAgendaSport = fb.getAttribute("data-agenda-sport") || "todos";
+          if (opts.rerender) opts.rerender(activeAgendaSport);
         };
-      })(playBtns[pi]);
+        fb.onclick = function (ev) { if (ev) { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); } act(); };
+        fb._activate = act;
+        fb._onMove = function (dir) { return agendaMove(fb, dir); };
+        agendaNav.filters.push(fb);
+      })(filterBtns[i]);
+    }
+    for (i = 0; i < cardBtns.length; i++) {
+      (function (cb) {
+        var act = function () {
+          playAgendaEvent(agendaEventsById[cb.getAttribute("data-ev")], opts.closeOnPlay ? opts.onClose : null);
+        };
+        cb.onclick = function (ev) { if (ev) { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); } act(); };
+        cb._activate = act;
+        cb._onMove = function (dir) { return agendaMove(cb, dir); };
+        agendaNav.cards.push(cb);
+      })(cardBtns[i]);
+    }
+    for (i = 0; i < closeBtns.length; i++) {
+      (function (xb) {
+        var act = function () { if (opts.onClose) opts.onClose(); };
+        xb.onclick = function (ev) { if (ev) { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); } act(); };
+        xb._activate = act;
+        xb._onMove = function (dir) { return dir === "left" || dir === "right" ? true : false; };
+      })(closeBtns[i]);
     }
   }
 
-  function fetchAgendaEventsWithPool(cb) {
-    var ensureList = function (done) {
-      if (w.XeArgentinaLive && typeof w.XeArgentinaLive.loadAll === "function") {
-        w.XeArgentinaLive.loadAll(function () { done(); }, false);
-      } else {
-        done();
-      }
-    };
-    ensureList(function () {
-      if (!w.XeArgentinaLive || typeof w.XeArgentinaLive.loadSportsEvents !== "function") {
-        return cb(new Error("Agenda no disponible"), []);
-      }
-      w.XeArgentinaLive.loadSportsEvents(function (err, events) {
-        if (!err && Array.isArray(events)) cachedAgendaEvents = events;
-        cb(err, Array.isArray(events) ? events : (cachedAgendaEvents || []));
-      });
+  function fetchAgendaEvents(cb) {
+    if (!w.XeArgentinaLive || typeof w.XeArgentinaLive.loadSportsEvents !== "function") {
+      return cb(new Error("Agenda no disponible"), cachedAgendaEvents || []);
+    }
+    w.XeArgentinaLive.loadSportsEvents(function (err, events) {
+      if (!err && Array.isArray(events)) cachedAgendaEvents = events;
+      cb(err, Array.isArray(events) && events.length ? events : (cachedAgendaEvents || []));
     });
   }
 
   function renderAgendaIntoContainer(container, opts) {
     if (!container) return;
     opts = opts || {};
-    var draw = function (events) {
-      container.innerHTML = renderAgendaMarkup(events || [], !!opts.includeCloseBtn);
+    var loading = true;
+    var draw = function () {
+      var focusedSport = null;
+      var focusedEv = null;
+      var cur = container.querySelector ? container.querySelector(".is-focused") : null;
+      if (cur) {
+        focusedSport = cur.getAttribute("data-agenda-sport");
+        focusedEv = cur.getAttribute("data-ev");
+      }
+      container.innerHTML = renderAgendaMarkup(cachedAgendaEvents || [], !!opts.includeCloseBtn, loading);
       bindAgendaContainerEvents(container, {
         closeOnPlay: !!opts.closeOnPlay,
         onClose: opts.onClose,
-        rerender: function () { draw(cachedAgendaEvents || events || []); }
+        rerender: draw
       });
+      if (focusedSport || focusedEv) {
+        var again = focusedSport
+          ? container.querySelector('[data-agenda-sport="' + focusedSport + '"]')
+          : container.querySelector('[data-ev="' + focusedEv + '"]');
+        focusAgendaEl(again || agendaSelectedFilter());
+      }
     };
-    if (cachedAgendaEvents && cachedAgendaEvents.length) {
-      draw(cachedAgendaEvents);
-    } else {
-      container.innerHTML = '<div class="xe-agenda-loading">Cargando partidos y eventos de hoy…</div>';
-    }
-    fetchAgendaEventsWithPool(function (err, events) {
-      if (!container.isConnected) return;
-      if (err && (!events || !events.length)) {
-        container.innerHTML = '<div class="xe-agenda-empty">No hay eventos disponibles ahora.</div>';
+    draw();
+    fetchAgendaEvents(function (err) {
+      if (!container.isConnected && !d.body.contains(container)) return;
+      loading = false;
+      if (err && !(cachedAgendaEvents && cachedAgendaEvents.length)) {
+        container.innerHTML = renderAgendaMarkup([], !!opts.includeCloseBtn, false).replace(
+          "No hay eventos programados en esta disciplina por ahora.",
+          "No hay eventos disponibles ahora."
+        );
+        bindAgendaContainerEvents(container, { closeOnPlay: !!opts.closeOnPlay, onClose: opts.onClose, rerender: draw });
         return;
       }
-      draw(events || []);
+      draw();
     });
   }
 
   function closeInlineAgenda() {
     inlineAgendaOpen = false;
+    agendaNav = { filters: [], cards: [] };
     var liveMain = d.querySelector("#screen-home .live-main");
     if (liveMain) {
       liveMain.classList.remove("has-inline-agenda");
@@ -612,40 +784,44 @@
     }
   }
 
+  /* Móvil, PC y TV: la agenda ocupa la columna de la lista; el reproductor (mini) sigue visible para ver el partido */
   function openInlineAgenda() {
     ensureStyles();
     if (agendaOverlayEl) agendaOverlayEl.classList.remove("is-open");
+    var liveList = d.querySelector("#screen-home .live-list");
+    if (!liveList) return openAgendaOverlay();
     inlineAgendaOpen = true;
-    if (isMobileMode()) {
-      var liveList = d.querySelector("#screen-home .live-list");
-      if (!liveList) return openAgendaOverlay();
-      liveList.innerHTML = "";
-      liveList.scrollTop = 0;
-      var mobBox = d.createElement("div");
-      mobBox.className = "xe-list-agenda";
-      liveList.appendChild(mobBox);
-      renderAgendaIntoContainer(mobBox, {
-        includeCloseBtn: false,
-        closeOnPlay: false
-      });
-      return;
-    }
-    var liveMain = d.querySelector("#screen-home .live-main");
-    if (!liveMain) return openAgendaOverlay();
-    if (typeof w.__xePauseInlineLive === "function") w.__xePauseInlineLive(true);
-    var oldBox = liveMain.querySelector(".xe-inline-agenda");
-    if (oldBox && oldBox.parentNode) oldBox.parentNode.removeChild(oldBox);
-    liveMain.classList.add("has-inline-agenda");
-    var pcBox = d.createElement("div");
-    pcBox.className = "xe-inline-agenda";
-    pcBox.innerHTML = '<div class="xe-agenda-inline-head"><div class="xe-agenda-title">Agenda Deportiva <b>X-SyEtv</b></div></div><div class="xe-agenda-inline-body"></div>';
-    liveMain.appendChild(pcBox);
-    var bodyEl = pcBox.querySelector(".xe-agenda-inline-body");
-    renderAgendaIntoContainer(bodyEl, {
-      includeCloseBtn: true,
-      closeOnPlay: true,
-      onClose: closeInlineAgenda
-    });
+    liveList.innerHTML = "";
+    liveList.scrollTop = 0;
+    var box = d.createElement("div");
+    box.className = "xe-list-agenda";
+    liveList.appendChild(box);
+    renderAgendaIntoContainer(box, { includeCloseBtn: false, closeOnPlay: false });
+  }
+
+  /* primer elemento seleccionable de la agenda (para entrar con el control remoto) */
+  function getAgendaFocusEl() {
+    if (!inlineAgendaOpen) return null;
+    return agendaNav.cards[0] || agendaSelectedFilter();
+  }
+
+  /* Overlay (reproductor a pantalla completa): teclas de flecha / OK / Atrás dentro de la agenda */
+  var overlayKeysBound = false;
+  function overlayKeyHandler(ev) {
+    if (!agendaOverlayEl || !agendaOverlayEl.classList.contains("is-open")) return;
+    var k = ev.keyCode;
+    var btns = agendaOverlayEl.querySelectorAll("button");
+    if (!btns.length) return;
+    var idx = indexOfEl(btns, d.activeElement);
+    var stop = function () { if (ev.preventDefault) ev.preventDefault(); if (ev.stopPropagation) ev.stopPropagation(); };
+    var focusIdx = function (n) {
+      var t = btns[Math.max(0, Math.min(btns.length - 1, n))];
+      if (t && t.focus) { try { t.focus(); } catch (_) {} if (t.scrollIntoView) { try { t.scrollIntoView({ block: "nearest" }); } catch (_) {} } }
+    };
+    if (k === 40 || k === 39) { stop(); focusIdx(idx < 0 ? 0 : idx + 1); return; }
+    if (k === 38 || k === 37) { stop(); focusIdx(idx < 0 ? 0 : idx - 1); return; }
+    if (k === 13 || k === 32) { if (idx >= 0) { stop(); btns[idx].click(); } return; }
+    if (k === 27 || k === 8 || k === 10009 || k === 461) { stop(); agendaOverlayEl.classList.remove("is-open"); }
   }
 
   function openAgendaOverlay() {
@@ -656,15 +832,17 @@
       agendaOverlayEl.className = "xe-agenda-overlay";
       d.body.appendChild(agendaOverlayEl);
     }
-    agendaOverlayEl.innerHTML = '<div class="xe-agenda-top"><div class="xe-agenda-title">Agenda Deportiva <b>X-SyEtv</b></div><button type="button" id="xe-agenda-close" class="ptb-btn">✕ Cerrar</button></div><div class="xe-agenda-list" id="xe-agenda-list">Cargando partidos y eventos de hoy…</div>';
+    agendaOverlayEl.innerHTML = '<div class="xe-agenda-top"><div class="xe-agenda-title">Agenda Deportiva <b>X-SyEtv</b></div><button type="button" id="xe-agenda-close" class="ptb-btn focusable">✕ Cerrar</button></div><div class="xe-agenda-list" id="xe-agenda-list"></div>';
     agendaOverlayEl.classList.add("is-open");
+    if (!overlayKeysBound) { overlayKeysBound = true; d.addEventListener("keydown", overlayKeyHandler, true); }
     var closeBtn = d.getElementById("xe-agenda-close");
-    if (closeBtn) closeBtn.onclick = function () { agendaOverlayEl.classList.remove("is-open"); };
+    var closeOverlay = function () { agendaOverlayEl.classList.remove("is-open"); };
+    if (closeBtn) { closeBtn.onclick = closeOverlay; closeBtn._activate = closeOverlay; }
     var box = d.getElementById("xe-agenda-list");
     renderAgendaIntoContainer(box, {
       includeCloseBtn: false,
       closeOnPlay: true,
-      onClose: function () { agendaOverlayEl.classList.remove("is-open"); }
+      onClose: closeOverlay
     });
   }
 
@@ -684,10 +862,13 @@
     if (piIdx && chObj && chObj.index) piIdx.textContent = String(chObj.index);
   }
 
-  function playChannelByCode(channelCode, channelName) {
-    if (!channelCode && !channelName) return;
-    var finishTune = function (found) {
-      if (!found) return;
+  /* Reproduce un objeto de canal (canal normal o evento de la agenda) en el reproductor que corresponda */
+  function tuneChannelObject(found) {
+    if (!found) return;
+    var fromAgenda = Boolean(found._fromAgenda);
+    var homeEl = d.getElementById("screen-home");
+    var homeActive = Boolean(homeEl && homeEl.classList.contains("is-active"));
+    if (!fromAgenda) {
       if (!isMobileMode()) closeInlineAgenda();
       else {
         var liveMain = d.querySelector("#screen-home .live-main");
@@ -697,18 +878,24 @@
           if (pcAg && pcAg.parentNode) pcAg.parentNode.removeChild(pcAg);
         }
       }
-      if (typeof w.__xeTuneLiveChannel === "function" && d.getElementById("screen-home") && d.getElementById("screen-home").classList.contains("is-active") && !isFullscreenPlayerActive()) {
-        w.__xeTuneLiveChannel(found);
-        return;
-      }
-      w.__xuperCurrentLiveChannel = found;
-      activeChannel = found;
-      activeSources = gatherBestSourcesForChannel(found);
-      activeSourceIndex = 0;
-      openPlayerScreenIfNeeded(found);
-      ensureTouchBarButton();
-      selectSource(0);
-    };
+    }
+    if (typeof w.__xeTuneLiveChannel === "function" && homeActive && !isFullscreenPlayerActive()) {
+      w.__xeTuneLiveChannel(found);
+      if (fromAgenda) updateFromResolved(found, { sources: found.sources, activeSourceIndex: 0 });
+      return;
+    }
+    w.__xuperCurrentLiveChannel = found;
+    activeChannel = found;
+    activeSources = gatherBestSourcesForChannel(found);
+    activeSourceIndex = 0;
+    openPlayerScreenIfNeeded(found);
+    ensureTouchBarButton();
+    selectSource(0);
+  }
+
+  function playChannelByCode(channelCode, channelName) {
+    if (!channelCode && !channelName) return;
+    var finishTune = function (found) { tuneChannelObject(found); };
     var quick = resolveChannelInClientPool(channelCode, channelName);
     if (quick) {
       finishTune(quick);
@@ -819,6 +1006,8 @@
     openInlineAgenda: openInlineAgenda,
     closeInlineAgenda: closeInlineAgenda,
     isInlineAgendaOpen: function () { return inlineAgendaOpen; },
+    getAgendaFocusEl: getAgendaFocusEl,
+    playAgendaEvent: playAgendaEvent,
     openAgenda: openAgendaOverlay,
     playChannelByCode: playChannelByCode
   };

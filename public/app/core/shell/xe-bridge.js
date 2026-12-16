@@ -797,6 +797,79 @@
     return s.replace(/[^a-z0-9+]+/g, '') || rawLow.replace(/[^a-z0-9+]+/g, '');
   }
 
+  /* ---- Categorías de TV: nombres repetidos y orden de canales ---- */
+  var portalCatAliases = {};
+  var THEME_CAT_NAME_KEYS = {
+    argentina: ['argentina'],
+    deportes: ['deportes', 'deporte', 'deportivo', 'deportivos', 'sports'],
+    cine: ['cineyseries', 'cine', 'peliculas', 'peliculasyseries', 'series'],
+    noticias: ['noticias', 'noticia', 'news'],
+    infantil: ['infantil', 'infantilyanime', 'infantiles', 'kids', 'ninos', 'anime'],
+    musica: ['musica', 'music'],
+    cultura: ['cultura', 'culturaydoc', 'documentales', 'documental'],
+    latam: ['latinoamerica', 'latam']
+  };
+
+  function normCatKey(name) {
+    var t = String(name || '');
+    if (t.normalize) t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  }
+
+  function themeIdForCatKey(key) {
+    for (var th in THEME_CAT_NAME_KEYS) {
+      if (!Object.prototype.hasOwnProperty.call(THEME_CAT_NAME_KEYS, th)) continue;
+      if (THEME_CAT_NAME_KEYS[th].indexOf(key) !== -1) return th;
+    }
+    return '';
+  }
+
+  function addPortalCatAlias(targetId, colId) {
+    var k = String(targetId);
+    if (!portalCatAliases[k]) portalCatAliases[k] = [];
+    if (portalCatAliases[k].indexOf(colId) === -1) portalCatAliases[k].push(colId);
+  }
+
+  function xeNameChunks(name) {
+    var t = String(name || '');
+    if (t.normalize) t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.toLowerCase().replace(/[^a-z0-9+ ]+/g, ' ').replace(/\s+/g, ' ').trim().match(/\d+|\D+/g) || [];
+  }
+
+  function xeNaturalCompare(a, b) {
+    var ca = xeNameChunks(a), cb = xeNameChunks(b);
+    var n = Math.min(ca.length, cb.length);
+    for (var i = 0; i < n; i++) {
+      var x = ca[i], y = cb[i];
+      var nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+      if (nx && ny) {
+        var dx = Number(x) - Number(y);
+        if (dx !== 0) return dx;
+      } else if (x !== y) {
+        return x < y ? -1 : 1;
+      }
+    }
+    return ca.length - cb.length;
+  }
+
+  /* Orden: Argentina primero, luego el resto por país (A-Z) y dentro de cada país por nombre (ESPN, ESPN 2, ESPN 3...) */
+  function xeSortLiveChannels(list) {
+    var decorated = [];
+    for (var i = 0; i < list.length; i++) decorated.push({ ch: list[i], i: i });
+    decorated.sort(function (a, b) {
+      var ca = String(a.ch.country || ''), cb = String(b.ch.country || '');
+      var ra = /^argentina$/i.test(ca) ? 0 : (ca ? 1 : 2);
+      var rb = /^argentina$/i.test(cb) ? 0 : (cb ? 1 : 2);
+      if (ra !== rb) return ra - rb;
+      if (ra === 1 && ca !== cb) return xeNaturalCompare(ca, cb);
+      var c = xeNaturalCompare(a.ch.name, b.ch.name);
+      return c !== 0 ? c : a.i - b.i;
+    });
+    var out = [];
+    for (var j = 0; j < decorated.length; j++) out.push(decorated[j].ch);
+    return out;
+  }
+
   function classifyLiveTheme(name, hintCat) {
     var txt = stripBridgeAcc((name || '') + ' ' + (hintCat || ''));
     if (/\b(espn|tyc|fox sports|fox deportes|tnt sports|dsports|directv sports|showsport|win sports|goltv|gol tv|gol play|bein|dazn|movistar(?:\+)?\s*(?:deportes|laliga|liga|champions|f1|motogp|golf|tenis|copa)?|#vamos|vamos\b|laliga|la liga|fifa\+|real madrid|barca|sevilla fc|betis|red bull|garage tv|claro sports|deport|futbol|soccer|tennis|nba|nfl|racing|esport3|combat|teledeporte|eurosport|sport\s*tv|sky\s*sport|arena\s*sport|eleven|ziggo\s*sport|premiere|sportv)\b/i.test(txt)) return 'deportes';
@@ -995,7 +1068,7 @@
       if ((order[j].language || 'es') === 'es') spanishFirst.push(order[j]);
       else nonSpanish.push(order[j]);
     }
-    var finalOrder = spanishFirst.concat(nonSpanish);
+    var finalOrder = xeSortLiveChannels(spanishFirst).concat(xeSortLiveChannels(nonSpanish));
     for (var fIdx = 0; fIdx < finalOrder.length; fIdx++) {
       finalOrder[fIdx].index = fIdx + 1;
     }
@@ -1906,6 +1979,54 @@
           });
         }
 
+        function fetchAliasColumnChannels(ids) {
+          if (!ids || !ids.length || !client || !client.live) return Promise.resolve([]);
+          var jobs = [];
+          for (var ai = 0; ai < ids.length; ai++) {
+            (function (aid) {
+              jobs.push(Promise.race([
+                client.live.getLiveData({ columnId: aid, pageSize: 3000 }),
+                new Promise(function (_, rej) { setTimeout(function () { rej(new Error('alias timeout')); }, 7000); })
+              ]).then(function (res) {
+                var lst = (res && res.channelList) || [];
+                var got = [];
+                for (var k = 0; k < lst.length; k++) {
+                  var c = lst[k];
+                  if (!c || shouldHideAdultChannel(c) || !Array.isArray(c.liveAddressList) || !c.liveAddressList.length) continue;
+                  channelCache[c.channelCode] = c;
+                  var tCat = classifyLiveTheme(c.name, c.categoryName);
+                  var inf = detectBridgeCountryAndLanguage(c.name, c.categoryName || '');
+                  var cn = cleanBridgeChannelDisplayName(c.name);
+                  got.push({
+                    channelCode: c.channelCode,
+                    columnId: Number(aid) || c.columnId || c.categoryId || null,
+                    category: tCat,
+                    categoryName: c.categoryName || tCat,
+                    country: inf.country,
+                    language: inf.language,
+                    isAdult: isAdultChannel(c),
+                    index: c.channelNumber || (got.length + 1),
+                    name: cn || c.name,
+                    logo: proxyImg(c.posterUrl || (c.posterList && c.posterList[0] && c.posterList[0].fileUrl) || '', cn || c.name || ''),
+                    uhd: /fhd|uhd|4k/i.test(c.name || ''),
+                    fav: false,
+                    now: 'En vivo',
+                    next: '',
+                    time: '',
+                    liveAddressList: c.liveAddressList
+                  });
+                }
+                return got;
+              }).catch(function () { return []; }));
+            })(ids[ai]);
+          }
+          return Promise.all(jobs).then(function (arrs) {
+            var all = [];
+            for (var q = 0; q < arrs.length; q++) all = all.concat(arrs[q]);
+            return all;
+          });
+        }
+
         if (method === 'liveChannels') {
           var colId = params.columnId || 76182;
           var thematicCols = ['argentina', 'deportes', 'cine', 'noticias', 'infantil', 'musica', 'cultura', 'latam'];
@@ -1922,7 +2043,8 @@
             var workerThemePromise = new Promise(function (resolveW) {
               loadWorkerLiveGroup(colLower, function (list) { resolveW(list || []); });
             });
-            return Promise.all([ensureMasterForTheme, workerThemePromise]).then(function (themePair) {
+            var aliasThemePromise = fetchAliasColumnChannels(portalCatAliases[colLower] || []);
+            return Promise.all([ensureMasterForTheme, workerThemePromise, aliasThemePromise]).then(function (themePair) {
               var cachedAll = (themePair[0] && themePair[0].length) ? themePair[0] : (liveChannelsCache[76182] || []);
               var localList = themePair[1] || [];
               var portalThemed = [];
@@ -1935,8 +2057,9 @@
                   portalThemed.push(pc);
                 }
               }
-              var combinedThemed = portalThemed.length
-                ? mergeLiveChannelLists(portalThemed, localList)
+              var basePortalThemed = portalThemed.concat(themePair[2] || []);
+              var combinedThemed = basePortalThemed.length
+                ? mergeLiveChannelLists(basePortalThemed, localList)
                 : mergeLiveChannelLists(localList, []);
               liveChannelsCache[colLower] = combinedThemed;
               liveChannelsCacheTs[colLower] = Date.now();
@@ -1995,10 +2118,12 @@
                 if (isDeportesCat || isTodosCat) return { channelList: [], _portalErr: portalErr };
                 throw portalErr;
               }),
-              workerExtraPromise
+              workerExtraPromise,
+              fetchAliasColumnChannels(portalCatAliases[String(colId)] || [])
             ]).then(function (pair) {
               var res = pair[0];
               var workerExtra = pair[1] || [];
+              var aliasExtra = pair[2] || [];
               var list = (res && res.channelList) || [];
               var chs = [];
               for (var i = 0; i < list.length; i++) {
@@ -2028,6 +2153,7 @@
                   liveAddressList: c.liveAddressList
                 });
               }
+              if (aliasExtra.length) chs = chs.concat(aliasExtra);
               if ((isDeportesCat || isTodosCat) && workerExtra.length) {
                 chs = mergeLiveChannelLists(chs, workerExtra);
               } else if (chs.length) {
@@ -2085,6 +2211,8 @@
             var extraCols = (colContent && colContent.childColumnList) || [];
             var categories = [];
             var seenCatIds = {};
+            var seenCatNames = {};
+            portalCatAliases = {};
             var hasAdultCat = false;
             categories.push({ id: 76182, name: 'Todos' });
             categories.push({ id: 'favorites', name: '⭐ Favoritos', isFavorite: true });
@@ -2106,6 +2234,23 @@
               if (cName === 'ChannelList' || colId === 76182 || /espn/i.test(cName) || isRemovedPortalCategoryName(cName)) return;
               var isAdultC = colId === 76208 || /18\+|\+18|adult|xxx|er[oó]t/i.test(cName);
               if (isAdultC && !adultOnCat) return;
+              if (!isAdultC) {
+                var nameKey = normCatKey(cName);
+                if (nameKey === 'todos') return;
+                var themeHit = themeIdForCatKey(nameKey);
+                if (themeHit) {
+                  /* ya existe la categoría temática: sus canales se suman a ella (no se pierde ninguno) */
+                  addPortalCatAlias(themeHit, colId);
+                  seenCatIds[String(rawId)] = true;
+                  return;
+                }
+                if (seenCatNames[nameKey]) {
+                  addPortalCatAlias(seenCatNames[nameKey], colId);
+                  seenCatIds[String(rawId)] = true;
+                  return;
+                }
+                seenCatNames[nameKey] = colId;
+              }
               if (isAdultC) hasAdultCat = true;
               seenCatIds[String(rawId)] = true;
               categories.push({
@@ -2126,6 +2271,7 @@
             callback(null, { returnValue: true, categories: [
               { id: 76182, name: 'Todos' },
               { id: 'favorites', name: '⭐ Favoritos', isFavorite: true },
+              { id: 'sports-agenda', name: '⚽ Agenda Deportiva', isAgenda: true },
               { id: 'argentina', name: 'Argentina' },
               { id: 76206, name: 'Deportes' },
               { id: 76205, name: 'Cine y Series' },
