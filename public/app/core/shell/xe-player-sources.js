@@ -11,6 +11,9 @@
   var activeSources = [];
   var activeSourceIndex = 0;
   var countryRegistry = {};
+  var countryMisses = {};
+  var registeredFirst = null;
+  var registeredCount = 0;
   var decorateScheduled = false;
   var activeAgendaSport = "todos";
   var cachedAgendaEvents = null;
@@ -158,12 +161,15 @@
     if (code && countryRegistry["code:" + String(code)]) return countryRegistry["code:" + String(code)];
     var k = normNameKey(name);
     if (k && countryRegistry[k]) return countryRegistry[k];
+    /* Un canal sin país no se vuelve a buscar hasta que llegue una lista nueva. */
+    if (countryMisses["$" + k]) return "";
     if (w.XeArgentinaLive && typeof w.XeArgentinaLive.findByCodeOrName === "function") {
       var found = w.XeArgentinaLive.findByCodeOrName(code || "", name || "");
       if (found && found.country) {
         countryRegistry[k] = found.country;
         return found.country;
       }
+      countryMisses["$" + k] = true;
     }
     return "";
   }
@@ -186,7 +192,13 @@
     if (cur) registerChannelCountry(cur);
     if (w.XeArgentinaLive && typeof w.XeArgentinaLive.getAll === "function") {
       var all = w.XeArgentinaLive.getAll();
-      for (var ai = 0; ai < all.length; ai++) registerChannelCountry(all[ai]);
+      /* La lista completa se registra una sola vez por carga, no en cada cambio de pantalla. */
+      if (all.length && (all[0] !== registeredFirst || all.length !== registeredCount)) {
+        registeredFirst = all[0];
+        registeredCount = all.length;
+        countryMisses = {};
+        for (var ai = 0; ai < all.length; ai++) registerChannelCountry(all[ai]);
+      }
     }
     var listNodes = d.querySelectorAll(".live-row .row-name, .pc-row .pc-ch-name");
     for (var i = 0; i < listNodes.length; i++) {
@@ -272,21 +284,15 @@
 
     if (drawerEl) drawerEl.classList.remove("is-open");
 
-    // Abrir de forma síncrona dentro del clic para que el navegador móvil no bloquee la pestaña
-    var newTab = null;
-    try {
-      newTab = w.open(targetUrl, "_blank", "noopener,noreferrer");
-    } catch (_) {}
-
-    if (!newTab) {
-      var link = d.createElement("a");
-      link.href = targetUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      d.body.appendChild(link);
-      link.click();
-      if (link.parentNode) link.parentNode.removeChild(link);
-    }
+    /* Un solo enlace, activado dentro del clic. (window.open con "noopener" devuelve null
+       aunque haya abierto la pestaña, y por eso antes se abría dos veces.) */
+    var link = d.createElement("a");
+    link.href = targetUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    d.body.appendChild(link);
+    link.click();
+    if (link.parentNode) link.parentNode.removeChild(link);
   }
 
 
@@ -313,7 +319,7 @@
     var pageSrc = activeSources[activeSourceIndex] || activeSources[0];
     var pageAgendaUrl = (pageSrc && pageSrc.agendaUrl && pageSrc.provider === "sportsonline") ? pageSrc.agendaUrl : "";
     if (pageAgendaUrl) {
-      html += '<button type="button" id="xe-sources-open-page" class="xe-src-btn focusable"><span>🌐 Abrir página de esta señal</span><span class="xe-src-meta">Sin pop-ups · si el video no carga</span></button>';
+      html += '<button type="button" id="xe-sources-open-page" class="xe-src-btn focusable"><span>🌐 Abrir página de esta señal</span><span class="xe-src-meta">En otra pestaña · si el video no carga</span></button>';
     }
     el.innerHTML = html;
     var closeBtn = d.getElementById("xe-sources-close");

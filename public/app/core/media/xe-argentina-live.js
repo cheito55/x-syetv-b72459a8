@@ -86,12 +86,25 @@
       return cb(all.filter(function(c){return c.category===g;}));
     },forceRefresh);
   }
+  var idxList=null,idxByCode={},idxByKey={};
+  function buildIndex(){
+    if(idxList===unifiedList)return;
+    idxList=unifiedList;idxByCode={};idxByKey={};
+    for(var i=0;i<unifiedList.length;i++){
+      var it=unifiedList[i];if(!it)continue;
+      var c="$"+it.channelCode,k="$"+canonicalKey(it.name);
+      if(idxByCode[c]===undefined)idxByCode[c]=i;
+      if(idxByKey[k]===undefined)idxByKey[k]=i;
+    }
+  }
   function findByCodeOrName(code,name){
     var c=String(code||"");
     if(c&&agendaChannels[c])return agendaChannels[c];
     var k=name?canonicalKey(name):"";
-    for(var i=0;i<unifiedList.length;i++){var it=unifiedList[i];if(!it)continue;if(c&&it.channelCode===c)return it;if(k&&canonicalKey(it.name)===k)return it;}
-    return null;
+    buildIndex();
+    var byCode=c?idxByCode["$"+c]:undefined,byKey=k?idxByKey["$"+k]:undefined;
+    var pos=byCode===undefined?byKey:(byKey===undefined?byCode:Math.min(byCode,byKey));
+    return pos===undefined?null:unifiedList[pos];
   }
   function resolveAgenda(agendaUrl,cb,forceRefresh){
     var target=String(agendaUrl||"").replace(/^\s+|\s+$/g,"");
