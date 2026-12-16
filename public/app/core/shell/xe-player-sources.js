@@ -261,7 +261,8 @@
         var s = activeSources[i];
         var isCur = i === activeSourceIndex;
         var statusTxt = s.health === "healthy" ? "Estable" : (s.health === "failed" ? "Caída" : "Lista");
-        var langTxt = s.langLabel || (s.language === "es" ? "Español" : (s.language === "pt" ? "Portugués" : (s.language === "en" ? "Inglés" : "")));
+        var langMap = { es: "Español", pt: "Portugués", en: "Inglés", it: "Italiano", fr: "Francés", nl: "Neerlandés", de: "Alemán" };
+        var langTxt = s.langLabel || langMap[s.language] || "";
         var countryPart = s.country ? (" (" + String(s.country).replace(/</g, "&lt;") + ")") : "";
         html += '<button type="button" class="xe-src-btn focusable' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
         html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + countryPart + '</span>';
@@ -470,6 +471,8 @@
         var st = liveMain && liveMain.querySelector(".live-preview-status");
         if (liveMain) liveMain.classList.remove("is-preview-loading", "is-preview-playing");
         if (st) st.textContent = txt;
+      } else if (typeof w.cn === "function") {
+        w.cn(txt, true);
       }
     };
     if (!isFullscreenPlayerActive() && reqAgendaUrl) {
@@ -616,6 +619,7 @@
       var meta = String(item.sport || "");
       if (item.competition && item.competition !== item.sport) meta += " · " + String(item.competition);
       if (firstStream.langLabel) meta += " · " + String(firstStream.langLabel);
+      if (item.streams.length > 1) meta += " · " + item.streams.length + " fuentes";
       html += '<button type="button" class="xe-agenda-card focusable' + (isLive ? " is-live" : "") + '" data-ev="' + escHtml(item.id) + '">';
       html += '<span class="xe-agenda-time">' + formatLocalTime(item.startTs) + (isLive ? '<span class="xe-agenda-badge">EN VIVO</span>' : "") + '</span>';
       html += '<span class="xe-agenda-main"><span class="xe-agenda-match">' + escHtml(item.title) + '</span>';
@@ -687,20 +691,29 @@
     return false;
   }
 
+  function agendaLangRankLocal(lang) {
+    var order = ["es", "pt", "en", "it", "fr", "nl", "de", "other"];
+    var idx = order.indexOf(lang || "other");
+    return idx < 0 ? order.length : idx;
+  }
+
   function buildAgendaEventChannel(ev) {
     var srcs = [];
-    var streams = Array.isArray(ev.streams) ? ev.streams : [];
+    var streams = Array.isArray(ev.streams) ? ev.streams.slice() : [];
+    streams.sort(function (a, b) {
+      return agendaLangRankLocal(a && a.lang) - agendaLangRankLocal(b && b.lang);
+    });
     for (var i = 0; i < streams.length; i++) {
       if (!streams[i] || !streams[i].url) continue;
       srcs.push({
         index: srcs.length,
         id: "evt-" + ev.id + "-" + (srcs.length + 1),
-        label: "Señal " + (srcs.length + 1),
-        provider: "agenda",
+        label: streams[i].label || ("Señal " + (srcs.length + 1)),
+        provider: streams[i].provider || "agenda",
         url: "",
         embedUrl: "",
         agendaUrl: streams[i].url,
-        quality: "HD",
+        quality: streams[i].quality || "HD",
         kind: "hls",
         isHls: true,
         health: "unknown",

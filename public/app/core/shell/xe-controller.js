@@ -1190,7 +1190,7 @@ function Ze(e, t, skipLiveAutoplay) {
       }
     }
   }
-}function et(e,t,i,a,r,o){o=o||{};var s=n("div","poster focusable"+(o.gold?" gold":"")+(o.type3?" type3":""));l(s,t,i,a,r);if(e&&e.poster){var d=n("img","p-img");enqueueCatalogImg(d,e.poster,!!o.priorityImg);s.appendChild(d);}if(!o.noTitle){s.appendChild(n("div","p-shade"));s.appendChild(n("div","p-title",e?e.title||e.name||"":""));}s._item=e;s._activate=function(){At(e)};return s;}var tt=[{id:"es_tdt",name:"España - Canales Nacionales y TDT",url:"https://iptv-org.github.io/iptv/countries/es.m3u",desc:"320+ canales: La 1, La 2, Antena 3, Telecinco, laSexta, autonómicas"},{id:"latam_spa",name:"Latinoamérica y Deportes (Hispano)",url:"https://iptv-org.github.io/iptv/languages/spa.m3u",desc:"Canales en español de Colombia, México, Argentina, Chile y Perú"},{id:"sports_iptv",name:"Deportes Internacionales",url:"https://iptv-org.github.io/iptv/categories/sports.m3u",desc:"Transmisiones deportivas y canales de competiciones"},{id:"movies_iptv",name:"Cine y Series 24/7",url:"https://iptv-org.github.io/iptv/categories/movies.m3u",desc:"Cine clásico, cine de acción y canales continuos de series"}];function it(){try{var e=localStorage.getItem("xuper_m3u_addons");if(e){var t=JSON.parse(e);if(Array.isArray(t)&&t.length)return t}}catch(e){}var i=[tt[0]];try{localStorage.setItem("xuper_m3u_addons",JSON.stringify(i))}catch(e){}return i}function at(e){try{localStorage.setItem("xuper_m3u_addons",JSON.stringify(e||[]))}catch(e){}}var nt=[],rt=null,ot=!1,lt=!1,st=!1,dt=null,ct=null,pt=0,ut=null,ft="",vt=!1,livePreviewReqId=0,livePreviewTimer=null;
+}function et(e,t,i,a,r,o){o=o||{};var s=n("div","poster focusable"+(o.gold?" gold":"")+(o.type3?" type3":""));l(s,t,i,a,r);if(e&&e.poster){var d=n("img","p-img");enqueueCatalogImg(d,e.poster,!!o.priorityImg);s.appendChild(d);}if(!o.noTitle){s.appendChild(n("div","p-shade"));s.appendChild(n("div","p-title",e?e.title||e.name||"":""));}s._item=e;s._activate=function(){At(e)};return s;}var tt=[{id:"es_tdt",name:"España - Canales Nacionales y TDT",url:"https://iptv-org.github.io/iptv/countries/es.m3u",desc:"320+ canales: La 1, La 2, Antena 3, Telecinco, laSexta, autonómicas"},{id:"latam_spa",name:"Latinoamérica y Deportes (Hispano)",url:"https://iptv-org.github.io/iptv/languages/spa.m3u",desc:"Canales en español de Colombia, México, Argentina, Chile y Perú"},{id:"sports_iptv",name:"Deportes Internacionales",url:"https://iptv-org.github.io/iptv/categories/sports.m3u",desc:"Transmisiones deportivas y canales de competiciones"},{id:"movies_iptv",name:"Cine y Series 24/7",url:"https://iptv-org.github.io/iptv/categories/movies.m3u",desc:"Cine clásico, cine de acción y canales continuos de series"}];function it(){try{var e=localStorage.getItem("xuper_m3u_addons");if(e){var t=JSON.parse(e);if(Array.isArray(t)&&t.length)return t}}catch(e){}var i=[tt[0]];try{localStorage.setItem("xuper_m3u_addons",JSON.stringify(i))}catch(e){}return i}function at(e){try{localStorage.setItem("xuper_m3u_addons",JSON.stringify(e||[]))}catch(e){}}var nt=[],rt=null,ot=!1,lt=!1,st=!1,dt=null,ct=null,pt=0,ut=null,ft="",vt=!1,livePreviewReqId=0,livePreviewTimer=null,inlineWatchdogTimer=null;
 window.__xeInlineAudioPref=window.__xeInlineAudioPref||"auto";
 window.__xeInlineAudioRequested=!1;
 window.__xeInlineWantUnmuted=function(){
@@ -1532,10 +1532,14 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
   });
   return true;
 }
+function clearInlineLiveWatchdog(){
+  if(inlineWatchdogTimer){clearTimeout(inlineWatchdogTimer);inlineWatchdogTimer=null;}
+}
 function ht(){
   livePreviewReqId++;
   livePreviewKey="";
   if(livePreviewTimer){clearTimeout(livePreviewTimer);livePreviewTimer=null;}
+  clearInlineLiveWatchdog();
   if("player"!==ke.screen){
     try{if(window.CactusLiveTV&&typeof window.CactusLiveTV.stop==="function")window.CactusLiveTV.stop();}catch(_){}
     try{if(window.CactusAVPlay&&typeof window.CactusAVPlay.stop==="function")window.CactusAVPlay.stop();}catch(_){}
@@ -1589,6 +1593,7 @@ function xeTryNextLiveSource(ch,mode,failedUrl,errMsg){
     if(!st.tried[si]){nextIdx=si;break;}
   }
   if(nextIdx<0)return false;
+  if(srcs[st.activeIdx])srcs[st.activeIdx].health="failed";
   st.tried[nextIdx]=true;
   st.activeIdx=nextIdx;
   var nextSrc=srcs[nextIdx];
@@ -1599,6 +1604,9 @@ function xeTryNextLiveSource(ch,mode,failedUrl,errMsg){
   nextCh._forceNonYoutube=!(nextSrc&&(nextSrc.kind==="youtube"||nextSrc.embedUrl));
   nextCh.embedUrl=(nextSrc&&nextSrc.embedUrl)?nextSrc.embedUrl:"";
   nextCh.agendaUrl=(nextSrc&&nextSrc.agendaUrl)?nextSrc.agendaUrl:"";
+  if(window.XePlayerSources&&typeof window.XePlayerSources.updateFromResolved==="function"){
+    try{window.XePlayerSources.updateFromResolved(nextCh,{sources:srcs,activeSourceIndex:nextIdx});}catch(_){}
+  }
   var statusLabel="Probando fuente "+(nextIdx+1)+"/"+srcs.length+"…";
   if(mode==="inline"){
     if($){$.classList.add("is-preview-loading");$.classList.remove("is-preview-playing");}
@@ -1631,14 +1639,25 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   var relayTried=!!(window.XuperRelay&&window.XuperRelay.relayBase()&&url.indexOf(window.XuperRelay.relayBase()+"/stream?")===0);
   try{xeDestroyShaka(dt);}catch(_){}
   try{window.XuperRelay.destroyHls(dt);}catch(_){}
+  clearInlineLiveWatchdog();
+  var inlinePlayed=false;
+  inlineWatchdogTimer=setTimeout(function(){
+    if(reqId!==livePreviewReqId||inlinePlayed)return;
+    if(dt&&dt.currentTime>0&&!dt.paused){inlinePlayed=true;return;}
+    failInlineOrNext("Tiempo de espera de señal agotado");
+  },14000);
   dt.onplaying=function(){
     if(reqId!==livePreviewReqId)return;
+    inlinePlayed=true;
+    clearInlineLiveWatchdog();
     if($){$.classList.remove("is-preview-loading");$.classList.add("is-preview-playing");}
     if(ct)ct.textContent="";
     syncInlineLiveControls();
   };
   dt.ontimeupdate=function(){
     if(reqId!==livePreviewReqId||!(dt&&dt.currentTime>0))return;
+    inlinePlayed=true;
+    clearInlineLiveWatchdog();
     if($){$.classList.remove("is-preview-loading");$.classList.add("is-preview-playing");}
     if(ct)ct.textContent="";
     syncInlineLiveControls();
@@ -1652,6 +1671,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   };
   function failInlineOrNext(msg){
     if(reqId!==livePreviewReqId)return;
+    clearInlineLiveWatchdog();
     if(xeTryNextLiveSource(ch,"inline",xeUnwrapRelayUrl(url)||url,msg))return;
     if($)$.classList.remove("is-preview-loading","is-preview-playing");
     if(ct)ct.textContent=msg||"Señal no disponible";
@@ -1706,7 +1726,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   }
   var recovery={};
   if(isHls&&window.Hls&&window.Hls.isSupported()){
-    var hls=new window.Hls({enableWorker:false,lowLatencyMode:false,backBufferLength:10,maxBufferLength:20,maxMaxBufferLength:35,manifestLoadingTimeOut:15000,manifestLoadingMaxRetry:3,fragLoadingTimeOut:20000,fragLoadingMaxRetry:3,subtitleTrack:-1,enableWebVTT:false});
+    var hls=new window.Hls({enableWorker:false,lowLatencyMode:false,backBufferLength:10,maxBufferLength:20,maxMaxBufferLength:35,manifestLoadingTimeOut:10000,manifestLoadingMaxRetry:1,fragLoadingTimeOut:12000,fragLoadingMaxRetry:1,subtitleTrack:-1,enableWebVTT:false});
     window.XuperRelay.attachHls(dt,hls);
     hls.loadSource(url);
     hls.attachMedia(dt);

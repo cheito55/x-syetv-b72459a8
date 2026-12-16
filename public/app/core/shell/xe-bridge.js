@@ -1237,9 +1237,6 @@
         var reqAgendaUrl1 = (chosenSrc && chosenSrc.agendaUrl) || (!hasExplicitSrcIdx && topMetaSrc && topMetaSrc.agendaUrl) || (params && params.agendaUrl) || (earlyMeta && earlyMeta.agendaUrl) || '';
         return w.XeArgentinaLive.resolve(workerTargetCode, function (rErr, rData) {
           if (rErr || !rData || !(rData.proxyPath || rData.url)) {
-            if (hasPortalHost) {
-              return;
-            }
             return callback(rErr || new Error('Canal no disponible'), {
               returnValue: false,
               errorText: String((rErr && rErr.message) || 'Canal no disponible')
