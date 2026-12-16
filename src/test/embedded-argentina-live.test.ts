@@ -250,7 +250,12 @@ describe("Iconos de canales, LN+ en YouTube con failover, Agenda Deportiva integ
   const ctl = read("core/shell/xe-controller.js");
   const sources = read("core/shell/xe-player-sources.js");
   const css = read("styles/xe-theme.css");
-  const workerPath = join(__dirname, "../../public/assets/aistudio/x-syetv-worker-v7.21.0_e0d0fd3b.js");
+  const workerCandidates = [
+    join(__dirname, "../../worker/x-syetv-worker-v7.22.3.js"),
+    join(__dirname, "../../public/assets/aistudio/x-syetv-worker-v7.22.2_6cad8725.js"),
+    join(__dirname, "../../public/assets/aistudio/x-syetv-worker-v7.21.0_e0d0fd3b.js"),
+  ];
+  const workerPath = workerCandidates.find((p) => existsSync(p)) || workerCandidates[0];
   const worker = existsSync(workerPath) ? readFileSync(workerPath, "utf8") : "";
 
   it.skipIf(!worker)("el Worker conserva logos tv-logos y prioridad YouTube para LN+", () => {
@@ -266,7 +271,7 @@ describe("Iconos de canales, LN+ en YouTube con failover, Agenda Deportiva integ
     expect(sources).toContain("tuneChannelObject");
     expect(sources).toContain("formatLocalTime");
     expect(sources).toContain("getAgendaFocusEl");
-    expect(sources).toContain('label: "Señal " + (srcs.length + 1)');
+    expect(sources).toContain('label: streams[i].label || ("Señal " + (srcs.length + 1))');
     expect(yt).toContain("allow-scripts allow-same-origin allow-forms allow-presentation");
     expect(yt).toContain("xe-agenda-frame");
     expect(ctl).toContain("!ch._fromAgenda");
