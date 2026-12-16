@@ -257,48 +257,38 @@
     if (b && typeof w.__xeFocus === "function") w.__xeFocus(b);
   }
 
-  function openSourcePage(agendaUrl) {
-    if (!agendaUrl || !w.XeArgentinaLive || typeof w.XeArgentinaLive.getPageLink !== "function") return;
-    w.XeArgentinaLive.getPageLink(agendaUrl, function (err, pageUrl) {
-      var old = d.getElementById("xe-page-overlay");
-      if (old && old.parentNode) old.parentNode.removeChild(old);
-      var ov = d.createElement("div");
-      ov.id = "xe-page-overlay";
-      ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;";
-      var bar = d.createElement("div");
-      bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#111827;color:#e5e7eb;font-size:13px;";
-      var ttl = d.createElement("span");
-      ttl.textContent = "Página de la señal (sin pop-ups)";
-      var cl = d.createElement("button");
-      cl.type = "button";
-      cl.className = "focusable";
-      cl.textContent = "✕ Cerrar";
-      cl.style.cssText = "background:#ff7a00;border:none;color:#fff;padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;";
-      cl._hasDirectClick = true;
-      cl.onclick = closePageOverlay;
-      cl._activate = closePageOverlay;
-      cl._onMove = function () { return true; };
-      bar.appendChild(ttl);
-      bar.appendChild(cl);
-      ov.appendChild(bar);
-      if (err || !pageUrl) {
-        var msg = d.createElement("div");
-        msg.style.cssText = "color:#fca5a5;padding:18px;font-size:14px;";
-        msg.textContent = "No se pudo abrir la página: " + ((err && err.message) || "no disponible");
-        ov.appendChild(msg);
-      } else {
-        var fr = d.createElement("iframe");
-        fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
-        fr.setAttribute("allow", "autoplay; fullscreen; encrypted-media");
-        fr.setAttribute("allowfullscreen", "");
-        fr.style.cssText = "flex:1;width:100%;border:0;background:#000;";
-        fr.src = pageUrl;
-        ov.appendChild(fr);
+    function openSourcePage(agendaUrl) {
+    var targetUrl = String(agendaUrl || "").replace(/^\s+|\s+$/g, "");
+    if (!targetUrl) return;
+
+    // Por si llegara una ruta del proxy /live/sports-page?url=..., extraer la URL original
+    try {
+      var parsed = new URL(targetUrl, w.location.origin);
+      if (parsed.pathname.indexOf("/live/sports-page") !== -1) {
+        var orig = parsed.searchParams.get("url");
+        if (orig) targetUrl = orig;
       }
-      d.body.appendChild(ov);
-      if (typeof w.__xeFocus === "function") w.__xeFocus(cl);
-    });
+    } catch (_) {}
+
+    if (drawerEl) drawerEl.classList.remove("is-open");
+
+    // Abrir de forma síncrona dentro del clic para que el navegador móvil no bloquee la pestaña
+    var newTab = null;
+    try {
+      newTab = w.open(targetUrl, "_blank", "noopener,noreferrer");
+    } catch (_) {}
+
+    if (!newTab) {
+      var link = d.createElement("a");
+      link.href = targetUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      d.body.appendChild(link);
+      link.click();
+      if (link.parentNode) link.parentNode.removeChild(link);
+    }
   }
+
 
   function renderDrawer() {
     var el = ensureDrawer();
