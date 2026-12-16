@@ -257,30 +257,38 @@
     if (b && typeof w.__xeFocus === "function") w.__xeFocus(b);
   }
 
-    function openSourcePage(agendaUrl) {
+      function openSourcePage(agendaUrl) {
     var targetUrl = String(agendaUrl || "").replace(/^\s+|\s+$/g, "");
     if (!targetUrl) return;
 
-    // Por si llegara una ruta del proxy /live/sports-page?url=..., extraer la URL original
+    // Extraer la URL original si venía envuelta en /live/sports-page?url=...
     try {
-      var parsed = new URL(targetUrl, w.location.origin);
-      if (parsed.pathname.indexOf("/live/sports-page") !== -1) {
-        var orig = parsed.searchParams.get("url");
+      var parsedProxy = new URL(targetUrl, w.location.origin);
+      if (parsedProxy.pathname.indexOf("/live/sports-page") !== -1) {
+        var orig = parsedProxy.searchParams.get("url");
         if (orig) targetUrl = orig;
+      }
+    } catch (_) {}
+
+    // Abrir la raíz del dominio (ej. https://sportsonline.st/) para evitar el 403 de nginx por falta de Referer
+    var entryUrl = targetUrl;
+    try {
+      var parsedOrigin = new URL(targetUrl);
+      if (parsedOrigin.origin && parsedOrigin.origin !== "null") {
+        entryUrl = parsedOrigin.origin + "/";
       }
     } catch (_) {}
 
     if (drawerEl) drawerEl.classList.remove("is-open");
 
-    // Abrir de forma síncrona dentro del clic para que el navegador móvil no bloquee la pestaña
     var newTab = null;
     try {
-      newTab = w.open(targetUrl, "_blank", "noopener,noreferrer");
+      newTab = w.open(entryUrl, "_blank", "noopener,noreferrer");
     } catch (_) {}
 
     if (!newTab) {
       var link = d.createElement("a");
-      link.href = targetUrl;
+      link.href = entryUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       d.body.appendChild(link);
@@ -288,6 +296,7 @@
       if (link.parentNode) link.parentNode.removeChild(link);
     }
   }
+
 
 
   function renderDrawer() {
