@@ -9,6 +9,14 @@
   "use strict";
 
   var CLASS = "xe-yt-frame";
+  var YT_ORIGINS = ["https://www.youtube.com", "https://www.youtube-nocookie.com"];
+  var boundMsg = false;
+  var ytListenId = 0;
+  var activeHost = null;
+  var activeCh = null;
+  var activeOnRefresh = null;
+  var lastRefreshByKey = {};
+  var refreshCountByKey = {};
 
   function isTv() {
     try { return d.documentElement.classList.contains("xe-device-tv"); } catch (e) { return false; }
@@ -16,6 +24,46 @@
 
   function isYoutubeUrl(url) {
     return /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(String(url || ""));
+  }
+
+  function triggerRefresh(reason) {
+    if (!activeHost || !activeCh) return;
+    var key = String((activeCh.channelCode || activeCh.embedUrl || activeCh.name || "yt"));
+    var now = Date.now();
+    if (lastRefreshByKey[key] && (now - lastRefreshByKey[key]) < 12000) return;
+    /* máximo 3 renovaciones por canal cada 5 min: evita bucles si la señal sigue caída */
+    var rc = refreshCountByKey[key];
+    if (!rc || (now - rc.ts) > 300000) rc = refreshCountByKey[key] = { ts: now, n: 0 };
+    if (rc.n >= 3) return;
+    rc.n++;
+    lastRefreshByKey[key] = now;
+    try {
+      if (typeof activeOnRefresh === "function") activeOnRefresh(activeCh, activeHost, reason);
+      else if (typeof w.__xeOnYouTubeSignalEnd === "function") w.__xeOnYouTubeSignalEnd(activeCh, activeHost, reason);
+    } catch (_) {}
+  }
+
+  function onYtMessage(ev) {
+    if (!ev || YT_ORIGINS.indexOf(ev.origin) === -1 || !activeHost) return;
+    var msg = ev.data;
+    if (typeof msg === "string") {
+      try { msg = JSON.parse(msg); } catch (e) { return; }
+    }
+    if (!msg || typeof msg !== "object") return;
+    var infoState = (msg.info && typeof msg.info === "object") ? msg.info.playerState : msg.info;
+    var ended = (msg.event === "onStateChange" && (infoState === 0 || infoState === "0"));
+    var errored = (msg.event === "onError");
+    /* 100/101/150: vídeo no disponible o sin permiso de incrustación; renovar no lo arregla */
+    var fatalEmbed = errored && (infoState === 100 || infoState === 101 || infoState === 150 || infoState === "100" || infoState === "101" || infoState === "150");
+    if (ended || (errored && !fatalEmbed)) {
+      triggerRefresh(errored ? ("yt-error:" + String(infoState || "")) : "yt-ended");
+    }
+  }
+
+  function bindMessageListener() {
+    if (boundMsg || !w.addEventListener) return;
+    boundMsg = true;
+    w.addEventListener("message", onYtMessage, false);
   }
 
   function embedSrc(ch) {
@@ -47,13 +95,21 @@
   }
 
   /* Muestra el canal de YouTube dentro de `host`, justo después de `after` (el <video> de la app). */
-  function show(host, after, ch) {
+  function show(host, after, ch, opts) {
     if (!host) return false;
     var src = embedSrc(ch);
     if (!src) return false;
     var isYt = isYoutubeUrl(src);
+    var forceReload = !!((opts && opts.forceReload) || (ch && ch._forceReload));
+    if (ch && ch._forceReload) {
+      try { delete ch._forceReload; } catch (_) { ch._forceReload = false; }
+    }
     var fr = find(host);
-    if (fr && fr.getAttribute("data-src") === src) { fr.style.display = ""; return true; }
+    activeHost = host;
+    activeCh = ch || null;
+    activeOnRefresh = (opts && typeof opts.onNeedRefresh === "function") ? opts.onNeedRefresh : null;
+    if (isYt) bindMessageListener();
+    if (fr && !forceReload && fr.getAttribute("data-src") === src) { fr.style.display = ""; return true; }
     if (fr && fr.parentNode) fr.parentNode.removeChild(fr);
     fr = d.createElement("iframe");
     fr.className = CLASS + (isYt ? "" : " xe-agenda-frame");
@@ -69,6 +125,18 @@
     }
     /* la página usa referrer "no-referrer"; YouTube y embeds externos exigen referer */
     fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    if (isYt) {
+      var listenId = ++ytListenId;
+      fr.onload = function () {
+        try {
+          if (!fr.contentWindow) return;
+          var ytTarget = /youtube-nocookie\.com/i.test(src) ? "https://www.youtube-nocookie.com" : "https://www.youtube.com";
+          fr.contentWindow.postMessage(JSON.stringify({ event: "listening", id: listenId, channel: "widget" }), ytTarget);
+          fr.contentWindow.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onStateChange"], id: listenId }), ytTarget);
+          fr.contentWindow.postMessage(JSON.stringify({ event: "command", func: "addEventListener", args: ["onError"], id: listenId }), ytTarget);
+        } catch (e) {}
+      };
+    }
     fr.src = src;
     if (after && after.parentNode === host) host.insertBefore(fr, after.nextSibling);
     else host.appendChild(fr);
@@ -76,6 +144,11 @@
   }
 
   function hide(host) {
+    if (host === activeHost) {
+      activeHost = null;
+      activeCh = null;
+      activeOnRefresh = null;
+    }
     var fr = find(host);
     if (!fr) return;
     try { fr.src = "about:blank"; } catch (e) {}
