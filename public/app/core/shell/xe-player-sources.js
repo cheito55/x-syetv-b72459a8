@@ -11,13 +11,42 @@
   var activeSources = [];
   var activeSourceIndex = 0;
   var countryRegistry = {};
-  var countryMisses = {};
+  var langRegistry = {};
+  var lookupMisses = {};
   var registeredFirst = null;
   var registeredCount = 0;
+  var activeCategoryKey = "todos";
+  var drawerOpenerEl = null;
+  var drawerKeysBound = false;
   var decorateScheduled = false;
   var activeAgendaSport = "todos";
   var cachedAgendaEvents = null;
   var inlineAgendaOpen = false;
+
+  var COUNTRY_CATS = {
+    todos: 1,
+    all: 1,
+    "76182": 1,
+    deportes: 1,
+    "76206": 1,
+    noticias: 1,
+    "76193": 1,
+    latam: 1,
+    latinoamerica: 1,
+    centroamerica: 1
+  };
+
+  var LANG_NAMES = {
+    en: "inglés",
+    it: "italiano",
+    fr: "francés",
+    pt: "portugués",
+    de: "alemán",
+    nl: "neerlandés",
+    ca: "catalán",
+    eu: "euskera",
+    gl: "gallego"
+  };
 
   function isMobileMode() {
     try { return d.documentElement.classList.contains("xe-mobile"); } catch (_) { return false; }
@@ -38,7 +67,8 @@
       ".xe-sources-drawer.is-open{display:block;}",
       ".xe-sources-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:14px;font-weight:700;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:8px;color:#38bdf8;}",
       ".xe-src-btn{width:100%;text-align:left;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:10px 12px;margin-bottom:6px;color:#cbd5e1;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;}",
-      ".xe-src-btn:hover,.xe-src-btn:focus{background:rgba(14,165,233,0.22);color:#ffffff;outline:none;}",
+      ".xe-src-btn:hover,.xe-src-btn:focus,.xe-src-btn.is-focused{background:rgba(14,165,233,0.28);color:#ffffff;border-color:#38bdf8;outline:2px solid #38bdf8;}",
+      "#xe-sources-close.is-focused,#xe-sources-close:focus{outline:2px solid #38bdf8;border-radius:4px;color:#ffffff;}",
       ".xe-src-btn.is-active{background:linear-gradient(135deg,#0ea5e9 0%,#2563eb 100%);border-color:#38bdf8;color:#ffffff;font-weight:700;}",
       ".xe-src-meta{color:#94a3b8;font-size:11px;margin-left:6px;white-space:nowrap;}",
       ".xe-src-btn.is-active .xe-src-meta{color:#e0f2fe;}",
@@ -143,12 +173,47 @@
     return null;
   }
 
+  function normalizeCategoryKey(cat) {
+    if (!cat) return "todos";
+    if (typeof cat === "string" || typeof cat === "number") {
+      return stripAccLocal(cat).trim() || "todos";
+    }
+    var candidates = [cat.id, cat.code, cat.name];
+    for (var i = 0; i < candidates.length; i++) {
+      var v = stripAccLocal(candidates[i] || "").trim();
+      if (v && COUNTRY_CATS[v]) return v;
+    }
+    var fallback = stripAccLocal(cat.name || cat.id || cat.code || "").trim();
+    return fallback || "todos";
+  }
+
+  function isCountryVisibleForActiveCategory() {
+    return Boolean(COUNTRY_CATS[activeCategoryKey]);
+  }
+
+  function setActiveCategory(cat) {
+    activeCategoryKey = normalizeCategoryKey(cat);
+    decorateCountryBadges();
+  }
+
   function registerChannelCountry(ch) {
     if (!ch || !ch.name) return;
     var country = ch.country || (ch.primarySource && ch.primarySource.country) || "";
-    if (!country) return;
-    countryRegistry[normNameKey(ch.name)] = country;
-    if (ch.channelCode) countryRegistry["code:" + String(ch.channelCode)] = country;
+    var lang = ch.language || ch.lang || (ch.primarySource && (ch.primarySource.language || ch.primarySource.lang)) || "";
+    var key = normNameKey(ch.name);
+    var codeKey = ch.channelCode ? ("code:" + String(ch.channelCode)) : "";
+    if (country && !/^internacional$/i.test(String(country).trim())) {
+      var cleanC = String(country).trim();
+      if (key) countryRegistry[key] = cleanC;
+      if (codeKey) countryRegistry[codeKey] = cleanC;
+    }
+    if (lang) {
+      var cleanL = String(lang).trim().toLowerCase().replace(/[^a-z]/g, "").slice(0, 2);
+      if (cleanL) {
+        if (key) langRegistry[key] = cleanL;
+        if (codeKey) langRegistry[codeKey] = cleanL;
+      }
+    }
   }
 
   function registerChannelList(list) {
@@ -162,27 +227,83 @@
     var k = normNameKey(name);
     if (k && countryRegistry[k]) return countryRegistry[k];
     /* Un canal sin país no se vuelve a buscar hasta que llegue una lista nueva. */
-    if (countryMisses["$" + k]) return "";
+    if (lookupMisses["c$" + k]) return "";
     if (w.XeArgentinaLive && typeof w.XeArgentinaLive.findByCodeOrName === "function") {
       var found = w.XeArgentinaLive.findByCodeOrName(code || "", name || "");
-      if (found && found.country) {
-        countryRegistry[k] = found.country;
-        return found.country;
+      if (found && found.country && !/^internacional$/i.test(String(found.country).trim())) {
+        countryRegistry[k] = String(found.country).trim();
+        return countryRegistry[k];
       }
-      countryMisses["$" + k] = true;
+      lookupMisses["c$" + k] = true;
     }
     return "";
   }
 
-  function decorateElementWithCountry(el, fallbackCountry) {
-    if (!el || el.querySelector(".xe-ch-country")) return;
-    var rawText = (el.textContent || "").replace(/^\s+|\s+$/g, "");
-    if (!rawText || /\([^)]{2,24}\)\s*$/.test(rawText)) return;
-    var country = fallbackCountry || lookupCountryForName(rawText);
-    if (!country) return;
+  function lookupLangForName(name, code) {
+    if (code && langRegistry["code:" + String(code)]) return langRegistry["code:" + String(code)];
+    var k = normNameKey(name);
+    if (k && langRegistry[k]) return langRegistry[k];
+    if (lookupMisses["l$" + k]) return "";
+    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.findByCodeOrName === "function") {
+      var found = w.XeArgentinaLive.findByCodeOrName(code || "", name || "");
+      if (found && (found.language || found.lang)) {
+        var lc = String(found.language || found.lang).trim().toLowerCase().replace(/[^a-z]/g, "").slice(0, 2);
+        if (lc) {
+          langRegistry[k] = lc;
+          return lc;
+        }
+      }
+      lookupMisses["l$" + k] = true;
+    }
+    return "";
+  }
+
+  function formatBadgeText(country, lang, showCountry) {
+    var parts = [];
+    if (showCountry && country && !/^internacional$/i.test(String(country).trim())) {
+      parts.push(String(country).trim());
+    }
+    var lc = String(lang || "").trim().toLowerCase().replace(/[^a-z]/g, "").slice(0, 2);
+    if (lc && lc !== "es") {
+      parts.push(LANG_NAMES[lc] || lc);
+    }
+    return parts.length ? "(" + parts.join(" · ") + ")" : "";
+  }
+
+  function extractBaseChannelText(el, existingBadge) {
+    var out = "";
+    for (var i = 0; i < el.childNodes.length; i++) {
+      var nd = el.childNodes[i];
+      if (nd === existingBadge) continue;
+      if (nd.classList && nd.classList.contains("xe-ch-country")) continue;
+      out += nd.textContent || "";
+    }
+    return out.replace(/^\s+|\s+$/g, "");
+  }
+
+  function decorateElementWithCountry(el, fallbackCountry, fallbackLang) {
+    if (!el) return;
+    var existing = el.querySelector(".xe-ch-country");
+    var rawText = extractBaseChannelText(el, existing);
+    if (!rawText) return;
+    var showCountry = isCountryVisibleForActiveCategory();
+    var dataCountry = el.getAttribute ? (el.getAttribute("data-xe-country") || "") : "";
+    var dataLang = el.getAttribute ? (el.getAttribute("data-xe-lang") || "") : "";
+    var country = fallbackCountry || dataCountry || lookupCountryForName(rawText);
+    var lang = fallbackLang || dataLang || lookupLangForName(rawText);
+    if (/\([^)]{2,24}\)\s*$/.test(rawText)) country = "";
+    var badge = formatBadgeText(country, lang, showCountry);
+    if (!badge) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (existing) {
+      if (existing.textContent !== badge) existing.textContent = badge;
+      return;
+    }
     var span = d.createElement("span");
     span.className = "xe-ch-country";
-    span.textContent = "(" + country + ")";
+    span.textContent = badge;
     el.appendChild(span);
   }
 
@@ -196,20 +317,20 @@
       if (all.length && (all[0] !== registeredFirst || all.length !== registeredCount)) {
         registeredFirst = all[0];
         registeredCount = all.length;
-        countryMisses = {};
+        lookupMisses = {};
         for (var ai = 0; ai < all.length; ai++) registerChannelCountry(all[ai]);
       }
     }
-    var listNodes = d.querySelectorAll(".live-row .row-name, .pc-row .pc-ch-name");
+    var listNodes = d.querySelectorAll(".live-row .row-name, .pc-row .pc-ch-name, .pc-row .nm");
     for (var i = 0; i < listNodes.length; i++) {
-      decorateElementWithCountry(listNodes[i], "");
+      decorateElementWithCountry(listNodes[i], "", "");
     }
     var piName = d.querySelector(".player-infobar .pi-name");
     if (piName) {
-      var piCountry = (activeSources[activeSourceIndex] && activeSources[activeSourceIndex].country) || (cur && cur.country) || "";
-      var existing = piName.querySelector(".xe-ch-country");
-      if (existing && piCountry) existing.textContent = "(" + piCountry + ")";
-      else decorateElementWithCountry(piName, piCountry);
+      var piSrc = activeSources[activeSourceIndex] || null;
+      var piCountry = (piSrc && piSrc.country) || (cur && cur.country) || "";
+      var piLang = (piSrc && piSrc.language) || (cur && (cur.language || cur.lang)) || "";
+      decorateElementWithCountry(piName, piCountry, piLang);
     }
   }
 
@@ -250,7 +371,85 @@
     drawerEl.id = "xe-sources-drawer";
     drawerEl.className = "xe-sources-drawer";
     d.body.appendChild(drawerEl);
+    if (!drawerKeysBound) {
+      drawerKeysBound = true;
+      d.addEventListener("keydown", drawerKeyHandler, true);
+    }
     return drawerEl;
+  }
+
+  function isDrawerOpen() {
+    return Boolean(drawerEl && drawerEl.classList.contains("is-open"));
+  }
+
+  function focusDrawerEl(el) {
+    if (!el) return false;
+    if (typeof w.__xeFocus === "function") w.__xeFocus(el);
+    try { el.focus(); } catch (_) {}
+    if (el.scrollIntoView) { try { el.scrollIntoView({ block: "nearest" }); } catch (_) {} }
+    return true;
+  }
+
+  function closeDrawer(restoreFocus) {
+    if (!drawerEl || !drawerEl.classList.contains("is-open")) return false;
+    drawerEl.classList.remove("is-open");
+    drawerEl.classList.remove("is-mini-open");
+    if (restoreFocus !== false) {
+      var target = isFullscreenPlayerActive()
+        ? (d.getElementById("ptb-btn-sources") || d.getElementById("player-stage"))
+        : (drawerOpenerEl || d.querySelector("#screen-home .live-sources-btn"));
+      if (target) {
+        if (typeof w.__xeFocus === "function") w.__xeFocus(target);
+        else if (target.focus) { try { target.focus(); } catch (_) {} }
+      }
+    }
+    drawerOpenerEl = null;
+    return true;
+  }
+
+  function drawerKeyHandler(ev) {
+    if (!drawerEl || !drawerEl.classList.contains("is-open")) return;
+    if (ev && ev.defaultPrevented) return;
+    var k = ev.keyCode || ev.which;
+    var keyName = ev.key || "";
+    var codeName = ev.code || "";
+    var isUp = k === 38 || (k === 19 && keyName !== "Pause" && keyName !== "MediaPause") || keyName === "ArrowUp" || keyName === "DPAD_UP" || keyName === "Up" || codeName === "ArrowUp";
+    var isDown = k === 40 || k === 20 || keyName === "ArrowDown" || keyName === "DPAD_DOWN" || keyName === "Down" || codeName === "ArrowDown";
+    var isOk = k === 13 || k === 23 || k === 66 || k === 160 || k === 32 || keyName === "Enter" || keyName === "OK" || keyName === "DPAD_CENTER" || keyName === "Select" || codeName === "Enter" || codeName === "NumpadEnter";
+    var isBack = k === 27 || k === 8 || k === 4 || k === 461 || k === 10009 || k === 10182 || keyName === "Back" || keyName === "GoBack" || keyName === "BrowserBack" || keyName === "XF86Back" || keyName === "Escape" || keyName === "Exit";
+    var isLeftRight = k === 37 || k === 21 || k === 39 || k === 22 || keyName === "ArrowLeft" || keyName === "ArrowRight";
+    if (!isUp && !isDown && !isOk && !isBack && !isLeftRight) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+    else if (ev.stopPropagation) ev.stopPropagation();
+    var rawBtns = drawerEl.querySelectorAll("button");
+    var focusables = [];
+    for (var i = 0; i < rawBtns.length; i++) {
+      if (!rawBtns[i].disabled) focusables.push(rawBtns[i]);
+    }
+    var curFocused = (d.activeElement && indexOfEl(focusables, d.activeElement) >= 0)
+      ? d.activeElement
+      : (drawerEl.querySelector(".is-focused") || drawerEl.querySelector(".xe-src-btn.is-active") || focusables[0]);
+    var idx = indexOfEl(focusables, curFocused);
+    if (isUp) {
+      if (focusables.length) focusDrawerEl(focusables[Math.max(0, idx <= 0 ? 0 : idx - 1)]);
+      return;
+    }
+    if (isDown) {
+      if (focusables.length) focusDrawerEl(focusables[Math.min(focusables.length - 1, idx < 0 ? 0 : idx + 1)]);
+      return;
+    }
+    if (isLeftRight) {
+      if (idx < 0 && focusables.length) focusDrawerEl(focusables[0]);
+      return;
+    }
+    if (isOk) {
+      if (curFocused && typeof curFocused.click === "function") curFocused.click();
+      return;
+    }
+    if (isBack) {
+      closeDrawer(true);
+    }
   }
 
   function gatherBestSourcesForChannel(ch) {
@@ -262,91 +461,13 @@
     return Array.isArray(ch.sources) ? ch.sources : [];
   }
 
-  /* Página de la señal (sportsonline) mostrada DENTRO del área del reproductor, como si fuese nuestro video.
-     Usa el proxy del worker (/live/sports-page) en un iframe con sandbox sin pop-ups. Atrás lo cierra. */
-  var pageEmbed = null;
-
-  function closePageEmbed() {
-    if (!pageEmbed) return false;
-    var pe = pageEmbed;
-    pageEmbed = null;
-    if (pe.el && pe.el.parentNode) pe.el.parentNode.removeChild(pe.el);
-    if (pe.restorePos && pe.host) pe.host.style.position = pe.prevPos;
-    if (pe.video && pe.wasPlaying) {
-      try { var rp = pe.video.play(); if (rp && typeof rp.catch === "function") rp.catch(function () {}); } catch (_) {}
-    }
-    var back = d.getElementById("ptb-btn-sources") || d.getElementById("xe-sources-open-page");
-    if (back && typeof w.__xeFocus === "function") w.__xeFocus(back);
-    return true;
-  }
-
-  function openSourcePage(agendaUrl) {
-    var targetUrl = String(agendaUrl || "").replace(/^\s+|\s+$/g, "");
-    if (!targetUrl) return;
-
-    // Por si llegara una ruta del proxy /live/sports-page?url=..., extraer la URL original
-    try {
-      var parsed = new URL(targetUrl, w.location.origin);
-      if (parsed.pathname.indexOf("/live/sports-page") !== -1) {
-        var orig = parsed.searchParams.get("url");
-        if (orig) targetUrl = orig;
-      }
-    } catch (_) {}
-
-    if (drawerEl) drawerEl.classList.remove("is-open");
-
-    var workerPage = (w.XeArgentinaLive && typeof w.XeArgentinaLive.getPageUrl === "function") ? w.XeArgentinaLive.getPageUrl(targetUrl) : "";
-    var host = isFullscreenPlayerActive()
-      ? (d.getElementById("player-stage") || d.getElementById("screen-player"))
-      : d.querySelector("#screen-home .live-main");
-
-    if (!host || !workerPage) {
-      /* Sin contenedor del reproductor o sin relay: enlace en pestaña nueva (un solo clic). */
-      var link = d.createElement("a");
-      link.href = workerPage || targetUrl;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      d.body.appendChild(link);
-      link.click();
-      if (link.parentNode) link.parentNode.removeChild(link);
-      return;
-    }
-
-    closePageEmbed();
-    var prevPos = host.style.position;
-    var restorePos = false;
-    try {
-      if ((w.getComputedStyle(host).position || "static") === "static") { host.style.position = "relative"; restorePos = true; }
-    } catch (_) {}
-
-    var video = host.querySelector("video");
-    var wasPlaying = Boolean(video && !video.paused);
-    if (video && wasPlaying) { try { video.pause(); } catch (_) {} }
-
-    var ov = d.createElement("div");
-    ov.id = "xe-page-embed";
-    ov.style.cssText = "position:absolute;left:0;top:0;right:0;bottom:0;z-index:4;background:#000;overflow:hidden;";
-    var fr = d.createElement("iframe");
-    fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
-    fr.setAttribute("allow", "autoplay; fullscreen; encrypted-media");
-    fr.setAttribute("allowfullscreen", "");
-    fr.setAttribute("tabindex", "-1");
-    fr.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;border:0;background:#000;";
-    fr.src = workerPage;
-    var cl = d.createElement("button");
-    cl.type = "button";
-    cl.className = "focusable";
-    cl.textContent = "✕ Cerrar página";
-    cl.style.cssText = "position:absolute;top:8px;right:8px;z-index:2;background:rgba(17,24,39,.85);border:1px solid rgba(255,255,255,.25);color:#fff;padding:6px 12px;border-radius:8px;font-size:13px;cursor:pointer;";
-    cl._hasDirectClick = true;
-    cl.onclick = closePageEmbed;
-    cl._activate = closePageEmbed;
-    cl._onMove = function () { return true; };
-    ov.appendChild(fr);
-    ov.appendChild(cl);
-    host.appendChild(ov);
-    pageEmbed = { el: ov, host: host, prevPos: prevPos, restorePos: restorePos, video: video, wasPlaying: wasPlaying };
-    if (typeof w.__xeFocus === "function") w.__xeFocus(cl);
+  function formatSourceLangLabel(rawLang, explicitLabel) {
+    if (explicitLabel) return String(explicitLabel);
+    var lc = String(rawLang || "").trim().toLowerCase().replace(/[^a-z]/g, "").slice(0, 2);
+    if (!lc) return "";
+    if (lc === "es") return "Español";
+    var mapped = LANG_NAMES[lc] || lc;
+    return mapped.charAt(0).toUpperCase() + mapped.slice(1);
   }
 
   function renderDrawer() {
@@ -360,48 +481,29 @@
         var s = activeSources[i];
         var isCur = i === activeSourceIndex;
         var statusTxt = s.health === "healthy" ? "Estable" : (s.health === "failed" ? "Caída" : "Lista");
-        var langMap = { es: "Español", pt: "Portugués", en: "Inglés", it: "Italiano", fr: "Francés", nl: "Neerlandés", de: "Alemán" };
-        var langTxt = s.langLabel || langMap[s.language] || "";
-        var countryPart = s.country ? (" (" + String(s.country).replace(/</g, "&lt;") + ")") : "";
+        var langTxt = formatSourceLangLabel(s.language || s.lang, s.langLabel);
+        var countryPart = (s.country && isCountryVisibleForActiveCategory() && !/^internacional$/i.test(String(s.country).trim()))
+          ? (" (" + String(s.country).replace(/</g, "&lt;") + ")")
+          : "";
         html += '<button type="button" class="xe-src-btn focusable' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
         html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + countryPart + '</span>';
         html += '<span class="xe-src-meta">' + (langTxt ? langTxt + " · " : "") + String(s.quality || "HD") + ' · ' + statusTxt + '</span>';
         html += '</button>';
       }
     }
-    var pageSrc = activeSources[activeSourceIndex] || activeSources[0];
-    var pageAgendaUrl = (pageSrc && pageSrc.agendaUrl && pageSrc.provider === "sportsonline") ? pageSrc.agendaUrl : "";
-    if (pageAgendaUrl) {
-      html += '<button type="button" id="xe-sources-open-page" class="xe-src-btn focusable"><span>🌐 Abrir página de esta señal</span><span class="xe-src-meta">En otra pestaña · si el video no carga</span></button>';
-    }
     el.innerHTML = html;
-    if (w.XeArgentinaLive && typeof w.XeArgentinaLive.prefetchAgenda === "function") {
-      var pfKey = String((activeChannel && activeChannel.channelCode) || "") + "|" + activeSources.length;
-      if (pfKey !== prefetchKey) {
-        prefetchKey = pfKey;
-        var pfUrls = [];
-        for (var pi = 0; pi < activeSources.length; pi++) {
-          if (pi !== activeSourceIndex && activeSources[pi] && activeSources[pi].agendaUrl) pfUrls.push(activeSources[pi].agendaUrl);
-        }
-        w.XeArgentinaLive.prefetchAgenda(pfUrls);
-      }
-    }
     var closeBtn = d.getElementById("xe-sources-close");
-    var closeDrawerFn = function () {
-      el.classList.remove("is-open");
-      var ptbSrc = d.getElementById("ptb-btn-sources");
-      if (ptbSrc && typeof w.__xeFocus === "function") w.__xeFocus(ptbSrc);
-    };
+    var btns = el.querySelectorAll("[data-src-idx]");
+    var closeDrawerFn = function () { closeDrawer(true); };
     if (closeBtn) {
       closeBtn._hasDirectClick = true;
       closeBtn.onclick = closeDrawerFn;
       closeBtn._activate = closeDrawerFn;
       closeBtn._onMove = function (dir) {
-        if (dir === "down" && btns.length && typeof w.__xeFocus === "function") { w.__xeFocus(btns[0]); return true; }
+        if (dir === "down" && btns.length) { focusDrawerEl(btns[0]); return true; }
         return dir === "up" || dir === "left" || dir === "right";
       };
     }
-    var btns = el.querySelectorAll("[data-src-idx]");
     for (var j = 0; j < btns.length; j++) {
       (function (b, bIdx) {
         var actSrc = function () { selectSource(Number(b.getAttribute("data-src-idx"))); };
@@ -410,39 +512,17 @@
         b._activate = actSrc;
         b._onMove = function (dir) {
           if (dir === "up") {
-            if (bIdx > 0 && typeof w.__xeFocus === "function") w.__xeFocus(btns[bIdx - 1]);
-            else if (closeBtn && typeof w.__xeFocus === "function") w.__xeFocus(closeBtn);
+            if (bIdx > 0) focusDrawerEl(btns[bIdx - 1]);
+            else if (closeBtn) focusDrawerEl(closeBtn);
             return true;
           }
           if (dir === "down") {
-            if (bIdx < btns.length - 1 && typeof w.__xeFocus === "function") w.__xeFocus(btns[bIdx + 1]);
+            if (bIdx < btns.length - 1) focusDrawerEl(btns[bIdx + 1]);
             return true;
           }
           return dir === "left" || dir === "right";
         };
       })(btns[j], j);
-    }
-    var pageBtn = d.getElementById("xe-sources-open-page");
-    if (pageBtn) {
-      var actPage = function () { openSourcePage(pageAgendaUrl); };
-      pageBtn._hasDirectClick = true;
-      pageBtn.onclick = actPage;
-      pageBtn._activate = actPage;
-      pageBtn._onMove = function (dir) {
-        if (dir === "up") {
-          var tgt = btns.length ? btns[btns.length - 1] : closeBtn;
-          if (tgt && typeof w.__xeFocus === "function") w.__xeFocus(tgt);
-          return true;
-        }
-        return dir === "down" || dir === "left" || dir === "right";
-      };
-      if (btns.length) {
-        var lastB = btns[btns.length - 1], prevMove = lastB._onMove;
-        lastB._onMove = function (dir) {
-          if (dir === "down" && typeof w.__xeFocus === "function") { w.__xeFocus(pageBtn); return true; }
-          return prevMove ? prevMove(dir) : false;
-        };
-      }
     }
   }
 
@@ -461,6 +541,19 @@
     }
     if (drawerEl && drawerEl.classList.contains("is-open")) renderDrawer();
     scheduleDecorateCountryBadges();
+  }
+
+  function refreshYouTubeSourcesInBackground(ch) {
+    if (!ch || !ch.channelCode || !(ch.isYoutube || (ch.embedUrl && /youtube\.com\/embed/i.test(ch.embedUrl)))) return;
+    if (ch._ytSourcesCheckedTs && Date.now() - ch._ytSourcesCheckedTs < 180000) return;
+    if (!w.XeArgentinaLive || typeof w.XeArgentinaLive.resolve !== "function") return;
+    ch._ytSourcesCheckedTs = Date.now();
+    w.XeArgentinaLive.resolve(ch.channelCode, function (err, res) {
+      if (err || !res || !Array.isArray(res.sources) || !res.sources.length) return;
+      ch.sources = res.sources;
+      if (res.embedUrl && !ch.embedUrl) ch.embedUrl = res.embedUrl;
+      updateFromResolved(ch, res);
+    }, false);
   }
 
   function positionDrawer(anchorEl) {
@@ -501,16 +594,18 @@
   function toggleDrawer(anchorEl) {
     var el = ensureDrawer();
     refreshActiveChannel();
-    renderDrawer();
     if (el.classList.contains("is-open")) {
-      el.classList.remove("is-open");
-    } else {
-      positionDrawer(anchorEl);
-      el.classList.add("is-open");
-      if (d.documentElement.classList.contains("xe-device-tv") && typeof w.__xeFocus === "function") {
-        var actBtn = el.querySelector(".xe-src-btn.is-active") || el.querySelector(".xe-src-btn") || d.getElementById("xe-sources-close");
-        if (actBtn) w.__xeFocus(actBtn);
-      }
+      closeDrawer(true);
+      return;
+    }
+    drawerOpenerEl = anchorEl || (isFullscreenPlayerActive() ? d.getElementById("ptb-btn-sources") : d.querySelector("#screen-home .live-sources-btn"));
+    refreshYouTubeSourcesInBackground(activeChannel);
+    renderDrawer();
+    positionDrawer(anchorEl);
+    el.classList.add("is-open");
+    if (!isMobileMode()) {
+      var actBtn = el.querySelector(".xe-src-btn.is-active") || el.querySelector(".xe-src-btn") || d.getElementById("xe-sources-close");
+      if (actBtn) focusDrawerEl(actBtn);
     }
   }
 
@@ -523,6 +618,7 @@
     var ch = targetCh || activeChannel || w.__xuperCurrentLiveChannel || {};
     var playUrl = res.proxyPath || res.url || res.embedUrl || "";
     if (!playUrl) return;
+    var reloadFlag = Boolean(res.forceReload || ch._forceReload);
     if (!isFullscreenPlayerActive()) {
       var liveMain = d.querySelector("#screen-home .live-main");
       var liveVideo = liveMain && liveMain.querySelector("video.live-preview-video");
@@ -531,7 +627,8 @@
         var ytCh = {
           name: ch.name || "YouTube Live",
           embedUrl: res.embedUrl || playUrl,
-          channelCode: ch.channelCode || ""
+          channelCode: ch.channelCode || "",
+          _forceReload: reloadFlag
         };
         w.XeYouTube.show(liveMain, liveVideo, ytCh);
         liveMain.classList.remove("is-preview-loading");
@@ -550,7 +647,9 @@
     if (res.isYoutube && w.XeYouTube && typeof w.XeYouTube.show === "function") {
       w.XeYouTube.show(stage, pVideo, {
         name: ch.name || "YouTube Live",
-        embedUrl: res.embedUrl || playUrl
+        embedUrl: res.embedUrl || playUrl,
+        channelCode: ch.channelCode || "",
+        _forceReload: reloadFlag
       });
     } else if (typeof w.pn === "function") {
       if (w.XeYouTube && typeof w.XeYouTube.hide === "function") w.XeYouTube.hide(stage);
@@ -563,17 +662,17 @@
   }
 
   var selectSeq = 0;
-  var prefetchKey = "";
 
   function selectSource(idx) {
     if (!activeChannel) return;
     var mySeq = ++selectSeq;
-    closePageEmbed();
     w.__xeLiveTryState = null; /* el failover automático arranca desde la fuente elegida, sin historial viejo */
     activeSourceIndex = idx;
     var chosen = activeSources[idx] || null;
     activeChannel._sourceIndex = idx;
     if (chosen && chosen.agendaUrl) activeChannel.agendaUrl = chosen.agendaUrl;
+    if (chosen && chosen.embedUrl) activeChannel.embedUrl = chosen.embedUrl;
+    activeChannel._forceReload = true;
     renderDrawer();
     scheduleDecorateCountryBadges();
     if (chosen && !chosen.isXuperPortal && (chosen.embedUrl || chosen.url || chosen.streamUrl)) {
@@ -582,6 +681,7 @@
         proxyPath: chosen.url || chosen.streamUrl || chosen.embedUrl,
         embedUrl: chosen.embedUrl || "",
         isYoutube: chosen.kind === "youtube" || Boolean(chosen.embedUrl),
+        forceReload: true,
         isDash: Boolean(chosen.isDash),
         isHls: Boolean(chosen.isHls),
         drmScheme: chosen.drmScheme || "",
@@ -591,7 +691,7 @@
         origin: chosen.origin || "",
         userAgent: chosen.userAgent || ""
       }, activeChannel);
-      if (drawerEl) drawerEl.classList.remove("is-open");
+      closeDrawer(true);
       return;
     }
     var reqAgendaUrl = (chosen && chosen.agendaUrl) || activeChannel.agendaUrl || "";
@@ -635,7 +735,7 @@
           if (res && Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
           renderDrawer();
           applyResolvedPlayback(res, activeChannel);
-          if (drawerEl) drawerEl.classList.remove("is-open");
+          closeDrawer(true);
         },
         onFailure: function (err) {
           onFail((err && (err.errorText || err.message)) || "Señal aún no disponible");
@@ -649,12 +749,12 @@
         if (Array.isArray(res.sources) && res.sources.length) activeSources = res.sources;
         renderDrawer();
         applyResolvedPlayback(res, activeChannel);
-        if (drawerEl) drawerEl.classList.remove("is-open");
+        closeDrawer(true);
       }, Boolean(chosen && chosen.health === "failed"), idx, reqAgendaUrl);
     }
   }
 
-  /* ===== Agenda Deportiva (fuente: Worker /live/sports-events → sportsonline.st/prog.txt) =====
+  /* ===== Agenda Deportiva (fuente: Worker /live/sports-events → futbolvicio.xyz + FCTV33GO) =====
    * - Una sola tarjeta seleccionable por partido (nombres de los equipos); al reproducir, los demás links del
    *   mismo evento quedan en "Fuentes" (también con los nombres de los equipos). El español va primero.
    * - Los horarios llegan como instante UTC (startTs) y se muestran en la hora local del dispositivo.
@@ -765,7 +865,6 @@
       var meta = String(item.sport || "");
       if (item.competition && item.competition !== item.sport) meta += " · " + String(item.competition);
       if (firstStream.langLabel) meta += " · " + String(firstStream.langLabel);
-      if (item.streams.length > 1) meta += " · " + item.streams.length + " fuentes";
       html += '<button type="button" class="xe-agenda-card focusable' + (isLive ? " is-live" : "") + '" data-ev="' + escHtml(item.id) + '">';
       html += '<span class="xe-agenda-time">' + formatLocalTime(item.startTs) + (isLive ? '<span class="xe-agenda-badge">EN VIVO</span>' : "") + '</span>';
       html += '<span class="xe-agenda-main"><span class="xe-agenda-match">' + escHtml(item.title) + '</span>';
@@ -1218,6 +1317,7 @@
       miniBtn.setAttribute("data-src-count", String(activeSources.length || 1));
     }
     if (drawerEl && drawerEl.classList.contains("is-open")) renderDrawer();
+    refreshYouTubeSourcesInBackground(activeChannel);
     scheduleDecorateCountryBadges();
   }
 
@@ -1229,11 +1329,14 @@
       scheduleDecorateCountryBadges();
     },
     registerChannelList: registerChannelList,
+    setActiveCategory: setActiveCategory,
+    getActiveCategory: function () { return activeCategoryKey; },
+    isOpen: isDrawerOpen,
+    close: closeDrawer,
     refreshActiveChannel: refreshActiveChannel,
     updateFromResolved: updateFromResolved,
     gatherForChannel: gatherBestSourcesForChannel,
     selectSource: selectSource,
-    closePageEmbed: closePageEmbed,
     toggle: toggleDrawer,
     openFromMiniPlayer: openFromMiniPlayer,
     openInlineAgenda: openInlineAgenda,
