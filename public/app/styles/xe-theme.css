@@ -10252,6 +10252,14 @@ html:not(.xe-mobile) .live-info .live-sources-btn svg {
   height: 20px !important;
   display: block !important;
 }
+html:not(.xe-mobile) .live-info .live-sources-btn.is-focused,
+html:not(.xe-mobile) .live-info .live-sources-btn:focus {
+  outline: 3px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+  background: #0ea5e9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.38) !important;
+}
 
 /* En TV, bajar ligeramente toda la zona de reproducción y el listado para
    separarlos del encabezado y mantenerlos dentro del área visible. */
