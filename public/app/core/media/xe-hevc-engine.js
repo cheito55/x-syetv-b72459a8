@@ -548,29 +548,31 @@
     }
     var s={segments:player.segments,session:player.session,source:player,legacyStart:legacyStart,subtitles:info&&info.subtitles||player.subtitles||[],pending:null,phase:'consultando segmento inicial',ended:false};
     earlyPending=true;pendingStart=s;
-    // Libera la marca de "arranque en curso" siempre que el motor deje de ser el responsable
-    // (delegación al reproductor clásico o error). Si no se libera, CactusHEVC.isActive() queda
-    // en true para siempre y la app cree que ya hay un video reproduciéndose.
-    function release(){if(pendingStart===s){pendingStart=null;earlyPending=false;}}
     return request(s,0).then(function(data){
       if(!codeType(data)){
-        if(isHttp&&!canHevcMse){player.transcodeH264=true;release();return legacyStart(player,info);}
+        if(isHttp&&!canHevcMse){player.transcodeH264=true;return legacyStart(player,info);}
         throw Error('El primer fragmento no parece MPEG-TS');
       }
       var parsed;
       try{parsed=w.CactusFmp4.demux(new Uint8Array(data));}
       catch(e){
         if(isHttp&&!canHevcMse)player.transcodeH264=true;
-        release();
         return legacyStart(player,info);
       }
       if(!parsed||!parsed.video||!(/^hvc1\./.test(parsed.video.codec)||/^avc1\./.test(parsed.video.codec))){
         if(isHttp&&!canHevcMse)player.transcodeH264=true;
-        release();
         return legacyStart(player,info);
       }
       return beginMse(s,parsed,info);
-    }).catch(function(err){release();throw err;});
+    }).catch(function(err){
+      // Clear the pending-start marker even when MSE initialization itself throws.
+      if(active===s)dispose(true);
+      else{
+        if(pendingStart===s){pendingStart=null;earlyPending=false;}
+        clearRenewTimer(s);
+      }
+      throw err;
+    });
   }
-  w.CactusHEVC={start:start,stop:dispose,isActive:function(){return !!(earlyPending||(active&&!active.ended));},segmentAt:segmentAt,version:'1.4.3'};
+  w.CactusHEVC={start:start,stop:dispose,isActive:function(){return !!(earlyPending||(active&&!active.ended));},segmentAt:segmentAt,version:'1.4.2'};
 })(window,document);
