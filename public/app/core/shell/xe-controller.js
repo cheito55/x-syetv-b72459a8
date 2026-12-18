@@ -655,12 +655,29 @@ function getNextEpisode(item,currentEp){
 }
 
 function handleEpisodeCompletion(){
-  if("player"!==ke.screen||"vod"!==ke.playerMode)return;
+  if("vod"!==ke.playerMode)return;
+  if("player"!==ke.screen&&"detail"!==ke.screen)return;
   if(episodeCompletionFired)return;
   var item=ke.playerItem;
   var curEp=ke.playerEpisode;
   if(!item||!I(item)){
-    showPlayerToast("Reproducción finalizada");
+    episodeCompletionFired=!0;
+    try{saveXuperHistory(0,(pe&&pe.duration)||0,true);}catch(_){}
+    window.__resumeStartTime=0;
+    window.__simulatedCurrentTime=0;
+    showPlayerToast("Película finalizada");
+    setTimeout(function(){
+      if("vod"!==ke.playerMode)return;
+      if("player"===ke.screen){
+        if(!(ke.playerReturn&&"detail"===ke.playerReturn.screen)&&ke.detail){
+          ke.playerReturn={screen:"detail",focus:null};
+        }
+        dn();
+        exitPlayerToMenu();
+      }else if("detail"===ke.screen){
+        dn();
+      }
+    },450);
     return;
   }
   var nextEp=getNextEpisode(item,curEp);
@@ -681,7 +698,23 @@ function handleEpisodeCompletion(){
       }
     },2000);
   }else{
+    episodeCompletionFired=!0;
+    try{saveXuperHistory(0,(pe&&pe.duration)||0,true);}catch(_){}
+    window.__resumeStartTime=0;
+    window.__simulatedCurrentTime=0;
     showPlayerToast("Último capítulo finalizado");
+    setTimeout(function(){
+      if("vod"!==ke.playerMode)return;
+      if("player"===ke.screen){
+        if(!(ke.playerReturn&&"detail"===ke.playerReturn.screen)&&ke.detail){
+          ke.playerReturn={screen:"detail",focus:null};
+        }
+        dn();
+        exitPlayerToMenu();
+      }else if("detail"===ke.screen){
+        dn();
+      }
+    },1400);
   }
 }
 
