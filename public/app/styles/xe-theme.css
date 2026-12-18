@@ -7398,8 +7398,16 @@ html.xe-mobile-landscape-rot #screen-player:not(.is-mini) {
   position: fixed !important;
   top: 0 !important;
   left: 100vw !important;
+  width: 100vh !important;
   width: 100dvh !important;
   height: 100vw !important;
+  /* Las reglas base de móvil fijan max-width:100% (= ancho de pantalla) y recortaban el reproductor girado a un cuadrado. */
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
   transform: rotate(90deg) !important;
   -webkit-transform: rotate(90deg) !important;
   transform-origin: top left !important;
