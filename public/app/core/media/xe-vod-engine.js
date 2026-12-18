@@ -169,12 +169,17 @@
     } catch (_) {}
     return false;
   }
-  function prepare(item) {
+  function prepare(item, prepOpts) {
     if(!item||!item.contentId) return Promise.reject(Error('Falta contenido para preparar el video.'));
+    prepOpts = prepOpts || {};
+    var forceSlb = !!(prepOpts.forceRefresh || item._forceRefresh);
+    var preferAlt = !!(prepOpts.preferAlternate || item._preferAlternateCdn);
+    var excludeHost = prepOpts.excludeHost || item._excludeSlbHost || '';
     return w.CactusDirect.connect().then(function(c){
       var fnSign = w.signO3 || (typeof signO3 === 'function' ? signO3 : null);
       if(!c.stream || typeof fnSign !== 'function') throw Error('Falta el módulo de transporte original.');
       w.signO3 = fnSign;
+      if(forceSlb && typeof c.stream.clearSlbCache === 'function') c.stream.clearSlbCache();
       return columnOptions(c,item).then(function(o){return c.stream.startPlayVOD(item.contentId,o);}).then(function(meta){
         var targetRes=getSelectedVodResolution();
         var m=movieFrom(meta,targetRes);
@@ -184,22 +189,24 @@
         var container=String(m.videoFormat||'ts').toLowerCase()==='mp4'?'mp4':'ts';
         var encodeFmt=String(m.encodeFormat||'').toLowerCase();
         var subs=w.CactusTracks?w.CactusTracks.collectSelected(meta,m,item):[];
+        var sessExtra = {mediaCode:code,license:license,container:container,excludeHost:excludeHost,preferAlternate:preferAlt};
         if(container==='mp4'){
-          return c.stream.getSlbInfo({forceRefresh:false}).then(function(slb){
-            var session=c.stream.createCflSession('vod',{mediaCode:code,license:license,container:'mp4'},slb);
+          return c.stream.getSlbInfo({forceRefresh:forceSlb}).then(function(slb){
+            var mp4Opts = {mediaCode:code,license:license,container:'mp4',excludeHost:excludeHost,preferAlternate:preferAlt};
+            var session=c.stream.createCflSession('vod',mp4Opts,slb);
             var req=session.mediaRequest('bytes=0-');
             if(!req||!req.url) throw Error('El proveedor no devolvió URL para esta variante MP4.');
             var url = w.XuperRelay ? w.XuperRelay.streamUrl(req, c.device) : req.url;
             return {
               container:'mp4', url:url, directUrl:url, transcodeUrl:'', rawUrl:req.url,
-              session:session, sessionOpts:{mediaCode:code,license:license,container:'mp4'},
+              session:session, sessionOpts:mp4Opts,
               encodeFormat:encodeFmt, res:targetRes, subtitles:subs
             };
           });
         }
-        function buildAndFetchIdxg(forceSlb) {
-          return c.stream.getSlbInfo({forceRefresh:!!forceSlb}).then(function(slb){
-            var session=c.stream.createCflSession('vod',{mediaCode:code,license:license,container:container},slb);
+        function buildAndFetchIdxg(forceFlag) {
+          return c.stream.getSlbInfo({forceRefresh:!!(forceFlag || forceSlb)}).then(function(slb){
+            var session=c.stream.createCflSession('vod',sessExtra,slb);
             return httpRequest(session.idxgRequest(),true,false).then(function(index){
               var total = null;
               try {
@@ -216,7 +223,7 @@
                 container:'ts',
                 segments:inspectIdxg(index,total),
                 session:session,
-                sessionOpts:{mediaCode:code,license:license,container:container},
+                sessionOpts:sessExtra,
                 encodeFormat:encodeFmt,
                 transcodeH264:false,
                 res:targetRes,
@@ -225,7 +232,7 @@
             });
           });
         }
-        return buildAndFetchIdxg(false).catch(function(){
+        return buildAndFetchIdxg(forceSlb).catch(function(){
           return buildAndFetchIdxg(true);
         });
       });
@@ -298,11 +305,17 @@
     var found=/\/segment\/(\d+)\.ts/.exec(context.url),number=found?Number(found[1]):-1;
     if(number<0 || !s || !s.segments[number]) return bad(Error('Fragmento de video desconocido.'));
 
-    // Renovación preventiva de token SLB antes de expirar a los ~17 minutos
-    if(s && s.session && s.session.expired && typeof s.renewSession === 'function'){
-      var nowSec = Date.now() / 1000;
-      if(nowSec >= s.session.expired - 150){
-        s.renewSession().catch(function(){});
+    // Renovación proactiva de licencia + SLB antes de expirar (evita cortes ~15-38 min).
+    if(s && s.session && typeof s.renewSession === 'function'){
+      var nowMs = Date.now();
+      var nowSec = nowMs / 1000;
+      var expSec = Number(s.session.expired || 0);
+      var ageMs = s._sessionStartedAt ? (nowMs - s._sessionStartedAt) : 0;
+      if((expSec > 0 && nowSec >= expSec - 180) || (!expSec && ageMs >= 720000) || ageMs >= 900000){
+        if(!s._proactiveRenewTs || (nowMs - s._proactiveRenewTs) > 45000){
+          s._proactiveRenewTs = nowMs;
+          s.renewSession({preferAlternate:false}).catch(function(){});
+        }
       }
     }
 
@@ -343,6 +356,23 @@
         });
       });
     }
+    function tryRenewAndRetry(reason, attempt){
+      var nowRenew=Date.now();
+      if(typeof s.renewSession!=='function')return false;
+      if(s._vodRenewTs&&(nowRenew-s._vodRenewTs)<=15000&&attempt>=2)return false;
+      s._vodRenewTs=nowRenew;
+      var curHost=s.session&&s.session.host||'';
+      console.warn('[xe-vod-engine] '+reason+'. Renovando licencia/SLB...');
+      s.renewSession({forceRefresh:true,excludeHost:curHost,preferAlternate:attempt>0}).then(function(){
+        if(!self.aborted&&current===s)fetchChunk(attempt+1);
+      }).catch(function(err){
+        if(!self.aborted&&current===s){
+          if(attempt<3){setTimeout(function(){if(!self.aborted&&current===s)fetchChunk(attempt+1);},900);}
+          else bad(err);
+        }
+      });
+      return true;
+    }
     function fetchChunk(attempt){
       if(self.aborted||current!==s)return;
       var req=s.session.mediaRequest('bytes='+part.start+'-'+part.end);
@@ -350,17 +380,10 @@
       p
         .then(function(r){
           if(w.XuperRelay&&w.XuperRelay.syncClockFromHeaders)w.XuperRelay.syncClockFromHeaders(r.headers);
-          if(w.XuperRelay.isExpiredMedia({status:r.status})){
+          var upHtml=!!(r&&r.headers&&r.headers.get&&r.headers.get('X-Upstream-Html')==='1');
+          if(w.XuperRelay.isExpiredMedia({status:r.status,upstreamHtml:upHtml})){
             try{if(r.body)r.body.cancel();}catch(_){}
-            var nowRenew=Date.now();
-            if(typeof s.renewSession==='function'&&(!s._vodRenewTs||(nowRenew-s._vodRenewTs)>20000)){
-              s._vodRenewTs=nowRenew;
-              console.warn('[xe-vod-engine] CDN HTTP '+r.status+' (token expirado). Renovando sesión de inmediato...');
-              return s.renewSession().then(function(){
-                if(self.aborted)return;
-                return fetchChunk(attempt+1);
-              }).catch(bad);
-            }
+            if(attempt<4&&tryRenewAndRetry('CDN HTTP '+r.status+(upHtml?' (HTML)':''),attempt))return;
             return bad(w.XuperRelay.mediaError(r.status));
           }
           if(s.transcodeH264 ? !r.ok : r.status!==206)throw w.XuperRelay.mediaError(r.status);
@@ -368,9 +391,13 @@
         })
         .catch(function(e){
           if(self.aborted)return;
-          if(attempt<3){
-            if(w.XuperRelay.isExpiredMedia(e))return bad(e);
-            setTimeout(function(){if(!self.aborted)fetchChunk(attempt+1);},600);
+          if(w.XuperRelay&&w.XuperRelay.isExpiredMedia(e)){
+            if(attempt<4&&tryRenewAndRetry('CDN rechazó/devolvió HTML',attempt))return;
+            return bad(e);
+          }
+          if(attempt<4){
+            if(attempt>=2&&tryRenewAndRetry('Fallo de red en segmento ('+(e&&e.message||e)+')',attempt))return;
+            setTimeout(function(){if(!self.aborted)fetchChunk(attempt+1);},700*(attempt+1));
             return;
           }
           bad(e instanceof TypeError?Error('El CDN impide consultar fragmentos desde Tizen (red/CORS).'):e);
@@ -458,26 +485,36 @@
       error:'',
       phase:'iniciando Hls.js',
       onKey:null,
-      _renewing:null
+      _renewing:null,
+      _sessionStartedAt:Date.now()
     };
-    state.renewSession=function(){
+    state.renewSession=function(renewOpts){
       if(state._renewing)return state._renewing;
-      console.log('[xe-vod-engine] Renovando sesión CDN/SLB para evitar corte a los 17 min...');
-      state._renewing=(player.item ? prepare(player.item).then(function(fresh){
+      renewOpts=renewOpts||{};
+      console.log('[xe-vod-engine] Renovando sesión CDN/SLB...');
+      var curHost=state.session&&state.session.host||'';
+      var itemRef=player.item||state.item||null;
+      var run=(itemRef ? prepare(itemRef,{forceRefresh:true,excludeHost:renewOpts.excludeHost||curHost,preferAlternate:!!renewOpts.preferAlternate}).then(function(fresh){
         if(current!==state)throw Error('Reproducción cancelada.');
         if(fresh.container!=='ts')throw Error('El proveedor cambió el formato del vídeo.');
         state.session=fresh.session;state.sessionOpts=fresh.sessionOpts;
-        state.segments=fresh.segments;state.playlist=playlist(fresh.segments);
+        state._sessionStartedAt=Date.now();
+        if(fresh.segments&&fresh.segments.length){state.segments=fresh.segments;state.playlist=playlist(fresh.segments);}
+        if(player){player.session=fresh.session;player.sessionOpts=fresh.sessionOpts;}
         return fresh.session;
       }) : w.CactusDirect.connect().then(function(c){
+        if(c.stream&&typeof c.stream.clearSlbCache==='function')c.stream.clearSlbCache();
         return c.stream.getSlbInfo({forceRefresh:true}).then(function(newSlb){
-          var newSession=c.stream.createCflSession('vod',state.sessionOpts,newSlb);
+          var opts=Object.assign({},state.sessionOpts||{},{excludeHost:renewOpts.excludeHost||curHost,preferAlternate:!!renewOpts.preferAlternate});
+          var newSession=c.stream.createCflSession('vod',opts,newSlb);
           state.session=newSession;
-          state._renewing=null;
+          state._sessionStartedAt=Date.now();
+          if(player)player.session=newSession;
           console.log('[xe-vod-engine] Sesión CDN/SLB renovada con éxito. Expira:', newSession.expired);
           return newSession;
         });
-      })).then(function(session){state._renewing=null;return session;}).catch(function(err){
+      }));
+      state._renewing=run.then(function(session){state._renewing=null;return session;}).catch(function(err){
         state._renewing=null;
         console.warn('[xe-vod-engine] Falló renovación de sesión CDN/SLB:', err);
         throw err;
@@ -569,7 +606,7 @@
     });
   }
   var pendingStart=false;
-  w.CactusVODBrowser={start:function(player,info){pendingStart=true;var p=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);if(p&&typeof p.then==='function'){p.then(function(){pendingStart=false;},function(){pendingStart=false;});}else{pendingStart=false;}return p;},stop:function(){pendingStart=false;return stop();},isActive:function(){return !!current||!!pendingStart;},idxg:inspectIdxg,version:'1.2.4'};
+  w.CactusVODBrowser={prepare:prepare,start:function(player,info){pendingStart=true;if(player&&!player.renewSession){player.renewSession=function(rOpts){rOpts=rOpts||{};var curH=player.session&&player.session.host||'';var it=player.item||null;if(it){return prepare(it,{forceRefresh:true,excludeHost:rOpts.excludeHost||curH,preferAlternate:!!rOpts.preferAlternate}).then(function(fresh){if(fresh.session){player.session=fresh.session;player.sessionOpts=fresh.sessionOpts;}return fresh.session;});}return w.CactusDirect.connect().then(function(c){if(c.stream&&typeof c.stream.clearSlbCache==='function')c.stream.clearSlbCache();return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){var o=Object.assign({},player.sessionOpts||{},{excludeHost:rOpts.excludeHost||curH,preferAlternate:!!rOpts.preferAlternate});var ns=c.stream.createCflSession('vod',o,slb);player.session=ns;return ns;});});};}var p=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);if(p&&typeof p.then==='function'){p.then(function(){pendingStart=false;},function(){pendingStart=false;});}else{pendingStart=false;}return p;},stop:function(){pendingStart=false;return stop();},isActive:function(){return !!current||!!pendingStart||!!(w.CactusHEVC&&w.CactusHEVC.isActive&&w.CactusHEVC.isActive());},idxg:inspectIdxg,version:'1.2.5'};
   // Replace only play: preserve all other catalog requests, favorites and sessions.
   w.CactusDirect.http=function(method,args){
     if(method!=='play')return oldHttp(method,args);
@@ -580,7 +617,7 @@
       if(data.container==='mp4'){
         return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-mp4',kind:'vod',container:'mp4',url:data.url,directUrl:data.directUrl||data.url,transcodeUrl:data.transcodeUrl||'',rawUrl:data.rawUrl||'',session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',res:data.res||'auto',subtitles:data.subtitles}});}};
       }
-      return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-ts',kind:'vod',url:'',item:item,segments:data.segments,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',transcodeH264:!!data.transcodeH264,res:data.res||'auto',subtitles:data.subtitles}});}};
+      return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-ts',kind:'vod',url:'',item:item,segments:data.segments,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',transcodeH264:!!(data.transcodeH264||item._preferH264),res:data.res||'auto',subtitles:data.subtitles}});}};
     },function(e){return {ok:false,json:function(){return Promise.resolve({error:errText(e).slice(0,240)});}};});
   };
 })(window,document);
