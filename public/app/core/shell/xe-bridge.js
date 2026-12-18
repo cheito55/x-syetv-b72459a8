@@ -134,6 +134,8 @@
     if (isSpoofedAndroidTv(nav, ua, sw, sh)) return 'tv';
     if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobi/i.test(ua)) return 'mobile';
     if (/Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua) && sw >= 960 && sw > sh) return 'tv';
+    var hasTouch = ('ontouchstart' in w) || (nav.maxTouchPoints > 0);
+    if (hasTouch && Math.min(sw, sh) <= 640) return 'mobile';
     var isTablet = /iPad|Tablet|Android/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
     if (isTablet && Math.min(sw, sh) <= 820) return 'mobile';
     if (sw <= 960) return 'mobile';
@@ -2404,10 +2406,18 @@
         if (method === 'resolve' || method === 'resolveSmooth') {
           var isSeries = String(params.type) === '0';
           var sId = params.contentId;
+          var isAltPlayer = (method === 'resolveSmooth' || !!params.forceRelay);
+          var isForceRef = !!(isAltPlayer || params.forceRefresh);
+          if (isForceRef && client && client.stream && typeof client.stream.clearSlbCache === 'function') {
+            client.stream.clearSlbCache();
+          }
           var item = {
             contentId: sId,
             type: isSeries ? '0' : '1',
-            episode: isSeries ? (Number(params.episode) || 1) : 1
+            episode: isSeries ? (Number(params.episode) || 1) : 1,
+            _forceRefresh: isForceRef,
+            _preferAlternateCdn: isAltPlayer,
+            _excludeSlbHost: params.excludeHost || ''
           };
           if (isSeries) {
             item.seriesContentId = params.seriesContentId || sId;

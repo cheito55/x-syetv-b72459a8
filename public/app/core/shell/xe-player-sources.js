@@ -877,6 +877,9 @@
 
   function focusAgendaEl(el) {
     if (!el) return false;
+    if (el.scrollIntoView) {
+      try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (_) {}
+    }
     if (typeof w.__xeFocus === "function") return w.__xeFocus(el);
     try { el.focus(); return true; } catch (_) { return false; }
   }
@@ -900,6 +903,7 @@
       idx = indexOfEl(agendaNav.filters, el);
       if (dir === "left") {
         if (idx > 0) focusAgendaEl(agendaNav.filters[idx - 1]);
+        else if (typeof w.__xeFocusLivePlayer === "function") w.__xeFocusLivePlayer();
         else if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
         return true;
       }
@@ -929,7 +933,8 @@
       return true;
     }
     if (dir === "left") {
-      if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
+      if (typeof w.__xeFocusLivePlayer === "function") w.__xeFocusLivePlayer();
+      else if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
       return true;
     }
     if (dir === "right") return true;
