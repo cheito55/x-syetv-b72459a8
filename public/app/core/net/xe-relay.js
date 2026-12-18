@@ -276,7 +276,13 @@
   }
   function requireMediaResponse(response) {
     var type = response && response.headers && response.headers.get("content-type") || "";
-    if (/text\/html/i.test(type)) throw new Error("El servidor devolvió una página web en lugar de vídeo.");
+    var isUpHtml = Boolean(response && response.headers && response.headers.get("X-Upstream-Html") === "1");
+    if (/text\/html/i.test(type) || isUpHtml) {
+      var err = new Error("El servidor devolvió una página web en lugar de vídeo.");
+      err.status = (response && Number(response.status)) || 502;
+      err.upstreamHtml = true;
+      throw err;
+    }
     return response;
   }
   function transcodeRequest(fetchFn, path, options) {
@@ -303,8 +309,18 @@
   }
 
   function isExpiredMedia(error) {
-    var status = Number(error && (error.status || error.code || (error.response && error.response.code) || (error.networkDetails && error.networkDetails.status)));
-    return status === 401 || status === 403 || status === 410;
+    if (!error) return false;
+    var status = Number(error.status || error.code || (error.response && error.response.code) || (error.networkDetails && error.networkDetails.status));
+    if (status === 401 || status === 403 || status === 410) return true;
+    if (error.upstreamHtml) return true;
+    var msg = String(error.message || "");
+    if (/p[aá]gina web en lugar de v[ií]deo|X-Upstream-Html/i.test(msg)) return true;
+    if (error.networkDetails && typeof error.networkDetails.getResponseHeader === "function") {
+      try {
+        if (error.networkDetails.getResponseHeader("X-Upstream-Html") === "1") return true;
+      } catch (_) {}
+    }
+    return false;
   }
 
   function recoverHls(state, hls, error, renew, fail) {
