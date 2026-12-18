@@ -1,37 +1,6 @@
 /* X-SyEtv HEVC Transmux Engine v2.0.19 */
 (function(w,d){'use strict';
-  var active=null, pendingStart=null, earlyPending=false, mediaClass=w.MediaSource||w.WebKitMediaSource;
-  function clearRenewTimer(s){
-    if(s&&s._renewTimer){clearTimeout(s._renewTimer);s._renewTimer=null;}
-  }
-  function scheduleProactiveRenew(s){
-    clearRenewTimer(s);
-    if(!s||s.ended||active!==s||!s.source)return;
-    var nowSec=Math.floor(Date.now()/1000);
-    var expSec=(s.session&&Number(s.session.expired))||0;
-    var delayMs=(expSec>nowSec+240)?Math.max(60000,Math.min((expSec-nowSec-180)*1000,12*60*1000)):(12*60*1000);
-    s._renewTimer=setTimeout(function(){
-      if(!s||s.ended||active!==s)return;
-      var renewFn=(s.source&&typeof s.source.renewSession==='function')
-        ? s.source.renewSession({forceRefresh:true})
-        : ((w.CactusDirect&&w.CactusDirect.connect&&s.source&&s.source.sessionOpts)
-            ? w.CactusDirect.connect().then(function(c){
-                if(c.stream&&typeof c.stream.clearSlbCache==='function')c.stream.clearSlbCache();
-                return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
-                  return c.stream.createCflSession('vod',s.source.sessionOpts,slb);
-                });
-              })
-            : null);
-      if(!renewFn){scheduleProactiveRenew(s);return;}
-      Promise.resolve(renewFn).then(function(newSess){
-        if(s.ended||active!==s)return;
-        if(newSess)s.session=newSess;
-        scheduleProactiveRenew(s);
-      },function(){
-        if(s&&!s.ended&&active===s)scheduleProactiveRenew(s);
-      });
-    },delayMs);
-  }
+  var active=null, mediaClass=w.MediaSource||w.WebKitMediaSource;
   function say(s,msg){
     s.phase=msg;
     if(s.label){
@@ -93,12 +62,9 @@
         })();
     return p.then(function(r){
       if(w.XuperRelay&&w.XuperRelay.syncClockFromHeaders)w.XuperRelay.syncClockFromHeaders(r.headers);
-      var upHtml=!!(r&&r.headers&&r.headers.get&&r.headers.get('X-Upstream-Html')==='1');
-      if(w.XuperRelay.isExpiredMedia({status:r.status,upstreamHtml:upHtml})){
+      if(w.XuperRelay.isExpiredMedia({status:r.status})){
         try{if(r.body)r.body.cancel();}catch(_){}
-        var mErr=w.XuperRelay.mediaError(r.status);
-        if(upHtml)mErr.upstreamHtml=true;
-        throw mErr;
+        throw w.XuperRelay.mediaError(r.status);
       }
       if(r.status!==206)throw Error('El CDN respondió HTTP '+r.status+'; se requiere HTTP 206');
       return r.arrayBuffer();
@@ -113,30 +79,15 @@
     }).catch(function(e){
       clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;
       if(s.ended)throw e;
-      var expiredOrNet=(w.XuperRelay.isExpiredMedia(e)||(attempt>=2&&s.source));
-      if(expiredOrNet&&s.source&&attempt<4){
+      if(w.XuperRelay.isExpiredMedia(e)){
         var nowHevc=Date.now();
-        if(!s._authRetryTs||(nowHevc-s._authRetryTs)>25000){s._authRetryTs=nowHevc;s._authRetryCount=0;}
-        s._authRetryCount=(s._authRetryCount||0)+1;
-        if(s._authRetryCount<=2){
-          var prevH=s.session&&s.session.host||'';
-          var pRenew=(typeof s.source.renewSession==='function')
-            ? s.source.renewSession({forceRefresh:true,excludeHost:prevH,preferAlternate:attempt>0})
-            : (s.source.sessionOpts ? w.CactusDirect.connect().then(function(c){
-                if(c.stream&&typeof c.stream.clearSlbCache==='function')c.stream.clearSlbCache();
-                return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
-                  if(s.ended)throw Error('Reproducción cancelada');
-                  return c.stream.createCflSession('vod',Object.assign({},s.source.sessionOpts,{excludeHost:prevH,preferAlternate:attempt>0}),slb);
-                });
-              }) : null);
-          if(pRenew){
-            return pRenew.then(function(newSess){
-              if(s.ended)throw Error('Reproducción cancelada');
-              if(newSess)s.session=newSess;
-              return request(s,num,attempt+1);
-            });
-          }
-        }
+        if((s._authRetryTs&&(nowHevc-s._authRetryTs)<20000)||!s.source||!s.source.sessionOpts)throw e;
+        s._authRetryTs=nowHevc;
+        return w.CactusDirect.connect().then(function(c){return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){
+          if(s.ended)throw Error('Reproducción cancelada');
+          s.session=c.stream.createCflSession('vod',s.source.sessionOpts,slb);
+          return request(s,num,attempt+1);
+        });});
       }
       if(attempt<3){
         return new Promise(function(r){setTimeout(r,500*(attempt+1));}).then(function(){
@@ -297,15 +248,9 @@
     };
     video.addEventListener('seeking',s.onSeeking);
     active=s;
-    if(pendingStart===s)pendingStart=null;
-    earlyPending=false;
-    scheduleProactiveRenew(s);
   }
   function dispose(preserveGenerated){
-    earlyPending=false;
-    if(pendingStart&&pendingStart!==active){pendingStart.ended=true;if(pendingStart.pending)try{pendingStart.pending.abort();}catch(_){}clearRenewTimer(pendingStart);pendingStart=null;}
-    var s=active;if(!s)return;
-    clearRenewTimer(s);if(w.CactusProgress)w.CactusProgress.suspend();active=null;s.ended=true;
+    var s=active;if(!s)return;if(w.CactusProgress)w.CactusProgress.suspend();active=null;s.ended=true;
     if(s.cancelStart)s.cancelStart();
     if(s.cancelResume)s.cancelResume();
     if(s.pending)try{s.pending.abort();}catch(e){}
@@ -501,27 +446,13 @@
               if(generation!==s.seekGeneration)return loop();
               console.warn('[CactusHEVC] Fallo al pedir segmento '+idx+':',e);
               segRetryCount++;
-              if(segRetryCount===2&&s.source&&typeof s.source.renewSession==='function'){
-                s.source.renewSession({forceRefresh:true,excludeHost:s.session&&s.session.host,preferAlternate:true}).then(function(ns){
-                  if(s.ended||active!==s||s.ms!==myMs)return;
-                  if(ns)s.session=ns;
-                  setTimeout(loop,400);
-                },function(){
-                  if(s.ended||active!==s||s.ms!==myMs)return;
-                  setTimeout(loop,1500);
-                });
-                return;
-              }
-              if(segRetryCount<5){
-                setTimeout(loop,Math.min(4000,800*segRetryCount));
+              if(segRetryCount<3){
+                setTimeout(loop,1000);
                 return;
               }
               segRetryCount=0;
-              if(idx+1<s.segments.length){
-                idx++;
-                return loop();
-              }
-              if(w.__onStreamError)w.__onStreamError(msg(e));
+              idx++;
+              return loop();
             });
           }
           loop();
@@ -547,7 +478,6 @@
       return legacyStart(player,info);
     }
     var s={segments:player.segments,session:player.session,source:player,legacyStart:legacyStart,subtitles:info&&info.subtitles||player.subtitles||[],pending:null,phase:'consultando segmento inicial',ended:false};
-    earlyPending=true;pendingStart=s;
     return request(s,0).then(function(data){
       if(!codeType(data)){
         if(isHttp&&!canHevcMse){player.transcodeH264=true;return legacyStart(player,info);}
@@ -564,15 +494,7 @@
         return legacyStart(player,info);
       }
       return beginMse(s,parsed,info);
-    }).catch(function(err){
-      // Clear the pending-start marker even when MSE initialization itself throws.
-      if(active===s)dispose(true);
-      else{
-        if(pendingStart===s){pendingStart=null;earlyPending=false;}
-        clearRenewTimer(s);
-      }
-      throw err;
     });
   }
-  w.CactusHEVC={start:start,stop:dispose,isActive:function(){return !!(earlyPending||(active&&!active.ended));},segmentAt:segmentAt,version:'1.4.2'};
+  w.CactusHEVC={start:start,stop:dispose,isActive:function(){return !!active&&!active.ended;},segmentAt:segmentAt,version:'1.4.1'};
 })(window,document);
