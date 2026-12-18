@@ -564,15 +564,7 @@
         return legacyStart(player,info);
       }
       return beginMse(s,parsed,info);
-    }).catch(function(err){
-      // Clear the pending-start marker even when MSE initialization itself throws.
-      if(active===s)dispose(true);
-      else{
-        if(pendingStart===s){pendingStart=null;earlyPending=false;}
-        clearRenewTimer(s);
-      }
-      throw err;
-    });
+    },function(err){if(pendingStart===s){pendingStart=null;earlyPending=false;}throw err;});
   }
-  w.CactusHEVC={start:start,stop:dispose,isActive:function(){return !!(earlyPending||(active&&!active.ended));},segmentAt:segmentAt,version:'1.4.3-safe'};
+  w.CactusHEVC={start:start,stop:dispose,isActive:function(){return !!(earlyPending||(active&&!active.ended));},segmentAt:segmentAt,version:'1.4.2'};
 })(window,document);
