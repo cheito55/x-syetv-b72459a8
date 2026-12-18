@@ -945,26 +945,72 @@ div, section, span { outline: none; }
 .detail-more {
   position: absolute;
   right: 0; bottom: 0;
-  z-index: 3;
-  font-size: 28px;
-  line-height: 36px;
-  color: #38bdf8;
-  background: #000000;
-  padding-left: 4px;
+  z-index: 4;
+  font-size: 24px;
+  line-height: 34px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.18);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  border-radius: 8px;
+  padding: 1px 12px;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
 }
-/* Expanded synopsis: the APK grows the clickable TextView in place; here it
-   overlays the button row so the layout below is not pushed off-screen. */
-#screen-detail.is-synopsis-open .detail-left { z-index: 6; }
+.detail-more.is-focused,
+.detail-more:focus {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #e0f2fe !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.65), 0 6px 18px rgba(14, 165, 233, 0.5) !important;
+}
+/* Expanded synopsis: clean readable floating card with dedicated footer for "Menos". */
+#screen-detail.is-synopsis-open .detail-left { z-index: 14; }
+#screen-detail.is-synopsis-open .detail-buttons {
+  opacity: 0.14;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
 #screen-detail.is-synopsis-open .detail-synopsis {
   position: absolute;
-  left: 0; top: 339px;
-  width: 806px;
+  left: 0; top: 326px;
+  width: 820px;
   height: auto;
-  max-height: 300px;
-  padding-bottom: 8px;
-  background: #000000;
+  max-height: 296px;
+  padding: 16px 20px 56px;
+  box-sizing: border-box;
+  background: linear-gradient(160deg, rgba(10, 18, 44, 0.98), rgba(6, 11, 28, 0.98));
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  border-radius: 14px;
+  box-shadow: 0 20px 48px rgba(2, 6, 23, 0.92);
+  overflow: hidden;
 }
-#screen-detail.is-synopsis-open .detail-synopsis .text { max-height: none; }
+#screen-detail.is-synopsis-open .detail-synopsis .label {
+  position: static;
+  display: inline;
+  color: #7dd3fc;
+  font-size: 25px;
+  line-height: 36px;
+  margin-right: 6px;
+}
+#screen-detail.is-synopsis-open .detail-synopsis .text {
+  display: block;
+  max-height: 204px;
+  overflow-y: auto;
+  text-indent: 0;
+  padding-right: 6px !important;
+  font-size: 25px;
+  line-height: 1.44;
+  color: #f1f5f9;
+}
+#screen-detail.is-synopsis-open .detail-synopsis .detail-more {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  padding: 2px 16px !important;
+  border-radius: 8px !important;
+}
 
 /* mPlayerWindow : 765px x 430px, top 50px, right 80px */
 .detail-player {
@@ -11134,15 +11180,23 @@ html:not(.xe-mobile) #detail-buttons .detail-btn .detail-btn-icon svg {
   width: 100% !important;
   height: 100% !important;
 }
-html:not(.xe-mobile) .detail-synopsis .text {
-  padding-right: 76px !important;
+html:not(.xe-mobile) #screen-detail:not(.is-synopsis-open) .detail-synopsis .text {
+  padding-right: 88px !important;
   box-sizing: border-box !important;
 }
 html:not(.xe-mobile) .detail-more {
-  background: rgba(16, 21, 34, 0.94) !important;
-  color: var(--xe-m-accent-hi) !important;
-  padding: 0 8px !important;
-  border-radius: 6px !important;
+  background: rgba(14, 165, 233, 0.2) !important;
+  color: #7dd3fc !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.48) !important;
+  padding: 1px 12px !important;
+  border-radius: 8px !important;
+}
+html:not(.xe-mobile) .detail-more.is-focused,
+html:not(.xe-mobile) .detail-more:focus {
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #e0f2fe !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.65), 0 6px 18px rgba(14, 165, 233, 0.5) !important;
 }
 
 /* Reproductor VOD en TV: ocultar barra superior duplicada y ubicar Volver + Ajustes bajo la seekbar. */
@@ -11905,12 +11959,30 @@ html.xe-device-tv #screen-home .live-info .live-fullscreen svg {
   width: 22px !important;
   height: 22px !important;
 }
+html.xe-device-tv #screen-home .live-info,
+html.xe-device-pc #screen-home .live-info {
+  z-index: 25 !important;
+}
 html.xe-device-tv #screen-home .live-info .live-sources-btn {
   left: auto !important;
   right: 12px !important;
-  bottom: 54px !important;
-  width: 36px !important;
-  height: 36px !important;
+  bottom: 56px !important;
+  width: 42px !important;
+  height: 42px !important;
+  z-index: 30 !important;
+  pointer-events: auto !important;
+}
+html.xe-device-tv #screen-home .live-info .live-sources-btn.is-focused,
+html.xe-device-tv #screen-home .live-info .live-sources-btn:focus,
+html.xe-device-pc #screen-home .live-info .live-sources-btn.is-focused,
+html.xe-device-pc #screen-home .live-info .live-sources-btn:focus {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 2px !important;
+  background: #0284c7 !important;
+  color: #ffffff !important;
+  border-color: #e0f2fe !important;
+  transform: scale(1.12) !important;
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.55), 0 4px 18px rgba(14, 165, 233, 0.6) !important;
 }
 html.xe-device-tv #screen-home .live-info .live-sources-btn svg {
   width: 19px !important;
@@ -13286,11 +13358,18 @@ html.xe-mobile .live-main.live-controls-hidden .live-channel {
   font-weight: 600;
   cursor: pointer;
 }
-.xe-agenda-filter.is-active,
-.xe-agenda-filter.is-focused {
-  background: #2563eb;
-  border-color: #60a5fa;
-  color: #ffffff;
+.xe-agenda-filter.is-active {
+  background: rgba(37, 99, 235, 0.36);
+  border-color: rgba(96, 165, 250, 0.65);
+  color: #e2e8f0;
+}
+.xe-agenda-filter.is-focused,
+.xe-agenda-filter:focus {
+  background: #0284c7 !important;
+  border: 2px solid #ffffff !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55) !important;
+  outline: none !important;
 }
 .xe-agenda-items {
   display: flex;
@@ -14007,12 +14086,34 @@ html.xe-device-tv .xe-yt-frame.xe-agenda-frame { pointer-events: auto; }
 .xe-agenda-card .xe-agenda-match { font-size: 16px; line-height: 1.2; }
 .xe-agenda-card .xe-agenda-time { min-width: 58px; flex-shrink: 0; }
 .xe-agenda-card.is-focused,
-.xe-agenda-card:focus { background: #2563eb; border-color: #93c5fd; outline: none; }
+.xe-agenda-card:focus,
+html.xe-device-tv .xe-list-agenda .xe-agenda-card.is-focused,
+html.xe-device-pc .xe-list-agenda .xe-agenda-card.is-focused {
+  background: linear-gradient(90deg, rgba(14, 165, 233, 0.92), rgba(37, 99, 235, 0.85)) !important;
+  border: 2px solid #e0f2fe !important;
+  box-shadow: inset 5px 0 0 #ffffff, 0 0 18px rgba(56, 189, 248, 0.5) !important;
+  color: #ffffff !important;
+  outline: none !important;
+}
+.xe-agenda-card.is-focused .xe-agenda-time,
+.xe-agenda-card:focus .xe-agenda-time { color: #ffffff !important; }
 .xe-agenda-card.is-focused .xe-agenda-comp,
-.xe-agenda-card:focus .xe-agenda-comp { color: #dbeafe; }
+.xe-agenda-card:focus .xe-agenda-comp { color: #e0f2fe !important; }
 .xe-agenda-filter.is-focused,
-.xe-agenda-filter:focus { background: #2563eb; border-color: #93c5fd; color: #ffffff; outline: none; }
-.xe-agenda-filter.is-active:not(.is-focused) { background: rgba(37, 99, 235, 0.55); border-color: #60a5fa; color: #ffffff; }
+.xe-agenda-filter:focus,
+html.xe-device-tv .xe-list-agenda .xe-agenda-filter.is-focused,
+html.xe-device-pc .xe-list-agenda .xe-agenda-filter.is-focused {
+  background: #0284c7 !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55) !important;
+  color: #ffffff !important;
+  outline: none !important;
+}
+.xe-agenda-filter.is-active:not(.is-focused) {
+  background: rgba(37, 99, 235, 0.36) !important;
+  border-color: rgba(96, 165, 250, 0.65) !important;
+  color: #e2e8f0 !important;
+}
 html.xe-device-tv .xe-list-agenda .xe-agenda-card,
 html.xe-device-pc .xe-list-agenda .xe-agenda-card { padding: 10px 12px; }
 .xe-agenda-overlay .xe-agenda-card { max-width: 900px; }
