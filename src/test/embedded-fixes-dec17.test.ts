@@ -56,4 +56,18 @@ describe("Regresiones 17-18/12: VOD, Sinopsis, Agenda TV y Continuidad sin corte
     expect(bridge).toContain("hasTouch && Math.min(sw, sh) <= 640");
     expect(hevc).toContain("earlyPending");
   });
+
+  it("7. xe-relay reenvía User-Agent/Referer/Origin en h_ua/h_ref/h_org para wrapMediaRequest y streamUrl", () => {
+    expect(relay).toContain("function appendProxyHeaderParams(");
+    expect(relay).toContain('getHeaderCI(hdrs, "user-agent")');
+    expect(relay).toContain('"&h_ua=" + encodeURIComponent(ua)');
+  });
+
+  it("8. Grilla OK.ru en TV y móvil usa minmax(0, 1fr) y .ws-cell min-width: 0 para carátulas uniformes", () => {
+    expect(theme).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
+    expect(theme).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
+    expect(theme).toContain("#screen-websearch .ws-cell { min-width: 0; width: 100%;");
+  });
 });
+
+
