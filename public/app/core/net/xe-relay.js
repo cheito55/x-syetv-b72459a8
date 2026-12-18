@@ -100,6 +100,37 @@
     return out;
   }
 
+  function getHeaderCI(hdrs, target) {
+    if (!hdrs) return "";
+    var low = String(target || "").toLowerCase();
+    var k;
+    for (k in hdrs) {
+      if (Object.prototype.hasOwnProperty.call(hdrs, k) && String(k).toLowerCase() === low) {
+        return hdrs[k] == null ? "" : String(hdrs[k]);
+      }
+    }
+    return "";
+  }
+
+  function appendProxyHeaderParams(baseUrl, req) {
+    if (!req) return baseUrl;
+    var out = String(baseUrl || "");
+    var hdrs = req.headers || null;
+    var ref = req.referer || getHeaderCI(hdrs, "referer");
+    var org = req.origin || getHeaderCI(hdrs, "origin");
+    var ua = req.userAgent || getHeaderCI(hdrs, "user-agent");
+    if (ref && /^https?:\/\//i.test(ref) && out.indexOf("&h_ref=") === -1 && out.indexOf("?h_ref=") === -1) {
+      out += (out.indexOf("?") === -1 ? "?" : "&") + "h_ref=" + encodeURIComponent(ref);
+    }
+    if (org && /^https?:\/\//i.test(org) && out.indexOf("&h_org=") === -1 && out.indexOf("?h_org=") === -1) {
+      out += (out.indexOf("?") === -1 ? "?" : "&") + "h_org=" + encodeURIComponent(org);
+    }
+    if (ua && !/[^\x20-\x7e]/.test(ua) && out.indexOf("&h_ua=") === -1 && out.indexOf("?h_ua=") === -1) {
+      out += (out.indexOf("?") === -1 ? "?" : "&") + "h_ua=" + encodeURIComponent(ua);
+    }
+    return out;
+  }
+
   function syncClockFromHeaders(headers) {
     if (!headers || typeof headers.get !== "function") return;
     var st = headers.get("x-server-time") || headers.get("X-Server-Time");
@@ -165,8 +196,9 @@
     if (!p) return req;
     var route = kind === "sub" ? "/sub" : "/stream";
     var merged = cleanClientHeaders(req.headers);
+    var url = appendProxyHeaderParams(base + route + "?url=" + encodeURIComponent(req.url), req);
     return {
-      url: base + route + "?url=" + encodeURIComponent(req.url),
+      url: url,
       headers: merged,
       relayed: true
     };
@@ -263,11 +295,7 @@
     if (!req || !req.url) return "";
     var base = relayBase(), p = parseHostAndPath(req.url);
     if (!base || !p || isLocalOrRelay(req.url)) return req.url;
-    var out = base + "/stream?url=" + encodeURIComponent(req.url);
-    if (req.referer) out += "&h_ref=" + encodeURIComponent(req.referer);
-    if (req.origin) out += "&h_org=" + encodeURIComponent(req.origin);
-    if (req.userAgent) out += "&h_ua=" + encodeURIComponent(req.userAgent);
-    return out;
+    return appendProxyHeaderParams(base + "/stream?url=" + encodeURIComponent(req.url), req);
   }
 
   function transcodeBase() {
