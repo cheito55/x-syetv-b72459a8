@@ -75,7 +75,10 @@
     chunks.forEach(function(c){
       if(!pending)pending={start:c.start,end:c.end,duration:0};
       pending.end=c.end;pending.duration+=c.duration;
-      if(pending.duration>=6){grouped.push(pending);pending=null;}
+      /* Arranque rápido: el primer bloque se baja y remuxa entero antes del primer cuadro, así que va corto
+         (~2,5 s), el segundo ~4 s y el resto ~6 s. Los cortes siempre caen en límites del índice IDXG. */
+      var target=grouped.length===0?2.5:(grouped.length===1?4:6);
+      if(pending.duration>=target){grouped.push(pending);pending=null;}
     });
     if(pending){if(grouped.length && pending.duration<3){var last=grouped[grouped.length-1];last.end=pending.end;last.duration+=pending.duration;} else grouped.push(pending);}
     if(!grouped.length)throw Error('El índice IDXG no contiene segmentos.');
