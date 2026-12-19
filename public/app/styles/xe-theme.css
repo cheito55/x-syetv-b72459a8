@@ -14219,7 +14219,7 @@ html.xe-device-pc .xe-list-agenda .xe-agenda-empty { font-size: 20px; }
    TV y PC: diálogo "Ajuste de reproducir" con letras más grandes (se lee a ~3 m).
    El móvil no cambia (usa sus propias reglas html.xe-mobile).
    ============================================================================= */
-html.xe-device-tv .dialog-playsettings-box { width: 1280px !important; max-width: 96vw !important; max-height: 1000px !important; }
+html.xe-device-tv .dialog-playsettings-box { width: 1680px !important; max-width: none !important; max-height: 1000px !important; }
 html.xe-device-tv .dps-header { height: 68px !important; line-height: 68px !important; font-size: 30px !important; }
 html.xe-device-tv .dps-body { padding: 20px 32px 14px !important; }
 html.xe-device-tv .dps-row,
@@ -14244,7 +14244,7 @@ html.xe-device-tv .dps-switch .dps-switch-dot { width: 32px !important; height: 
 html.xe-device-tv .dps-switch .dps-switch-text { font-size: 17px !important; line-height: 44px !important; }
 html.xe-device-tv .dps-footer { height: 78px !important; padding: 10px 0 14px !important; }
 html.xe-device-tv .dps-exit-btn { width: 300px !important; height: 54px !important; font-size: 24px !important; }
-html.xe-device-pc .dialog-playsettings-box { width: 1280px !important; max-width: 96vw !important; max-height: 1000px !important; }
+html.xe-device-pc .dialog-playsettings-box { width: 1680px !important; max-width: none !important; max-height: 1000px !important; }
 html.xe-device-pc .dps-header { height: 68px !important; line-height: 68px !important; font-size: 30px !important; }
 html.xe-device-pc .dps-body { padding: 20px 32px 14px !important; }
 html.xe-device-pc .dps-row,
@@ -14317,6 +14317,6 @@ html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb
 }
 html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn.ptb-max span { display: none !important; }
 html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn.ptb-max svg { width: 15px !important; height: 15px !important; }
-/* Si hay barra de información abajo (canal o VOD), los botones quedan justo encima. */
-html.xe-mobile-landscape-rot #screen-player:not(.is-mini):has(.player-infobar.is-active) .player-touch-bar { bottom: 80px !important; }
-html.xe-mobile-landscape-rot #screen-player:not(.is-mini):has(.player-vod-infobar.is-active) .player-touch-bar { bottom: 118px !important; }
+/* Los botones quedan en la fila inferior; la barra de información (canal o VOD) se sube encima. */
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-infobar,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-vod-infobar { bottom: 46px !important; }
