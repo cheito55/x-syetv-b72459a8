@@ -599,7 +599,7 @@
     var b = ensureBox();
     if (!b) return;
     if (!enabled() || !lines.length) { b.style.display = "none"; return; }
-    b.textContent = "Tiempos de arranque\n" + lines.slice(0, 18).join("\n");
+    b.textContent = "Tiempos de arranque (build 1219h)\n" + lines.slice(0, 18).join("\n");
     b.style.display = "block";
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(function () { if (box) box.style.display = "none"; }, 15000);
@@ -614,7 +614,7 @@
       if (msg === "\u25B6 reproduciendo") { if (played) return; played = true; }
       lastAt = Date.now();
       if (/^motor: convirtiendo segmento/.test(msg) && ++nConv > 3) return;
-      if (/^relay /.test(msg) && ++nRelay > 4) return;
+      if (/^relay /.test(msg) && ++nRelay > 6) return;
       var ms = String(Date.now() - t0);
       while (ms.length < 5) ms = " " + ms;
       lines.push(ms + " ms  " + String(msg).slice(0, 90));

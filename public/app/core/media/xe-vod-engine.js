@@ -224,8 +224,9 @@
                ambas esperas se solapen y el bloque 0 llegue ya con el archivo caliente. */
             try{
               var warmReq=session.mediaRequest('bytes=0-65535'),tWarm=Date.now();
-              httpRequest(warmReq,true,false).then(function(){tm('CDN calentado en '+(Date.now()-tWarm)+' ms');},function(){});
-            }catch(_){}
+              tm('calentando CDN (Range 0-64 KB)');
+              httpRequest(warmReq,true,false).then(function(){tm('CDN calentado en '+(Date.now()-tWarm)+' ms');},function(e){tm('calentamiento falló: '+(e&&e.message||e));});
+            }catch(e){tm('calentamiento no iniciado: '+(e&&e.message||e));}
             return httpRequest(session.idxgRequest(),true,false).then(function(index){
               tm('índice IDXG');
               var total = null;
