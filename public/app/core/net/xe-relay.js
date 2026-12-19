@@ -5,10 +5,35 @@
   var cfg = isNode ? require("./xe-env.js") : (root.XuperConfig || {});
   var _clockOffsetMs = 0;
   var _portalBlocked = false;
+  /* Recuerda entre arranques qué rutas "directas" no funcionan en este dispositivo, para no volver a
+     pagar el timeout de prueba (3,5-4,5 s) en cada inicio ni en cada película. Vigencia: 3 h. */
+  var BLOCK_TTL_MS = 3 * 60 * 60 * 1000;
+  var LS_PORTAL_KEY = "xe_portal_blocked_ts";
+  var LS_STREAM_KEY = "xe_blocked_stream_hosts";
+  function lsGet(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (_) { return null; } }
+  function lsSet(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (_) {} }
+  function loadStreamBlocks() {
+    var out = Object.create(null), raw = lsGet(LS_STREAM_KEY), now = Date.now();
+    if (!raw) return out;
+    try {
+      var obj = JSON.parse(raw);
+      for (var h in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, h) && now - Number(obj[h]) < BLOCK_TTL_MS) out[h] = Number(obj[h]);
+      }
+    } catch (_) {}
+    return out;
+  }
+  function saveStreamBlocks(map) {
+    try { lsSet(LS_STREAM_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+  try {
+    var _pts = Number(lsGet(LS_PORTAL_KEY) || 0);
+    if (_pts && Date.now() - _pts < BLOCK_TTL_MS) _portalBlocked = true;
+  } catch (_) {}
   var _blockedImgHosts = Object.create(null);
   _blockedImgHosts["dio3ka.lpsyujwj.xyz"] = true;
   _blockedImgHosts["static.wikia.nocookie.net"] = true;
-  var _blockedStreamHosts = Object.create(null);
+  var _blockedStreamHosts = loadStreamBlocks();
 
   function extractHost(rawUrl) {
     var m = /^https?:\/\/([^\/:?#]+)/i.exec(String(rawUrl || ""));
@@ -16,7 +41,7 @@
   }
 
   function isPortalBlocked() { return _portalBlocked; }
-  function markPortalBlocked() { _portalBlocked = true; }
+  function markPortalBlocked() { _portalBlocked = true; lsSet(LS_PORTAL_KEY, String(Date.now())); }
 
   function isImgHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
@@ -33,7 +58,7 @@
   }
   function markStreamHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
-    if (h) _blockedStreamHosts[h] = true;
+    if (h) { _blockedStreamHosts[h] = Date.now(); saveStreamBlocks(_blockedStreamHosts); }
   }
 
   function md5Hex(input) {
@@ -456,7 +481,7 @@
       probeTimer = setTimeout(function () {
         probeTimedOut = true;
         try { probeCtrl.abort(); } catch (_) {}
-      }, 4500);
+      }, 2200);
     }
     function cleanupProbe() {
       if (probeTimer) { clearTimeout(probeTimer); probeTimer = null; }
