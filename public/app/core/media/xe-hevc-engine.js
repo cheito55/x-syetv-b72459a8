@@ -32,6 +32,7 @@
       });
     },delayMs);
   }
+  try{if(localStorage.getItem('xe_no_hevc_mse')==='1')w.__browserNoHevcMse=true;}catch(_){}
   function say(s,msg){
     s.phase=msg;
     if(s.label){
@@ -337,7 +338,7 @@
     if(!mediaClass || !mediaClass.isTypeSupported || !mediaClass.isTypeSupported(vMime)) {
       if (s.legacyStart && s.source && typeof w !== 'undefined' && w.location && /^https?:$/i.test(w.location.protocol)) {
         console.warn('[CactusHEVC] MSE no admite ' + video.codec + ', activando adaptador H.264 universal...');
-        w.__browserNoHevcMse = true;
+        w.__browserNoHevcMse = true;try{localStorage.setItem('xe_no_hevc_mse','1');}catch(_){}
         s.source.transcodeH264 = true;
         dispose(true);
         return s.legacyStart(s.source, info);
@@ -543,13 +544,18 @@
       mediaClass.isTypeSupported('video/mp4; codecs="hvc1.1.6.L120.90"')||
       mediaClass.isTypeSupported('video/mp4; codecs="hev1.1.6.L93.90"')
     ));
-    if(isHttp&&!canHevcMse&&(w.__browserNoHevcMse||/^(h265|hevc)$/i.test(String(player.encodeFormat||'')))){
-      w.__browserNoHevcMse=true;
+    var fmt=String(player.encodeFormat||'').trim();
+    if(/^(h264|avc1?)$/i.test(fmt)&&!player.transcodeH264&&w.Hls&&w.Hls.isSupported()){
+      return legacyStart(player,info);
+    }
+    var noHevc=!!(isHttp&&!canHevcMse&&(w.__browserNoHevcMse||/^(h265|hevc)$/i.test(fmt)));
+    if(noHevc){
+      w.__browserNoHevcMse=true;try{localStorage.setItem('xe_no_hevc_mse','1');}catch(_){}
       player.transcodeH264=true;
       return legacyStart(player,info);
     }
     if(!w.CactusFmp4 || !mediaClass){
-      if(isHttp&&!canHevcMse)player.transcodeH264=true;
+      if(noHevc)player.transcodeH264=true;
       return legacyStart(player,info);
     }
     var s={segments:player.segments,session:player.session,source:player,legacyStart:legacyStart,subtitles:info&&info.subtitles||player.subtitles||[],pending:null,phase:'consultando segmento inicial',ended:false};

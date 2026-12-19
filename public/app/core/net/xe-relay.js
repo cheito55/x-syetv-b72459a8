@@ -5,43 +5,44 @@
   var cfg = isNode ? require("./xe-env.js") : (root.XuperConfig || {});
   var _clockOffsetMs = 0;
   var _portalBlocked = false;
-  /* Recuerda entre arranques qué rutas "directas" no funcionan en este dispositivo, para no volver a
-     pagar el timeout de prueba (3,5-4,5 s) en cada inicio ni en cada película. Vigencia: 3 h. */
-  var BLOCK_TTL_MS = 3 * 60 * 60 * 1000;
-  var LS_PORTAL_KEY = "xe_portal_blocked_ts";
-  var LS_STREAM_KEY = "xe_blocked_stream_hosts";
-  function lsGet(k) { try { return root.localStorage ? root.localStorage.getItem(k) : null; } catch (_) { return null; } }
-  function lsSet(k, v) { try { if (root.localStorage) root.localStorage.setItem(k, v); } catch (_) {} }
-  function loadStreamBlocks() {
-    var out = Object.create(null), raw = lsGet(LS_STREAM_KEY), now = Date.now();
-    if (!raw) return out;
-    try {
-      var obj = JSON.parse(raw);
-      for (var h in obj) {
-        if (Object.prototype.hasOwnProperty.call(obj, h) && now - Number(obj[h]) < BLOCK_TTL_MS) out[h] = Number(obj[h]);
-      }
-    } catch (_) {}
-    return out;
-  }
-  function saveStreamBlocks(map) {
-    try { lsSet(LS_STREAM_KEY, JSON.stringify(map)); } catch (_) {}
-  }
-  try {
-    var _pts = Number(lsGet(LS_PORTAL_KEY) || 0);
-    if (_pts && Date.now() - _pts < BLOCK_TTL_MS) _portalBlocked = true;
-  } catch (_) {}
   var _blockedImgHosts = Object.create(null);
   _blockedImgHosts["dio3ka.lpsyujwj.xyz"] = true;
   _blockedImgHosts["static.wikia.nocookie.net"] = true;
-  var _blockedStreamHosts = loadStreamBlocks();
+  var _blockedStreamHosts = Object.create(null);
 
   function extractHost(rawUrl) {
     var m = /^https?:\/\/([^\/:?#]+)/i.exec(String(rawUrl || ""));
     return m ? m[1].toLowerCase() : "";
   }
 
-  function isPortalBlocked() { return _portalBlocked; }
-  function markPortalBlocked() { _portalBlocked = true; lsSet(LS_PORTAL_KEY, String(Date.now())); }
+  var BLOCK_TTL_MS = 20 * 60 * 1000;
+  function readBlockedStore(key) {
+    try {
+      if (typeof localStorage === "undefined") return null;
+      var raw = localStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (_) { return null; }
+  }
+  function writeBlockedStore(key, val) {
+    try {
+      if (typeof localStorage !== "undefined") localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function isPortalBlocked() {
+    if (_portalBlocked) return true;
+    var rec = readBlockedStore("xuper.portal_blocked");
+    if (rec && rec.ts && (Date.now() - Number(rec.ts)) < BLOCK_TTL_MS) {
+      _portalBlocked = true;
+      return true;
+    }
+    return false;
+  }
+  function markPortalBlocked() {
+    _portalBlocked = true;
+    writeBlockedStore("xuper.portal_blocked", { ts: Date.now() });
+  }
 
   function isImgHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
@@ -54,11 +55,26 @@
 
   function isStreamHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
-    return !!(h && _blockedStreamHosts[h]);
+    if (!h) return false;
+    if (_blockedStreamHosts[h]) return true;
+    var map = readBlockedStore("xuper.stream_blocked_hosts");
+    if (map && map[h] && (Date.now() - Number(map[h])) < BLOCK_TTL_MS) {
+      _blockedStreamHosts[h] = true;
+      return true;
+    }
+    return false;
   }
   function markStreamHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
-    if (h) { _blockedStreamHosts[h] = Date.now(); saveStreamBlocks(_blockedStreamHosts); }
+    if (!h) return;
+    _blockedStreamHosts[h] = true;
+    var map = readBlockedStore("xuper.stream_blocked_hosts") || {};
+    var now = Date.now(), cleaned = {}, k;
+    for (k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k) && (now - Number(map[k])) < BLOCK_TTL_MS) cleaned[k] = map[k];
+    }
+    cleaned[h] = now;
+    writeBlockedStore("xuper.stream_blocked_hosts", cleaned);
   }
 
   function md5Hex(input) {
@@ -468,6 +484,11 @@
     if (isStreamHostBlocked(req.url)) {
       return doRelay();
     }
+    var isHttpsPage = typeof window !== "undefined" && window.location && /^https:$/i.test(window.location.protocol);
+    if (isHttpsPage && /^http:\/\//i.test(String(req.url || ""))) {
+      markStreamHostBlocked(req.url);
+      return doRelay();
+    }
     var directHdrs = Object.assign({}, cleanClientHeaders(req.headers), cleanClientHeaders(fetchOpts.headers));
     var probeCtrl = typeof AbortController === "function" ? new AbortController() : null;
     var probeTimedOut = false;
@@ -481,7 +502,7 @@
       probeTimer = setTimeout(function () {
         probeTimedOut = true;
         try { probeCtrl.abort(); } catch (_) {}
-      }, 2200);
+      }, 1800);
     }
     function cleanupProbe() {
       if (probeTimer) { clearTimeout(probeTimer); probeTimer = null; }

@@ -274,7 +274,7 @@
         // En navegador con Worker disponible el intento directo suele fallar por CORS/región:
         // se acota (2 hosts, 4 s) para no retrasar el arranque en frío antes del Pool.
         var fastDirect = !!(isBrowserHttp && hasRelay);
-        chain = runMode(false, fastDirect ? 2 : 0, fastDirect ? 4000 : 8000).catch(function (directErr) {
+        chain = runMode(false, fastDirect ? 1 : 0, fastDirect ? 2200 : 8000).catch(function (directErr) {
           self.debug && console.warn("[xe-net] Activación directa falló (" + (directErr && directErr.message) + "). Intentando Worker/puente...");
           if (directErr && String(directErr.code || "") === "portal100024") return trySessionPool(directErr);
           // NO marcamos portalBlocked aquí: el fallo de activación no debe
@@ -293,8 +293,8 @@
       } else if (portalAlreadyBlocked) {
         chain = runMode(true);
       } else {
-        // Resto de endpoints: directo primero, Worker si falla
-        chain = runMode(false, 2, 3500).catch(function (directErr) {
+        // Resto de endpoints: directo primero (1 host rápido en navegador), Worker si falla
+        chain = runMode(false, isBrowserHttp ? 1 : 2, isBrowserHttp ? 2000 : 3500).catch(function (directErr) {
           self.debug && console.warn("[xe-net] Ruta directa fallida en " + endpoint + " (" + directErr.message + "), usando Worker...");
           if (relay && relay.markPortalBlocked) relay.markPortalBlocked();
           return runMode(true);

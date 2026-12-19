@@ -180,7 +180,10 @@
       if(!c.stream || typeof fnSign !== 'function') throw Error('Falta el módulo de transporte original.');
       w.signO3 = fnSign;
       if(forceSlb && typeof c.stream.clearSlbCache === 'function') c.stream.clearSlbCache();
-      return columnOptions(c,item).then(function(o){return c.stream.startPlayVOD(item.contentId,o);}).then(function(meta){
+      var slbPrefetch = c.stream.getSlbInfo({forceRefresh:forceSlb}).catch(function(){ return null; });
+      var vodMetaProm = columnOptions(c,item).then(function(o){return c.stream.startPlayVOD(item.contentId,o);});
+      return Promise.all([vodMetaProm, slbPrefetch]).then(function(pair){
+        var meta = pair[0], prefetchedSlb = pair[1];
         var targetRes=getSelectedVodResolution();
         var m=movieFrom(meta,targetRes);
         var license=(m.licenseList.find(function(e){return e.tag==='free';})||m.licenseList[0]).license;
@@ -191,7 +194,8 @@
         var subs=w.CactusTracks?w.CactusTracks.collectSelected(meta,m,item):[];
         var sessExtra = {mediaCode:code,license:license,container:container,excludeHost:excludeHost,preferAlternate:preferAlt};
         if(container==='mp4'){
-          return c.stream.getSlbInfo({forceRefresh:forceSlb}).then(function(slb){
+          var mp4SlbProm = prefetchedSlb ? Promise.resolve(prefetchedSlb) : c.stream.getSlbInfo({forceRefresh:forceSlb});
+          return mp4SlbProm.then(function(slb){
             var mp4Opts = {mediaCode:code,license:license,container:'mp4',excludeHost:excludeHost,preferAlternate:preferAlt};
             var session=c.stream.createCflSession('vod',mp4Opts,slb);
             var req=session.mediaRequest('bytes=0-');
@@ -205,7 +209,8 @@
           });
         }
         function buildAndFetchIdxg(forceFlag) {
-          return c.stream.getSlbInfo({forceRefresh:!!(forceFlag || forceSlb)}).then(function(slb){
+          var slbProm = (!forceFlag && prefetchedSlb) ? Promise.resolve(prefetchedSlb) : c.stream.getSlbInfo({forceRefresh:!!(forceFlag || forceSlb)});
+          return slbProm.then(function(slb){
             var session=c.stream.createCflSession('vod',sessExtra,slb);
             return httpRequest(session.idxgRequest(),true,false).then(function(index){
               var total = null;
@@ -232,7 +237,7 @@
             });
           });
         }
-        return buildAndFetchIdxg(forceSlb).catch(function(){
+        return buildAndFetchIdxg(false).catch(function(){
           return buildAndFetchIdxg(true);
         });
       });
