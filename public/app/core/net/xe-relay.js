@@ -572,7 +572,7 @@
 
 /* Panel en pantalla con los tiempos de arranque de una película (diagnóstico).
    Aparece al preparar un video y se oculta solo ~15 s después de la última línea.
-   Desactivar: abrir la webapp con ?xedebug=0 (reactivar con ?xedebug=1) o pulsar la tecla 9 tres veces seguidas. */
+   Apagado por defecto. Activar: abrir la webapp con ?xedebug=1 (desactivar con ?xedebug=0) o pulsar la tecla 9 tres veces seguidas. */
 (function (root) {
   "use strict";
   if (typeof document === "undefined" || !root || root.XeTiming) return;
@@ -581,9 +581,9 @@
   function lsSet(k, v) { try { root.localStorage.setItem(k, v); } catch (_) {} }
   try {
     var m = /[?&]xedebug=([01])/.exec(String(root.location && root.location.search || ""));
-    if (m) lsSet("xe_timing_panel", m[1]);
+    if (m) lsSet("xe_timing_panel_on", m[1]);
   } catch (_) {}
-  function enabled() { return lsGet("xe_timing_panel") !== "0"; }
+  function enabled() { return lsGet("xe_timing_panel_on") === "1"; }
   function ensureBox() {
     if (box && box.parentNode) return box;
     if (!document.body) return null;
@@ -632,7 +632,7 @@
         nines.push(now);
         if (nines.length >= 3) {
           nines = [];
-          lsSet("xe_timing_panel", enabled() ? "0" : "1");
+          lsSet("xe_timing_panel_on", enabled() ? "0" : "1");
           if (!enabled() && box) box.style.display = "none";
         }
       } else { nines = []; }
