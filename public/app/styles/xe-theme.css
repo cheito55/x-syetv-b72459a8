@@ -14333,3 +14333,64 @@ html.xe-mobile-landscape-rot #screen-player.is-vod:not(.is-mini) .player-touch-b
   bottom: 13px !important;
   z-index: 900 !important;
 }
+
+/* =============================================================================
+   Móvil maximizado girado (xe-mobile-landscape-rot): paneles que viven fuera de
+   #screen-player (ajustes, fuentes) y selector de canales.
+   El reproductor se gira con transform; estos paneles están en <body>, así que
+   había que girarlos igual y subirlos por encima del reproductor (z-index 9999).
+   ============================================================================= */
+
+/* Selector de canales: la lista arranca a la derecha de la columna de categorías (124px),
+   no encima de ella; las categorías quedan bajo el título. */
+html.xe-mobile-landscape-rot #screen-player .player-channels .pc-categories {
+  top: 43px !important;
+}
+html.xe-mobile-landscape-rot #screen-player .pc-list {
+  left: 126px !important;
+}
+
+/* Diálogo "Ajuste de reproducir": gira junto con el video. */
+html.xe-mobile-landscape-rot .dialog-playsettings-overlay {
+  inset: auto !important;
+  top: 0 !important;
+  left: 100vw !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100vh !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 8px 14px !important;
+  box-sizing: border-box !important;
+  -webkit-transform: rotate(90deg) !important;
+  transform: rotate(90deg) !important;
+  -webkit-transform-origin: top left !important;
+  transform-origin: top left !important;
+  z-index: 11000 !important;
+}
+html.xe-mobile-landscape-rot .dialog-playsettings-box {
+  width: min(78vh, 600px) !important;
+  width: min(78dvh, 600px) !important;
+  max-width: none !important;
+  max-height: calc(100vw - 20px) !important;
+}
+
+/* Panel de fuentes: gira con el video y queda por encima del reproductor. */
+html.xe-mobile-landscape-rot .xe-sources-drawer {
+  right: auto !important;
+  bottom: auto !important;
+  left: calc(100vw - 54px) !important;
+  top: calc(100vh - 12px - min(390px, calc(100vh - 32px))) !important;
+  top: calc(100dvh - 12px - min(390px, calc(100dvh - 32px))) !important;
+  width: min(390px, calc(100vh - 32px)) !important;
+  width: min(390px, calc(100dvh - 32px)) !important;
+  max-width: none !important;
+  max-height: calc(100vw - 120px) !important;
+  -webkit-transform: rotate(90deg) !important;
+  transform: rotate(90deg) !important;
+  -webkit-transform-origin: top left !important;
+  transform-origin: top left !important;
+  z-index: 10050 !important;
+}
