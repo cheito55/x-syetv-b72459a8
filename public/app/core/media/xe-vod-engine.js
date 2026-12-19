@@ -219,6 +219,13 @@
           var slbProm = (!forceFlag && prefetchedSlb) ? Promise.resolve(prefetchedSlb) : c.stream.getSlbInfo({forceRefresh:!!(forceFlag || forceSlb)});
           return slbProm.then(function(slb){
             var session=c.stream.createCflSession('vod',sessExtra,slb);
+            /* Calentamiento del CDN: la primera petición al archivo de video puede tardar ~10 s en dar cabeceras
+               (el CDN aún no lo tiene en caché). Se lanza en paralelo con la descarga del índice IDXG para que
+               ambas esperas se solapen y el bloque 0 llegue ya con el archivo caliente. */
+            try{
+              var warmReq=session.mediaRequest('bytes=0-65535'),tWarm=Date.now();
+              httpRequest(warmReq,true,false).then(function(){tm('CDN calentado en '+(Date.now()-tWarm)+' ms');},function(){});
+            }catch(_){}
             return httpRequest(session.idxgRequest(),true,false).then(function(index){
               tm('índice IDXG');
               var total = null;
