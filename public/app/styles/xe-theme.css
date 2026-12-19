@@ -14219,7 +14219,7 @@ html.xe-device-pc .xe-list-agenda .xe-agenda-empty { font-size: 20px; }
    TV y PC: diálogo "Ajuste de reproducir" con letras más grandes (se lee a ~3 m).
    El móvil no cambia (usa sus propias reglas html.xe-mobile).
    ============================================================================= */
-html.xe-device-tv .dialog-playsettings-box { width: 1680px !important; max-width: none !important; max-height: 1000px !important; }
+html.xe-device-tv .dialog-playsettings-box { width: max-content !important; min-width: 640px !important; max-width: 1840px !important; max-height: 1000px !important; }
 html.xe-device-tv .dps-header { height: 68px !important; line-height: 68px !important; font-size: 30px !important; }
 html.xe-device-tv .dps-body { padding: 20px 32px 14px !important; }
 html.xe-device-tv .dps-row,
@@ -14244,7 +14244,7 @@ html.xe-device-tv .dps-switch .dps-switch-dot { width: 32px !important; height: 
 html.xe-device-tv .dps-switch .dps-switch-text { font-size: 17px !important; line-height: 44px !important; }
 html.xe-device-tv .dps-footer { height: 78px !important; padding: 10px 0 14px !important; }
 html.xe-device-tv .dps-exit-btn { width: 300px !important; height: 54px !important; font-size: 24px !important; }
-html.xe-device-pc .dialog-playsettings-box { width: 1680px !important; max-width: none !important; max-height: 1000px !important; }
+html.xe-device-pc .dialog-playsettings-box { width: max-content !important; min-width: 640px !important; max-width: 1840px !important; max-height: 1000px !important; }
 html.xe-device-pc .dps-header { height: 68px !important; line-height: 68px !important; font-size: 30px !important; }
 html.xe-device-pc .dps-body { padding: 20px 32px 14px !important; }
 html.xe-device-pc .dps-row,
@@ -14320,3 +14320,16 @@ html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb
 /* Los botones quedan en la fila inferior; la barra de información (canal o VOD) se sube encima. */
 html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-infobar,
 html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-vod-infobar { bottom: 46px !important; }
+
+/* Móvil, VOD maximizado girado: los botones (Menú, Episodios, Ajustes) van en la MISMA línea que
+   pausa, ±10 s y maximizar de la barra VOD (ocupan el lugar del título), para no achicar el video. */
+html.xe-mobile-landscape-rot #screen-player.is-vod:not(.is-mini) .player-vod-infobar { bottom: 0 !important; }
+html.xe-mobile-landscape-rot #screen-player.is-vod:not(.is-mini) .vod-infobar-title { display: none !important; }
+html.xe-mobile-landscape-rot #screen-player.is-vod:not(.is-mini) .player-touch-bar {
+  left: 50% !important;
+  right: auto !important;
+  -webkit-transform: translateX(-50%) !important;
+  transform: translateX(-50%) !important;
+  bottom: 13px !important;
+  z-index: 900 !important;
+}
