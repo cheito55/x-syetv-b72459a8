@@ -576,7 +576,7 @@
 (function (root) {
   "use strict";
   if (typeof document === "undefined" || !root || root.XeTiming) return;
-  var lines = [], t0 = 0, box = null, hideTimer = null, nines = [], played = false;
+  var lines = [], t0 = 0, box = null, hideTimer = null, nines = [], played = false, lastAt = 0, nConv = 0, nRelay = 0;
   function lsGet(k) { try { return root.localStorage.getItem(k); } catch (_) { return null; } }
   function lsSet(k, v) { try { root.localStorage.setItem(k, v); } catch (_) {} }
   try {
@@ -590,7 +590,7 @@
     box = document.createElement("div");
     box.id = "xe-timing-panel";
     box.style.cssText = "position:fixed;top:6px;left:6px;z-index:2147483647;max-width:70vw;padding:6px 9px;" +
-      "background:rgba(0,0,0,.78);color:#9fe8ff;font:12px/1.35 monospace;white-space:pre-wrap;" +
+      "background:rgba(0,0,0,.78);color:#9fe8ff;font:11px/1.3 monospace;white-space:pre-wrap;" +
       "border-radius:6px;pointer-events:none;display:none";
     document.body.appendChild(box);
     return box;
@@ -599,18 +599,22 @@
     var b = ensureBox();
     if (!b) return;
     if (!enabled() || !lines.length) { b.style.display = "none"; return; }
-    b.textContent = "Tiempos de arranque\n" + lines.slice(-14).join("\n");
+    b.textContent = "Tiempos de arranque\n" + lines.slice(0, 18).join("\n");
     b.style.display = "block";
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(function () { if (box) box.style.display = "none"; }, 15000);
   }
   var api = {
-    reset: function () { lines = []; t0 = Date.now(); played = false; render(); },
+    reset: function () { lines = []; t0 = Date.now(); lastAt = t0; played = false; nConv = 0; nRelay = 0; render(); },
+    begin: function () { if (!t0 || Date.now() - lastAt > 30000) api.reset(); },
     log: function (msg, onlyIfActive) {
       try { console.info("[XeTiming] " + msg); } catch (_) {}
       if (!t0) { if (onlyIfActive) return; t0 = Date.now(); }
       if (onlyIfActive && Date.now() - t0 > 90000) return;
       if (msg === "\u25B6 reproduciendo") { if (played) return; played = true; }
+      lastAt = Date.now();
+      if (/^motor: convirtiendo segmento/.test(msg) && ++nConv > 3) return;
+      if (/^relay /.test(msg) && ++nRelay > 4) return;
       var ms = String(Date.now() - t0);
       while (ms.length < 5) ms = " " + ms;
       lines.push(ms + " ms  " + String(msg).slice(0, 90));

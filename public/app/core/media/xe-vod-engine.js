@@ -178,7 +178,7 @@
     var forceSlb = !!(prepOpts.forceRefresh || item._forceRefresh);
     var preferAlt = !!(prepOpts.preferAlternate || item._preferAlternateCdn);
     var excludeHost = prepOpts.excludeHost || item._excludeSlbHost || '';
-    try{if(w.XeTiming)w.XeTiming.reset();}catch(_){}
+    try{if(w.XeTiming)w.XeTiming.begin();}catch(_){}
     function tm(l){try{if(w.XeTiming)w.XeTiming.log('prepare: '+l);}catch(_){}}
     return w.CactusDirect.connect().then(function(c){
       tm('sesión lista');
