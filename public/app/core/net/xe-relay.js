@@ -472,7 +472,9 @@
     function doRelay() {
       var wReq = wrapMediaRequest(req, kind, device);
       var mergedHdrs = Object.assign({}, wReq.headers || {}, cleanClientHeaders(fetchOpts.headers));
+      var tRelay = Date.now();
       return fetchFn(wReq.url, buildOpts(wReq.url, mergedHdrs, userSignal)).then(function (r) {
+        try { console.info("[XeTiming] relay " + kind + " " + extractHost(req.url) + " cabeceras en " + (Date.now() - tRelay) + " ms"); } catch (_) {}
         syncClockFromHeaders(r && r.headers);
         return requireMediaResponse(r);
       });

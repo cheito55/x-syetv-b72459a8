@@ -178,7 +178,10 @@
     var forceSlb = !!(prepOpts.forceRefresh || item._forceRefresh);
     var preferAlt = !!(prepOpts.preferAlternate || item._preferAlternateCdn);
     var excludeHost = prepOpts.excludeHost || item._excludeSlbHost || '';
+    var tPrep=Date.now();
+    function tm(l){try{console.info('[XeTiming] prepare '+l+' +'+(Date.now()-tPrep)+' ms');}catch(_){}}
     return w.CactusDirect.connect().then(function(c){
+      tm('sesión lista');
       var fnSign = w.signO3 || (typeof signO3 === 'function' ? signO3 : null);
       if(!c.stream || typeof fnSign !== 'function') throw Error('Falta el módulo de transporte original.');
       w.signO3 = fnSign;
@@ -187,6 +190,7 @@
       var vodMetaProm = columnOptions(c,item).then(function(o){return c.stream.startPlayVOD(item.contentId,o);});
       return Promise.all([vodMetaProm, slbPrefetch]).then(function(pair){
         var meta = pair[0], prefetchedSlb = pair[1];
+        tm('startPlayVOD + SLB');
         var targetRes=getSelectedVodResolution();
         var m=movieFrom(meta,targetRes);
         var license=(m.licenseList.find(function(e){return e.tag==='free';})||m.licenseList[0]).license;
@@ -216,6 +220,7 @@
           return slbProm.then(function(slb){
             var session=c.stream.createCflSession('vod',sessExtra,slb);
             return httpRequest(session.idxgRequest(),true,false).then(function(index){
+              tm('índice IDXG');
               var total = null;
               try {
                 var b = new Uint8Array(index), v = new DataView(index);
