@@ -14183,20 +14183,34 @@ html.xe-device-pc .xe-list-agenda .xe-agenda-card { padding: 10px 12px; }
 }
 
 /* =============================================================================
-   TV: agenda deportiva con letras más grandes (se lee a ~3 m).
-   Solo html.xe-device-tv; el ancho de la columna no cambia, el texto salta de línea.
+   TV y PC: agenda deportiva con letras más grandes (se lee a ~3 m).
+   Solo html.xe-device-tv y html.xe-device-pc (el móvil no cambia); el ancho de la columna no cambia, el texto salta de línea.
    ============================================================================= */
-html.xe-device-tv .xe-list-agenda .xe-agenda-title { font-size: 26px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-sub { font-size: 18px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-filters { gap: 8px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-filter { font-size: 19px; padding: 7px 12px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-day { font-size: 20px; margin: 10px 0 4px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-items { gap: 12px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-card { padding: 12px 12px; gap: 12px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-card .xe-agenda-time { font-size: 22px; min-width: 76px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-badge { font-size: 14px; padding: 2px 7px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-card .xe-agenda-match { font-size: 23px; line-height: 1.2; word-wrap: break-word; overflow-wrap: break-word; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-card .xe-agenda-comp { font-size: 18px; margin-top: 4px; word-wrap: break-word; overflow-wrap: break-word; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-title,
+html.xe-device-pc .xe-list-agenda .xe-agenda-title { font-size: 26px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-sub,
+html.xe-device-pc .xe-list-agenda .xe-agenda-sub { font-size: 18px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-filters,
+html.xe-device-pc .xe-list-agenda .xe-agenda-filters { gap: 8px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-filter,
+html.xe-device-pc .xe-list-agenda .xe-agenda-filter { font-size: 19px; padding: 7px 12px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-day,
+html.xe-device-pc .xe-list-agenda .xe-agenda-day { font-size: 20px; margin: 10px 0 4px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-items,
+html.xe-device-pc .xe-list-agenda .xe-agenda-items { gap: 12px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-card,
+html.xe-device-pc .xe-list-agenda .xe-agenda-card { padding: 12px 12px; gap: 12px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-card .xe-agenda-time,
+html.xe-device-pc .xe-list-agenda .xe-agenda-card .xe-agenda-time { font-size: 22px; min-width: 76px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-badge,
+html.xe-device-pc .xe-list-agenda .xe-agenda-badge { font-size: 14px; padding: 2px 7px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-card .xe-agenda-match,
+html.xe-device-pc .xe-list-agenda .xe-agenda-card .xe-agenda-match { font-size: 23px; line-height: 1.2; word-wrap: break-word; overflow-wrap: break-word; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-card .xe-agenda-comp,
+html.xe-device-pc .xe-list-agenda .xe-agenda-card .xe-agenda-comp { font-size: 18px; margin-top: 4px; word-wrap: break-word; overflow-wrap: break-word; }
 html.xe-device-tv .xe-list-agenda .xe-agenda-ch-btn,
-html.xe-device-tv .xe-list-agenda .xe-agenda-ch-tag { font-size: 18px; padding: 5px 10px; }
-html.xe-device-tv .xe-list-agenda .xe-agenda-empty { font-size: 20px; }
+html.xe-device-pc .xe-list-agenda .xe-agenda-ch-btn,
+html.xe-device-tv .xe-list-agenda .xe-agenda-ch-tag,
+html.xe-device-pc .xe-list-agenda .xe-agenda-ch-tag { font-size: 18px; padding: 5px 10px; }
+html.xe-device-tv .xe-list-agenda .xe-agenda-empty,
+html.xe-device-pc .xe-list-agenda .xe-agenda-empty { font-size: 20px; }
