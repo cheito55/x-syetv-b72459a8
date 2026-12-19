@@ -14214,3 +14214,109 @@ html.xe-device-tv .xe-list-agenda .xe-agenda-ch-tag,
 html.xe-device-pc .xe-list-agenda .xe-agenda-ch-tag { font-size: 18px; padding: 5px 10px; }
 html.xe-device-tv .xe-list-agenda .xe-agenda-empty,
 html.xe-device-pc .xe-list-agenda .xe-agenda-empty { font-size: 20px; }
+
+/* =============================================================================
+   TV y PC: diálogo "Ajuste de reproducir" con letras más grandes (se lee a ~3 m).
+   El móvil no cambia (usa sus propias reglas html.xe-mobile).
+   ============================================================================= */
+html.xe-device-tv .dialog-playsettings-box { width: 1280px !important; max-width: 96vw !important; max-height: 1000px !important; }
+html.xe-device-tv .dps-header { height: 68px !important; line-height: 68px !important; font-size: 30px !important; }
+html.xe-device-tv .dps-body { padding: 20px 32px 14px !important; }
+html.xe-device-tv .dps-row,
+html.xe-device-tv #dps-row-audio,
+html.xe-device-tv #dps-row-boost,
+html.xe-device-tv #dps-row-quality,
+html.xe-device-tv #dps-row-lang,
+html.xe-device-tv #dps-row-size { min-height: 56px !important; margin-bottom: 12px !important; }
+html.xe-device-tv #dps-row-switch,
+html.xe-device-tv #dps-row-autosubs { min-height: 48px !important; margin-bottom: 12px !important; }
+html.xe-device-tv #dps-row-style { min-height: 56px !important; margin-bottom: 0 !important; }
+html.xe-device-tv #dps-row-aspect,
+html.xe-device-tv #dps-row-player { min-height: 56px !important; margin-top: 14px !important; }
+html.xe-device-tv .dps-label { width: 190px !important; min-width: 190px !important; font-size: 24px !important; line-height: 1.2 !important; padding-right: 12px !important; box-sizing: border-box !important; }
+html.xe-device-tv .dps-options { gap: 12px !important; }
+html.xe-device-tv .dps-btn { min-width: 180px !important; max-width: 300px !important; height: 54px !important; padding: 0 22px !important; border-radius: 10px !important; font-size: 22px !important; }
+html.xe-device-tv #dps-player-options .dps-btn { max-width: 380px !important; }
+html.xe-device-tv .dps-btn.is-selected { padding: 0 48px 0 20px !important; }
+html.xe-device-tv .dps-btn.is-selected::after { right: 12px !important; width: 24px !important; height: 24px !important; margin-top: -12px !important; font-size: 15px !important; line-height: 24px !important; }
+html.xe-device-tv .dps-switch { width: 104px !important; height: 46px !important; padding: 0 6px !important; }
+html.xe-device-tv .dps-switch .dps-switch-dot { width: 32px !important; height: 32px !important; }
+html.xe-device-tv .dps-switch .dps-switch-text { font-size: 17px !important; line-height: 44px !important; }
+html.xe-device-tv .dps-footer { height: 78px !important; padding: 10px 0 14px !important; }
+html.xe-device-tv .dps-exit-btn { width: 300px !important; height: 54px !important; font-size: 24px !important; }
+html.xe-device-pc .dialog-playsettings-box { width: 1280px !important; max-width: 96vw !important; max-height: 1000px !important; }
+html.xe-device-pc .dps-header { height: 68px !important; line-height: 68px !important; font-size: 30px !important; }
+html.xe-device-pc .dps-body { padding: 20px 32px 14px !important; }
+html.xe-device-pc .dps-row,
+html.xe-device-pc #dps-row-audio,
+html.xe-device-pc #dps-row-boost,
+html.xe-device-pc #dps-row-quality,
+html.xe-device-pc #dps-row-lang,
+html.xe-device-pc #dps-row-size { min-height: 56px !important; margin-bottom: 12px !important; }
+html.xe-device-pc #dps-row-switch,
+html.xe-device-pc #dps-row-autosubs { min-height: 48px !important; margin-bottom: 12px !important; }
+html.xe-device-pc #dps-row-style { min-height: 56px !important; margin-bottom: 0 !important; }
+html.xe-device-pc #dps-row-aspect,
+html.xe-device-pc #dps-row-player { min-height: 56px !important; margin-top: 14px !important; }
+html.xe-device-pc .dps-label { width: 190px !important; min-width: 190px !important; font-size: 24px !important; line-height: 1.2 !important; padding-right: 12px !important; box-sizing: border-box !important; }
+html.xe-device-pc .dps-options { gap: 12px !important; }
+html.xe-device-pc .dps-btn { min-width: 180px !important; max-width: 300px !important; height: 54px !important; padding: 0 22px !important; border-radius: 10px !important; font-size: 22px !important; }
+html.xe-device-pc #dps-player-options .dps-btn { max-width: 380px !important; }
+html.xe-device-pc .dps-btn.is-selected { padding: 0 48px 0 20px !important; }
+html.xe-device-pc .dps-btn.is-selected::after { right: 12px !important; width: 24px !important; height: 24px !important; margin-top: -12px !important; font-size: 15px !important; line-height: 24px !important; }
+html.xe-device-pc .dps-switch { width: 104px !important; height: 46px !important; padding: 0 6px !important; }
+html.xe-device-pc .dps-switch .dps-switch-dot { width: 32px !important; height: 32px !important; }
+html.xe-device-pc .dps-switch .dps-switch-text { font-size: 17px !important; line-height: 44px !important; }
+html.xe-device-pc .dps-footer { height: 78px !important; padding: 10px 0 14px !important; }
+html.xe-device-pc .dps-exit-btn { width: 300px !important; height: 54px !important; font-size: 24px !important; }
+
+/* =============================================================================
+   Móvil, maximizado girado (xe-mobile-landscape-rot): los botones de función vuelven
+   a la fila inferior compacta (la regla de landscape real no aplica porque el
+   viewport sigue siendo vertical y la barra caía arriba en cuadrícula de 4 columnas).
+   ============================================================================= */
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar {
+  position: absolute !important;
+  top: auto !important;
+  bottom: 6px !important;
+  left: 6px !important;
+  right: 6px !important;
+  display: flex !important;
+  flex-flow: row nowrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  width: auto !important;
+  max-width: none !important;
+  height: auto !important;
+  padding: 4px !important;
+  border-radius: 10px !important;
+  overflow: visible !important;
+  z-index: 900 !important;
+}
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn {
+  flex: 0 1 auto !important;
+  min-width: 32px !important;
+  width: auto !important;
+  max-width: none !important;
+  height: 30px !important;
+  min-height: 30px !important;
+  padding: 0 7px !important;
+  border-width: 1px !important;
+  border-radius: 7px !important;
+  font-size: 11px !important;
+  line-height: 28px !important;
+  white-space: nowrap !important;
+  transform: none !important;
+}
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn.ptb-max {
+  min-width: 32px !important;
+  width: 32px !important;
+  padding: 0 !important;
+  margin-left: 0 !important;
+}
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn.ptb-max span { display: none !important; }
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn.ptb-max svg { width: 15px !important; height: 15px !important; }
+/* Si hay barra de información abajo (canal o VOD), los botones quedan justo encima. */
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini):has(.player-infobar.is-active) .player-touch-bar { bottom: 80px !important; }
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini):has(.player-vod-infobar.is-active) .player-touch-bar { bottom: 118px !important; }
