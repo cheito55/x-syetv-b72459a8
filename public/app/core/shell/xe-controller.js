@@ -4953,6 +4953,7 @@ function startLiveWatchdog(reqId){
 }
 window.__onStreamPlaying=function(){
   var firstPlayingUi=!window.__xuperPlayingUiShown;
+  try{window.XeTiming&&window.XeTiming.log("▶ reproduciendo",!0);}catch(e){}
   window.__xuperPlayingUiShown=!0;
   window.__liveConnecting=!1;
   window.__liveHasPlayed=!0;

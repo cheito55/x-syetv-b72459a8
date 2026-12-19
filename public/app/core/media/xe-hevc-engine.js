@@ -35,7 +35,7 @@
   try{if(localStorage.getItem('xe_no_hevc_mse')==='1')w.__browserNoHevcMse=true;}catch(_){}
   function say(s,msg){
     s.phase=msg;
-    try{if(!s._t0)s._t0=Date.now();console.info('[XeTiming] +'+(Date.now()-s._t0)+' ms · '+msg);}catch(_){}
+    try{if(w.XeTiming)w.XeTiming.log('motor: '+msg,true);}catch(_){}
     if(s.label){
       if(msg.indexOf('convirtiendo')!==-1||msg.indexOf('segmento')!==-1||msg.indexOf('inicializando')!==-1){
         s.label.style.display='none';

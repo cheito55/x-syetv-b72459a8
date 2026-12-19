@@ -178,8 +178,8 @@
     var forceSlb = !!(prepOpts.forceRefresh || item._forceRefresh);
     var preferAlt = !!(prepOpts.preferAlternate || item._preferAlternateCdn);
     var excludeHost = prepOpts.excludeHost || item._excludeSlbHost || '';
-    var tPrep=Date.now();
-    function tm(l){try{console.info('[XeTiming] prepare '+l+' +'+(Date.now()-tPrep)+' ms');}catch(_){}}
+    try{if(w.XeTiming)w.XeTiming.reset();}catch(_){}
+    function tm(l){try{if(w.XeTiming)w.XeTiming.log('prepare: '+l);}catch(_){}}
     return w.CactusDirect.connect().then(function(c){
       tm('sesión lista');
       var fnSign = w.signO3 || (typeof signO3 === 'function' ? signO3 : null);

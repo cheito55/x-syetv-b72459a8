@@ -474,7 +474,7 @@
       var mergedHdrs = Object.assign({}, wReq.headers || {}, cleanClientHeaders(fetchOpts.headers));
       var tRelay = Date.now();
       return fetchFn(wReq.url, buildOpts(wReq.url, mergedHdrs, userSignal)).then(function (r) {
-        try { console.info("[XeTiming] relay " + kind + " " + extractHost(req.url) + " cabeceras en " + (Date.now() - tRelay) + " ms"); } catch (_) {}
+        try { if (root.XeTiming) root.XeTiming.log("relay " + kind + " " + extractHost(req.url) + ": cabeceras " + (Date.now() - tRelay) + " ms"); } catch (_) {}
         syncClockFromHeaders(r && r.headers);
         return requireMediaResponse(r);
       });
@@ -568,4 +568,70 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;
   }
+})("undefined" !== typeof globalThis ? globalThis : this);
+
+/* Panel en pantalla con los tiempos de arranque de una película (diagnóstico).
+   Aparece al preparar un video y se oculta solo ~15 s después de la última línea.
+   Desactivar: abrir la webapp con ?xedebug=0 (reactivar con ?xedebug=1) o pulsar la tecla 9 tres veces seguidas. */
+(function (root) {
+  "use strict";
+  if (typeof document === "undefined" || !root || root.XeTiming) return;
+  var lines = [], t0 = 0, box = null, hideTimer = null, nines = [], played = false;
+  function lsGet(k) { try { return root.localStorage.getItem(k); } catch (_) { return null; } }
+  function lsSet(k, v) { try { root.localStorage.setItem(k, v); } catch (_) {} }
+  try {
+    var m = /[?&]xedebug=([01])/.exec(String(root.location && root.location.search || ""));
+    if (m) lsSet("xe_timing_panel", m[1]);
+  } catch (_) {}
+  function enabled() { return lsGet("xe_timing_panel") !== "0"; }
+  function ensureBox() {
+    if (box && box.parentNode) return box;
+    if (!document.body) return null;
+    box = document.createElement("div");
+    box.id = "xe-timing-panel";
+    box.style.cssText = "position:fixed;top:6px;left:6px;z-index:2147483647;max-width:70vw;padding:6px 9px;" +
+      "background:rgba(0,0,0,.78);color:#9fe8ff;font:12px/1.35 monospace;white-space:pre-wrap;" +
+      "border-radius:6px;pointer-events:none;display:none";
+    document.body.appendChild(box);
+    return box;
+  }
+  function render() {
+    var b = ensureBox();
+    if (!b) return;
+    if (!enabled() || !lines.length) { b.style.display = "none"; return; }
+    b.textContent = "Tiempos de arranque\n" + lines.slice(-14).join("\n");
+    b.style.display = "block";
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { if (box) box.style.display = "none"; }, 15000);
+  }
+  var api = {
+    reset: function () { lines = []; t0 = Date.now(); played = false; render(); },
+    log: function (msg, onlyIfActive) {
+      try { console.info("[XeTiming] " + msg); } catch (_) {}
+      if (!t0) { if (onlyIfActive) return; t0 = Date.now(); }
+      if (onlyIfActive && Date.now() - t0 > 90000) return;
+      if (msg === "\u25B6 reproduciendo") { if (played) return; played = true; }
+      var ms = String(Date.now() - t0);
+      while (ms.length < 5) ms = " " + ms;
+      lines.push(ms + " ms  " + String(msg).slice(0, 90));
+      render();
+    }
+  };
+  root.XeTiming = api;
+  try {
+    document.addEventListener("keydown", function (e) {
+      var tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      var now = Date.now();
+      if (e.key === "9" || e.keyCode === 57 || e.keyCode === 105) {
+        nines = nines.filter(function (t) { return now - t < 2000; });
+        nines.push(now);
+        if (nines.length >= 3) {
+          nines = [];
+          lsSet("xe_timing_panel", enabled() ? "0" : "1");
+          if (!enabled() && box) box.style.display = "none";
+        }
+      } else { nines = []; }
+    }, true);
+  } catch (_) {}
 })("undefined" !== typeof globalThis ? globalThis : this);
