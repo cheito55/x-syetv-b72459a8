@@ -14394,3 +14394,125 @@ html.xe-mobile-landscape-rot .xe-sources-drawer {
   transform-origin: top left !important;
   z-index: 10050 !important;
 }
+
+
+/* =============================================================================
+   Móvil maximizado: scroll táctil fluido en paneles girados y sin girar
+   ============================================================================= */
+html.xe-mobile #screen-player .pe-episodes-col,
+html.xe-mobile #screen-player .pe-episodes,
+html.xe-mobile .dialog-playsettings-box .dps-body,
+html.xe-mobile .lcs-right,
+html.xe-mobile .lcs-results-list {
+  min-height: 0 !important;
+}
+html.xe-mobile #screen-player .pe-episodes,
+html.xe-mobile .dialog-playsettings-box .dps-body,
+html.xe-mobile .lcs-results-list {
+  flex: 1 1 auto !important;
+}
+html.xe-mobile .dialog-playsettings-box {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+html.xe-mobile #screen-player .player-channels .pc-categories,
+html.xe-mobile #screen-player .player-channels .pc-list,
+html.xe-mobile #screen-player .pe-episodes,
+html.xe-mobile #screen-player .pe-seasons,
+html.xe-mobile #screen-player .psv-scroll,
+html.xe-mobile .dps-body,
+html.xe-mobile .xe-sources-drawer,
+html.xe-mobile .lcs-results-list,
+html.xe-mobile .xe-agenda-list {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  html.xe-mobile #screen-player .player-channels .pc-categories,
+  html.xe-mobile #screen-player .player-channels .pc-list {
+    top: 43px !important;
+    bottom: 52px !important;
+  }
+  html.xe-mobile .xe-sources-drawer {
+    bottom: 54px !important;
+    max-height: calc(100dvh - 68px) !important;
+  }
+}
+
+/* En xe-mobile-landscape-rot (rotate(90deg)), el desplazamiento vertical visual corresponde
+   al eje X físico del dedo: touch-action:none evita que el navegador robe el gesto y
+   el controlador táctil rotado mueve scrollTop/scrollLeft con inercia. */
+html.xe-mobile-landscape-rot #screen-player .player-channels .pc-categories,
+html.xe-mobile-landscape-rot #screen-player .player-channels .pc-list {
+  top: 43px !important;
+  bottom: 58px !important;
+}
+html.xe-mobile-landscape-rot #screen-player .pe-episodes {
+  padding-bottom: 58px !important;
+}
+html.xe-mobile-landscape-rot body #screen-player #player-episodes .pe-seasons {
+  max-height: calc(56vw - 44px) !important;
+}
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar {
+  max-width: calc(100% - 12px) !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  scrollbar-width: none !important;
+}
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar::-webkit-scrollbar {
+  display: none !important;
+}
+html.xe-mobile-landscape-rot #screen-player .player-channels .pc-categories,
+html.xe-mobile-landscape-rot #screen-player .player-channels .pc-list,
+html.xe-mobile-landscape-rot #screen-player .pe-episodes,
+html.xe-mobile-landscape-rot #screen-player .pe-seasons,
+html.xe-mobile-landscape-rot #screen-player .psv-scroll,
+html.xe-mobile-landscape-rot #screen-player #psv-episodes-row,
+html.xe-mobile-landscape-rot .dialog-playsettings-box .dps-body,
+html.xe-mobile-landscape-rot .xe-sources-drawer,
+html.xe-mobile-landscape-rot .lcs-results-list,
+html.xe-mobile-landscape-rot .xe-agenda-list,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar,
+html.xe-mobile-landscape-rot #screen-player:not(.is-mini) .player-touch-bar .ptb-btn {
+  touch-action: none !important;
+  overscroll-behavior: contain !important;
+}
+html.xe-mobile-landscape-rot .live-channel-search-overlay {
+  inset: auto !important;
+  top: 0 !important;
+  left: 100vw !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100vh !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  max-width: none !important;
+  max-height: none !important;
+  -webkit-transform: rotate(90deg) !important;
+  transform: rotate(90deg) !important;
+  -webkit-transform-origin: top left !important;
+  transform-origin: top left !important;
+  z-index: 11050 !important;
+}
+html.xe-mobile-landscape-rot .xe-agenda-overlay {
+  inset: auto !important;
+  top: 0 !important;
+  left: 100vw !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100vh !important;
+  width: 100dvh !important;
+  height: 100vw !important;
+  max-width: none !important;
+  max-height: none !important;
+  -webkit-transform: rotate(90deg) !important;
+  transform: rotate(90deg) !important;
+  -webkit-transform-origin: top left !important;
+  transform-origin: top left !important;
+  z-index: 11040 !important;
+}
