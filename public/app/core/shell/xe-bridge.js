@@ -1171,6 +1171,37 @@
 
   function deliverDirectLiveResult(directRes, params, meta, callback) {
     var playUrl = directRes.proxyPath || directRes.url || '';
+    if (!directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && playUrl) {
+      w.XeExoPlayer.startLiveDirect({
+        url: playUrl,
+        title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
+        isHls: !!directRes.isHls,
+        isDash: !!directRes.isDash,
+        drmScheme: directRes.drmScheme || '',
+        drmLicenseUri: directRes.drmLicenseUri || '',
+        clearKeys: directRes.clearKeys || null,
+        referer: directRes.referer || '',
+        origin: directRes.origin || '',
+        userAgent: directRes.userAgent || ''
+      }).catch(function (err) {
+        console.warn('[ExoPlayer live direct error]', err);
+        var errStr = String(err && err.message || err || '');
+        if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+      });
+      return callback(null, {
+        returnValue: true,
+        url: '__cactus_exo__',
+        proxyPath: '__cactus_exo__',
+        isHls: directRes.isHls,
+        isDash: directRes.isDash,
+        drmScheme: directRes.drmScheme,
+        drmLicenseUri: directRes.drmLicenseUri,
+        clearKeys: directRes.clearKeys,
+        referer: directRes.referer,
+        origin: directRes.origin,
+        userAgent: directRes.userAgent
+      });
+    }
     if (!directRes.isYoutube && w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available() && !directRes.isDash && !directRes.drmScheme) {
       var avUrl = playUrl;
       if ((directRes.referer || directRes.origin || directRes.userAgent) && w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function') {
@@ -2460,6 +2491,33 @@
                 });
               }
               var streamUrl = data.url || '';
+              if (w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && (data.rawUrl || streamUrl)) {
+                w.XeExoPlayer.startVodMp4({
+                  rawUrl: data.rawUrl || '',
+                  url: streamUrl,
+                  fallbackUrl: streamUrl,
+                  headers: data.rawHeaders || (data.session && data.session.headers) || {},
+                  title: params.title || 'Reproducción',
+                  duration: data.duration || 0,
+                  subtitles: data.subtitles || [],
+                  startTime: startPos,
+                  resume: startPos,
+                  item: item
+                }).catch(function(err){
+                  console.error('[ExoPlayer MP4 error]', err);
+                  var errStr = String(err && err.message || err || '');
+                  if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+                });
+                return callback(null, {
+                  returnValue: true,
+                  proxyPath: '__cactus_exo__',
+                  url: '__cactus_exo__',
+                  mime: 'video/mp4',
+                  duration: data.duration || 0,
+                  subtitles: data.subtitles || [],
+                  data: data
+                });
+              }
               if (w.CactusAVPlay && w.CactusAVPlay.available() && streamUrl) {
                 w.CactusAVPlay.start({
                   url: streamUrl,
@@ -2535,6 +2593,22 @@
               return res.json().then(function (json) {
                 if (w.__xuperLiveDiag) console.info('[Live timing] play API', Date.now() - playStarted, 'ms', chItem.name || chItem.channelCode);
                 var data = json && json.data;
+                if (data && data.engine === 'cactus-live-15' && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+                  w.XeExoPlayer.startLivePortal({
+                    title: chItem.name,
+                    item: chItem
+                  }).catch(function (err) {
+                    console.error('[ExoPlayer live portal error]', err);
+                    var errStr = String(err && err.message || err || '');
+                    if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+                  });
+                  return callback(null, {
+                    returnValue: true,
+                    url: '__cactus_exo__',
+                    proxyPath: '__cactus_exo__',
+                    isHls: true
+                  });
+                }
                 if (data && data.engine === 'cactus-live-15' && w.CactusAVPlay) {
                   w.CactusAVPlay.start({
                     kind: 'live',
@@ -2556,6 +2630,19 @@
                 }
                 var directUrl = data && data.url;
                 if (directUrl) {
+                  if (!(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+                    w.XeExoPlayer.startLiveDirect({
+                      url: directUrl,
+                      title: chItem.name,
+                      isHls: directUrl.indexOf('.m3u8') !== -1,
+                      isDash: directUrl.indexOf('.mpd') !== -1
+                    }).catch(function(err){
+                      console.error('[ExoPlayer live url]', err);
+                      var errStr = String(err && err.message || err || '');
+                      if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+                    });
+                    return callback(null, { returnValue: true, url: '__cactus_exo__', proxyPath: '__cactus_exo__', isHls: true });
+                  }
                   if (w.CactusAVPlay && w.CactusAVPlay.available()) {
                     w.CactusAVPlay.start({
                       url: directUrl,
