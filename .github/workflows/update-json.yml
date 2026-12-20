@@ -1,0 +1,51 @@
+name: Actualizar update.json
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/app/**'
+      - '!public/app/update.json'
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generar update.json
+        run: |
+          cat > /tmp/mk.mjs <<'EOF'
+          import fs from "node:fs";
+          import path from "node:path";
+          import crypto from "node:crypto";
+          const dir = path.resolve("public/app");
+          const files = [];
+          (function walk(d) {
+            for (const n of fs.readdirSync(d).sort()) {
+              const p = path.join(d, n);
+              if (fs.statSync(p).isDirectory()) walk(p);
+              else {
+                const rel = path.relative(dir, p).split(path.sep).join("/");
+                if (rel === "update.json" || rel === "service-worker.js") continue;
+                const buf = fs.readFileSync(p);
+                files.push({ path: rel, sha256: crypto.createHash("sha256").update(buf).digest("hex"), size: buf.length });
+              }
+            }
+          })(dir);
+          const version = crypto.createHash("sha256").update(files.map(f => f.path + f.sha256).join("|")).digest("hex").slice(0, 12);
+          const out = path.join(dir, "update.json");
+          let old = "";
+          try { old = JSON.parse(fs.readFileSync(out, "utf8")).version; } catch (e) {}
+          if (old !== version) fs.writeFileSync(out, JSON.stringify({ version, generated: new Date().toISOString(), files }));
+          console.log("version", version);
+          EOF
+          node /tmp/mk.mjs
+      - name: Guardar si cambió
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/app/update.json
+          git diff --cached --quiet || (git commit -m "Actualizar update.json" && git push)
