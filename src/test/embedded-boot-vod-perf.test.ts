@@ -361,4 +361,85 @@ describe("Boot, relay & VOD startup optimizations", () => {
     expect(live).toContain("chunks.length>3?chunks.length-3");
     expect(live).toContain("_stallTicks>=16");
   });
+
+  it("bridges APK playback to native XeAndroidExo while preserving browser fallback and Home inline live", async () => {
+    const html = readApp("index.html");
+    const exoSrc = readApp("core/media/xe-exo-player.js");
+    const ctrl = readApp("core/shell/xe-controller.js");
+    const bridge = readApp("core/shell/xe-bridge.js");
+
+    expect(html).toContain("core/media/xe-exo-player.js?v=20261220a");
+    expect(ctrl).toContain("forInline:true");
+    expect(bridge).toContain("!(params && params.forInline)");
+
+    const noApkRoot: Record<string, unknown> = {
+      innerWidth: 1280,
+      innerHeight: 720,
+      document: { documentElement: { classList: { toggle: vi.fn(), contains: () => false } } },
+    };
+    const noApkExo = new Function(
+      "window",
+      "document",
+      `${exoSrc};return window.XeExoPlayer;`,
+    )(noApkRoot, noApkRoot.document) as { available: () => boolean };
+    expect(noApkExo.available()).toBe(false);
+
+    const registerVodPlaylist = vi.fn();
+    const openMedia = vi.fn();
+    const apkRoot: Record<string, unknown> = {
+      innerWidth: 1280,
+      innerHeight: 720,
+      XeAndroidExo: {
+        isAvailable: () => true,
+        getProxyBase: () => "http://127.0.0.1:45555",
+        registerVodPlaylist,
+        openMedia,
+        setVideoBounds: vi.fn(),
+        stop: vi.fn(),
+      },
+      document: {
+        documentElement: { classList: { toggle: vi.fn(), contains: () => false } },
+        body: { classList: { toggle: vi.fn() } },
+        getElementById: () => null,
+        querySelector: () => null,
+      },
+    };
+    const apkExo = new Function(
+      "window",
+      "document",
+      `${exoSrc};return window.XeExoPlayer;`,
+    )(apkRoot, apkRoot.document) as {
+      available: () => boolean;
+      startVod: (
+        player: { segments: Array<{ duration: number; url: string }> },
+        info: Record<string, unknown>,
+      ) => Promise<void>;
+    };
+    expect(apkExo.available()).toBe(true);
+    const startPromise = apkExo.startVod(
+      { segments: [{ duration: 4, start: 0, end: 1000, url: "https://cdn.example/0.ts" }] },
+      { title: "Demo", startTime: 12 },
+    );
+    expect(registerVodPlaylist).toHaveBeenCalledTimes(1);
+    expect(String(registerVodPlaylist.mock.calls[0]?.[1])).toContain("http://127.0.0.1:45555/vod/");
+    expect(openMedia).toHaveBeenCalledTimes(1);
+    const mediaPayload = JSON.parse(String(openMedia.mock.calls[0]?.[0])) as {
+      url: string;
+      startPositionMs: number;
+      mode: string;
+    };
+    expect(mediaPayload.url).toContain("/playlist.m3u8");
+    expect(mediaPayload.startPositionMs).toBe(12000);
+    expect(mediaPayload.mode).toBe("vod");
+
+    (apkRoot.__xeExoNativeEvent as (ev: string, p: Record<string, unknown>) => void)("state", {
+      state: "ready",
+      isPlaying: true,
+      positionMs: 12000,
+      durationMs: 120000,
+    });
+    await expect(startPromise).resolves.toBe(true);
+  });
 });
+
+
