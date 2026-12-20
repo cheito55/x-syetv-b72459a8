@@ -405,13 +405,52 @@
       return;
     }
 
+    if (evName === 'firstFrame') {
+      state.firstFrame = true;
+      if (state.frameTimer) { clearTimeout(state.frameTimer); state.frameTimer = null; }
+      if (state.playingSeen && !state.hasPlayed) completeFirstPlaying(state);
+      return;
+    }
+
     if (evName === 'error') {
       handleNativeError(state, payload);
     }
   };
 
+  // Películas/series (.ts): no se da por iniciada la reproducción hasta que ExoPlayer
+  // dibuja el primer cuadro. Si suena audio pero no llega imagen (códec de video no
+  // soportado, p. ej. HEVC 10 bits), se rechaza y el motor VOD vuelve al reproductor clásico.
+  var FIRST_FRAME_WAIT_MS = 4000;
+
+  function failVodNoFrame(state) {
+    var rej = state._rejectStart;
+    state._rejectStart = null;
+    state._resolveStart = null;
+    stop();
+    if (rej) {
+      try { rej(new Error('ExoPlayer sin imagen (el video no se pudo decodificar)')); } catch (_) {}
+    }
+  }
+
   function onFirstPlaying(state) {
     if (!state || state.stopped || current !== state || state.hasPlayed) return;
+    if (state.mode === 'vod-ts' && !state.firstFrame) {
+      state.playingSeen = true;
+      if (!state.frameTimer) {
+        state.frameTimer = setTimeout(function () {
+          state.frameTimer = null;
+          if (state.stopped || current !== state || state.hasPlayed || state.firstFrame) return;
+          failVodNoFrame(state);
+        }, FIRST_FRAME_WAIT_MS);
+      }
+      return;
+    }
+    completeFirstPlaying(state);
+  }
+
+  function completeFirstPlaying(state) {
+    if (!state || state.stopped || current !== state || state.hasPlayed) return;
+    if (state.frameTimer) { clearTimeout(state.frameTimer); state.frameTimer = null; }
     state.hasPlayed = true;
     state.paused = false;
     state.buffering = false;
@@ -479,8 +518,16 @@
       }
     }
 
+    var vodRej = null;
+    if (state.mode === 'vod-ts' && state._rejectStart) {
+      vodRej = state._rejectStart;
+      state._rejectStart = null;
+      state._resolveStart = null;
+    }
     stop();
-    if (state._rejectStart) {
+    if (vodRej) {
+      try { vodRej(new Error(msg)); } catch (_) {}
+    } else if (state._rejectStart) {
       var rej = state._rejectStart;
       state._resolveStart = null;
       state._rejectStart = null;
@@ -701,6 +748,7 @@
     lastBoundsKey = '';
     if (old) {
       old.stopped = true;
+      if (old.frameTimer) { clearTimeout(old.frameTimer); old.frameTimer = null; }
       stopBoundsWatcher(old);
       delete sessions[old.sid];
       if (old._rejectStart) {
