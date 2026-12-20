@@ -344,4 +344,21 @@ describe("Boot, relay & VOD startup optimizations", () => {
     expect(ctrl).toContain("Xe(!0)");
     expect(hevc).toContain("prefetchPending");
   });
+
+  it("protects Home inline live TV from portal rebuilds and increases live buffer cushion", () => {
+    const ctrl = readApp("core/shell/xe-controller.js");
+    const live = readApp("core/media/xe-live-engine.js");
+
+    expect(ctrl).toContain("window.__xeHomeNeedsRebuild=(0!==_curP)");
+    expect(ctrl).toContain("if(window.__xeKeepLiveOnTransition||!window.__xeHomeNeedsRebuild");
+    expect(ctrl).toContain("liveSyncDurationCount:3,liveMaxLatencyDurationCount:8");
+    expect(ctrl).toContain("window.__xeInlineAudioRequested=false");
+
+    expect(live).toContain("liveSyncDurationCount:3");
+    expect(live).toContain("liveMaxLatencyDurationCount:8");
+    expect(live).toContain("manifestLoadingMaxRetry:4");
+    expect(live).toContain("fragLoadingMaxRetry:4");
+    expect(live).toContain("chunks.length>3?chunks.length-3");
+    expect(live).toContain("_stallTicks>=16");
+  });
 });
