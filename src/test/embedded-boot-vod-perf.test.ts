@@ -327,4 +327,21 @@ describe("Boot, relay & VOD startup optimizations", () => {
     expect(onStreamPlaying).toHaveBeenCalledTimes(1);
     expect(statusCalls[statusCalls.length - 1]).toBe("");
   });
+
+  it("lazy-loads heavy offline store indexes, deduplicates R(), races SW navigate, and prefetches HEVC seg 1", () => {
+    const html = readApp("index.html");
+    const sw = readApp("service-worker.js");
+    const ctrl = readApp("core/shell/xe-controller.js");
+    const hevc = readApp("core/media/xe-hevc-engine.js");
+
+    expect(html).toContain('id="xe-critical-splash-css"');
+    expect(html).toContain("window.__xeLoadBundledStore");
+    expect(html).not.toContain('<script src="store/xe-vod-index.js');
+    expect(html).not.toContain('<script src="store/xe-live-index.js');
+    expect(sw).toContain("Promise.race");
+    expect(ctrl).toContain("xuper_live_channels_v1");
+    expect(ctrl).toContain('"cache"===g.source||"portal"===g.source');
+    expect(ctrl).toContain("Xe(!0)");
+    expect(hevc).toContain("prefetchPending");
+  });
 });
