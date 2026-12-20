@@ -173,8 +173,8 @@
     var keys=Object.keys(s.map);if(keys.length>320){keys.sort(function(a,b){return Number(a)-Number(b)});for(var z=0;z<keys.length-260;z++)delete s.map[keys[z]];}
     var uKeys=Object.keys(s.uriToSeq);if(uKeys.length>250){for(var u=0;u<uKeys.length-150;u++)delete s.uriToSeq[uKeys[u]];}
     if(!skipPrefetch&&chunks.length>0){
-      var pfStart=chunks[Math.max(0,chunks.length-3)].seq;
-      prefetchLiveSegments(s,pfStart,s.transcodeToH264?1:3);
+      var pfStart=chunks[Math.max(0,chunks.length-4)].seq;
+      prefetchLiveSegments(s,pfStart,s.transcodeToH264?2:4);
     }
     return {playlist:output.join('\n')+'\n',chunks:chunks,target:headDur,live:live};
   }
@@ -198,7 +198,7 @@
   }
   function getSegment(s,n,skipPrefetch){
     var url=s.map[n];if(!url)return Promise.reject(Error('El fragmento '+n+' ya salió de la ventana de emisión.'));
-    if(!skipPrefetch)prefetchLiveSegments(s,n+1,s.transcodeToH264?1:3);
+    if(!skipPrefetch)prefetchLiveSegments(s,n+1,s.transcodeToH264?2:4);
     if(s.segCache&&s.segCache[n]){
       var c=s.segCache[n];
       if(c instanceof ArrayBuffer)return Promise.resolve(c);
@@ -509,7 +509,7 @@
     var curTgt=(typeof w.__xeGetLiveTarget==='function')?w.__xeGetLiveTarget():null;
     if(s.mode==='inline'&&(!curTgt||curTgt.mode!=='inline'))return;
     var now=Date.now();
-    if(now-recoverGate<8000)return;
+    if(now-recoverGate<12000)return;
     recoverGate=now;
     var title=s.title;
     console.warn('[LiveTV] Señal congelada detectada, re-sintonizando canal…');
@@ -558,14 +558,14 @@
         if(!s.video.paused && ct>0 && b && b.length && (b.end(b.length-1)-ct)>0.5){
           if(typeof s._lastCt==='number' && ct<=s._lastCt+0.05){
             s._stallTicks=(s._stallTicks||0)+1;
-            if(s._stallTicks===3 || s._stallTicks===6){
+            if(s._stallTicks===3 || s._stallTicks===6 || s._stallTicks===10){
               try{
-                var nudge=0.08*(s._stallTicks===6?2:1);
+                var nudge=s._stallTicks===10?0.3:(s._stallTicks===6?0.16:0.08);
                 var target=Math.min(b.end(b.length-1)-0.1, s.video.currentTime+nudge);
                 s.video.currentTime=target;
                 if(s.video.paused)s.video.play().catch(function(){});
               }catch(_){}
-            }else if(s._stallTicks>=12){
+            }else if(s._stallTicks>=16){
               s._stallTicks=0; recoverLive(s);
             }
           }else{
@@ -716,11 +716,11 @@
         if(s.stopped||playing!==s)return;
         if(s.hls){w.XuperRelay.destroyHls(s.video);s.hls=null;}
         var h=new w.Hls({loader:LiveLoader,enableWorker:false,lowLatencyMode:false,startFragPrefetch:true,
-          maxBufferLength:s.transcodeToH264?15:20,maxMaxBufferLength:s.transcodeToH264?30:40,backBufferLength:12,
-          liveSyncDurationCount:2,
-          liveMaxLatencyDurationCount:6,maxLiveSyncPlaybackRate:1.05,manifestLoadingTimeOut:8000,
-          manifestLoadingMaxRetry:2,manifestLoadingRetryDelay:400,fragLoadingTimeOut:s.transcodeToH264?22000:10000,
-          fragLoadingMaxRetry:2,fragLoadingRetryDelay:400,nudgeOffset:0.1,nudgeMaxRetry:4,
+          maxBufferLength:s.transcodeToH264?18:24,maxMaxBufferLength:s.transcodeToH264?36:45,backBufferLength:12,
+          liveSyncDurationCount:3,
+          liveMaxLatencyDurationCount:8,maxLiveSyncPlaybackRate:1.04,maxBufferHole:0.5,manifestLoadingTimeOut:14000,
+          manifestLoadingMaxRetry:4,manifestLoadingRetryDelay:500,fragLoadingTimeOut:s.transcodeToH264?25000:16000,
+          fragLoadingMaxRetry:4,fragLoadingRetryDelay:500,nudgeOffset:0.1,nudgeMaxRetry:6,
           liveDurationInfinity:true,highBufferWatchdogPeriod:2});
         s.hls=h;w.XuperRelay.attachHls(s.video,h);
         h.on(w.Hls.Events.ERROR,function(e,data){
@@ -826,7 +826,7 @@
     var canTranscode=!!(w.XuperRelay&&typeof w.XuperRelay.transcodeBase==='function'&&w.XuperRelay.transcodeBase());
     return refreshWithSelfHeal(s,false).then(function(info){
       if(info.passthrough||(!canHevcMse&&!canTranscode))return h264Start(s);
-      var chunks=info.chunks,startIdx=chunks.length>2?chunks.length-2:0,first=chunks[startIdx];
+      var chunks=info.chunks,startIdx=chunks.length>3?chunks.length-3:(chunks.length>2?chunks.length-2:0),first=chunks[startIdx];
       if(!first)throw Error('El canal no entregó segmentos disponibles.');
       return getSegment(s,first.seq,false).then(function(bytes){
         if(playing!==s)throw Error('Sintonización cancelada.');
