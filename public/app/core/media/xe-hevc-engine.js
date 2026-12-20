@@ -80,12 +80,12 @@
     try{video.currentTime=target;}catch(e){finish();return;}
     check();
   });}
-  function request(s,num,attempt){
+  function request(s,num,attempt,isPrefetch){
     attempt=attempt||0;
     var part=s.segments[num];if(!part)return Promise.reject(Error('Segmento no encontrado'));
     var req=s.session.mediaRequest('bytes='+part.start+'-'+part.end);
     if(!req || !/^https?:\/\//i.test(req.url))return Promise.reject(Error('Destino multimedia no válido'));
-    var ctrl=new AbortController();s.pending=ctrl;
+    var ctrl=new AbortController();if(isPrefetch)s.prefetchPending=ctrl;else s.pending=ctrl;
     var timedOut=false,timeout=setTimeout(function(){timedOut=true;ctrl.abort();},25000);
     var p=(w.XuperRelay&&w.XuperRelay.fetchMedia)
       ? w.XuperRelay.fetchMedia(fetch,req,'stream',{redirect:'follow',cache:'no-store',signal:ctrl.signal})
@@ -105,7 +105,7 @@
       if(r.status!==206)throw Error('El CDN respondió HTTP '+r.status+'; se requiere HTTP 206');
       return r.arrayBuffer();
     }).then(function(data){
-      clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;
+      clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;if(s.prefetchPending===ctrl)s.prefetchPending=null;
       if(data.byteLength<188)throw Error('Segmento demasiado corto');
       if(data.byteLength%188!==0){
         var validLen=Math.floor(data.byteLength/188)*188;
@@ -113,9 +113,10 @@
       }
       return data;
     }).catch(function(e){
-      clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;
+      clearTimeout(timeout);if(s.pending===ctrl)s.pending=null;if(s.prefetchPending===ctrl)s.prefetchPending=null;
       if(s.ended)throw e;
       var expiredOrNet=(w.XuperRelay.isExpiredMedia(e)||(attempt>=2&&s.source));
+      if(isPrefetch)throw e;
       if(expiredOrNet&&s.source&&attempt<4){
         var nowHevc=Date.now();
         if(!s._authRetryTs||(nowHevc-s._authRetryTs)>25000){s._authRetryTs=nowHevc;s._authRetryCount=0;}
@@ -288,6 +289,8 @@
       s.seekIndex=Math.max(0,segmentAt(s.segments,cur)-1);
       s.seekGeneration=(s.seekGeneration||0)+1;
       if(s.pending)try{s.pending.abort();}catch(e){}
+    if(s.prefetchPending)try{s.prefetchPending.abort();}catch(e){}
+    s.prefetch=null;
       say(s,'cargando la posición elegida');
       // Podar búferes viejos futuros al saltar hacia atrás para evitar QuotaExceeded y atasco en waitDrain
       var maxFwd=cur+25;
@@ -365,6 +368,7 @@
     var resumeMuted=info&&info.mutedAfterStart!=null?!!info.mutedAfterStart:false;
     if(!(info&&info.mutedAfterStart!=null)){try{s.video.volume=1;}catch(_e){}}
     if(resumeTarget>0)s.video.muted=true;
+    if(!resumeTarget&&s.segments.length>1&&!s.ended){try{s.prefetch={idx:1,prom:request(s,1,0,true).catch(function(){return null;})};}catch(_){}}
     s.ms=new mediaClass();s.url=URL.createObjectURL(s.ms);s.video.src=s.url;
     var done=false,myMs=s.ms;
     return new Promise(function(resolve,reject){
@@ -432,7 +436,7 @@
               return;
             }
             var generation=s.seekGeneration;
-            var reqProm=idx===0?Promise.resolve(null):request(s,idx);
+            var reqProm;if(idx===0){reqProm=Promise.resolve(null);}else if(idx===1&&s.prefetch&&s.prefetch.idx===1){var _pf=s.prefetch.prom;s.prefetch=null;reqProm=_pf.then(function(buf){return buf||request(s,idx);});}else{if(idx!==1&&s.prefetch){s.prefetch=null;if(s.prefetchPending)try{s.prefetchPending.abort();}catch(_){}}reqProm=request(s,idx);}
             reqProm.then(function(data){
               segRetryCount=0;
               if(s.ended||active!==s||s.ms!==myMs||generation!==s.seekGeneration)return loop();
