@@ -1,0 +1,824 @@
+/**
+ * xe-exo-player.js
+ * Puente ES5 entre X-SyEtv y ExoPlayer (Media3) cuando la webapp corre dentro del APK Android.
+ * En navegadores normales, PWA, Tizen o webOS no se activa (available() === false) y
+ * toda la reproducción continúa usando los motores web actuales.
+ */
+(function (w, d) {
+  'use strict';
+
+  var current = null;
+  var sessions = Object.create(null);
+  var sidCounter = 0;
+  var lastBoundsKey = '';
+
+  function bridge() {
+    return w.XeAndroidExo || null;
+  }
+
+  function available() {
+    var b = bridge();
+    if (!b || typeof b.openMedia !== 'function') return false;
+    if (typeof b.isAvailable === 'function') {
+      try { return b.isAvailable() !== false; } catch (_) { return false; }
+    }
+    return true;
+  }
+
+  function proxyBase() {
+    var b = bridge();
+    if (!b || typeof b.getProxyBase !== 'function') return '';
+    try { return String(b.getProxyBase() || ''); } catch (_) { return ''; }
+  }
+
+  function buildVodPlaylist(sid, baseUrl, segments) {
+    var maxDur = 1;
+    var i;
+    for (i = 0; i < segments.length; i++) {
+      var sd = Number(segments[i].duration || 0);
+      if (sd > maxDur) maxDur = sd;
+    }
+    var lines = [
+      '#EXTM3U',
+      '#EXT-X-VERSION:3',
+      '#EXT-X-PLAYLIST-TYPE:VOD',
+      '#EXT-X-TARGETDURATION:' + Math.max(1, Math.ceil(maxDur)),
+      '#EXT-X-MEDIA-SEQUENCE:0'
+    ];
+    for (i = 0; i < segments.length; i++) {
+      var segDur = Number(segments[i].duration || 4);
+      if (!(segDur > 0)) segDur = 4;
+      lines.push('#EXTINF:' + segDur.toFixed(3) + ',');
+      lines.push(baseUrl + '/vod/' + sid + '/seg/' + i + '.ts');
+    }
+    lines.push('#EXT-X-ENDLIST');
+    return lines.join('\n');
+  }
+
+  function setTransparentClasses(on) {
+    var root = d.documentElement;
+    var sp = d.getElementById('screen-player');
+    if (root) root.classList.toggle('cactus-av-active', !!on);
+    if (d.body) d.body.classList.toggle('cactus-av-active', !!on);
+    if (sp) sp.classList.toggle('cactus-av-active', !!on);
+  }
+
+  function hideHtmlPlayerElement() {
+    var pe = d.getElementById('player-video');
+    if (pe) {
+      try { pe.pause(); } catch (_) {}
+      pe.classList.remove('is-active');
+    }
+  }
+
+  function syncBounds(force) {
+    var b = bridge();
+    if (!b || typeof b.setVideoBounds !== 'function') return;
+    if (!current || current.stopped) {
+      if (lastBoundsKey !== 'hidden' || force) {
+        lastBoundsKey = 'hidden';
+        try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+      }
+      return;
+    }
+    var sp = d.getElementById('screen-player');
+    if (!sp || !sp.classList.contains('is-active')) {
+      if (lastBoundsKey !== 'hidden' || force) {
+        lastBoundsKey = 'hidden';
+        try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+      }
+      return;
+    }
+
+    var isMini = sp.classList.contains('is-mini');
+    var vw = w.innerWidth || d.documentElement.clientWidth || 1280;
+    var vh = w.innerHeight || d.documentElement.clientHeight || 720;
+
+    if (!isMini) {
+      var fsKey = 'fs:' + vw + 'x' + vh;
+      if (force || lastBoundsKey !== fsKey) {
+        lastBoundsKey = fsKey;
+        try { b.setVideoBounds(0, 0, vw, vh, vw, vh, true, true); } catch (_) {}
+      }
+      return;
+    }
+
+    var isMob = d.documentElement && d.documentElement.classList.contains('xe-mobile');
+    var targetEl = isMob
+      ? (sp.querySelector('.player-stage') || sp)
+      : (d.querySelector('#screen-detail .detail-player') || sp.querySelector('.player-stage'));
+
+    if (!targetEl || typeof targetEl.getBoundingClientRect !== 'function') return;
+    var rect = targetEl.getBoundingClientRect();
+    if (!rect || rect.width <= 1 || rect.height <= 1) return;
+
+    var rx = Math.round(rect.left);
+    var ry = Math.round(rect.top);
+    var rw = Math.round(rect.width);
+    var rh = Math.round(rect.height);
+    var key = 'mini:' + rx + ',' + ry + ',' + rw + ',' + rh + '/' + vw + 'x' + vh;
+    if (force || lastBoundsKey !== key) {
+      lastBoundsKey = key;
+      try { b.setVideoBounds(rx, ry, rw, rh, vw, vh, false, true); } catch (_) {}
+    }
+  }
+
+  function startBoundsWatcher(state) {
+    stopBoundsWatcher(state);
+    state.boundsTimer = setInterval(function () {
+      if (current === state && !state.stopped) syncBounds(false);
+    }, 250);
+  }
+
+  function stopBoundsWatcher(state) {
+    if (state && state.boundsTimer) {
+      clearInterval(state.boundsTimer);
+      state.boundsTimer = null;
+    }
+  }
+
+  function syncPlayPauseDom(paused) {
+    var scrEl = d.getElementById('screen-player');
+    if (scrEl) scrEl.classList.toggle('is-paused', !!paused);
+    var pp1 = d.getElementById('ptb-btn-playpause');
+    if (pp1) {
+      pp1.textContent = paused ? '▶' : '⏸';
+      pp1.setAttribute('aria-label', paused ? 'Reanudar' : 'Pausar');
+    }
+    var pp2 = d.getElementById('vod-btn-playpause');
+    if (pp2) {
+      pp2.textContent = paused ? '▶' : '⏸';
+      pp2.setAttribute('aria-label', paused ? 'Reanudar' : 'Pausar');
+    }
+  }
+
+  function notifyStatusText(msg) {
+    if (typeof w.__xeSetPlayerStatusText === 'function') {
+      try { w.__xeSetPlayerStatusText(msg); } catch (_) {}
+    } else {
+      var fe = d.getElementById('player-status');
+      if (fe) {
+        fe.textContent = msg || '';
+        fe.classList.toggle('is-active', !!msg);
+      }
+    }
+  }
+
+  function autoSelectPreferredAudio(state) {
+    if (!state || state.audioAutoApplied || w.__xeManualAudioSelected) return;
+    var tracks = state.audioTracks || [];
+    if (!tracks.length) return;
+    var latIdx = -1, espIdx = -1, genIdx = -1;
+    for (var i = 0; i < tracks.length; i++) {
+      var code = String(tracks[i].lang || '').toLowerCase();
+      var lbl = String(tracks[i].label || '').toLowerCase();
+      if (/es[-_]?(419|mx|ar|co|pe|cl|lat)|esl|latino/.test(code) || /latino/.test(lbl)) {
+        if (latIdx < 0) latIdx = i;
+      } else if (/es[-_]?es|castell|esp(?!l)|spain|españa/.test(code) || /españa|castell/.test(lbl)) {
+        if (espIdx < 0) espIdx = i;
+      } else if (/^(es|spa)/.test(code) || /español/.test(lbl)) {
+        if (genIdx < 0) genIdx = i;
+      }
+    }
+    var pick = (latIdx >= 0) ? latIdx : ((espIdx >= 0) ? espIdx : ((genIdx >= 0) ? genIdx : -1));
+    state.audioAutoApplied = true;
+    if (pick >= 0 && !tracks[pick].selected) {
+      setAudioTrack(pick, tracks[pick].lang || '');
+    }
+  }
+
+  function resolveBridgeReq(reqId, obj) {
+    var b = bridge();
+    if (!b || typeof b.resolveRequest !== 'function') return;
+    try {
+      b.resolveRequest(reqId, JSON.stringify(obj || {}));
+    } catch (_) {}
+  }
+
+  function renewVodSessionIfNeeded(sess, failedHost) {
+    var needRenew = !!failedHost;
+    var now = Date.now();
+    if (!needRenew && sess.session && sess.session.expired) {
+      var expMs = Number(sess.session.expired) * 1000;
+      if (isFinite(expMs) && expMs - now < 180000) needRenew = true;
+    }
+    if (!needRenew && (now - sess.startedAt > 12 * 60 * 1000)) {
+      needRenew = true;
+    }
+    if (!needRenew) return Promise.resolve(sess.session);
+    if (sess.renewPromise) return sess.renewPromise;
+
+    var renewFn = (sess.player && typeof sess.player.renewSession === 'function')
+      ? sess.player.renewSession
+      : (typeof sess.renewSession === 'function' ? sess.renewSession : null);
+
+    if (!renewFn) return Promise.resolve(sess.session);
+
+    sess.renewPromise = Promise.resolve().then(function () {
+      return renewFn({ excludeHost: failedHost || '', preferAlternate: !!failedHost });
+    }).then(function (newSession) {
+      sess.renewPromise = null;
+      if (newSession) {
+        sess.session = newSession;
+        sess.startedAt = Date.now();
+      }
+      return sess.session;
+    }, function (err) {
+      sess.renewPromise = null;
+      throw err;
+    });
+    return sess.renewPromise;
+  }
+
+  function renewLiveSessionIfNeeded(sess, forceRenew) {
+    var now = Date.now();
+    var needRenew = !!forceRenew;
+    if (!needRenew && sess.session && sess.session.expired) {
+      var expMs = Number(sess.session.expired) * 1000;
+      if (isFinite(expMs) && expMs - now < 120000) needRenew = true;
+    }
+    if (!needRenew && (now - sess.startedAt > 10 * 60 * 1000)) {
+      needRenew = true;
+    }
+    if (!needRenew && sess.session) return Promise.resolve(sess.session);
+    if (sess.renewPromise) return sess.renewPromise;
+
+    sess.renewPromise = w.CactusDirect.connect().then(function (c) {
+      if (forceRenew && c.stream && typeof c.stream.clearSlbCache === 'function') {
+        c.stream.clearSlbCache();
+      }
+      return c.stream.getSlbInfo({ forceRefresh: !!forceRenew }).then(function (slb) {
+        var nextSession = c.stream.createCflSession('live', sess.item, slb);
+        if (!nextSession || !nextSession.manifestRequest) {
+          throw new Error('No se pudo renovar la sesión en vivo');
+        }
+        sess.session = nextSession;
+        sess.startedAt = Date.now();
+        return nextSession;
+      });
+    }).then(function (s) {
+      sess.renewPromise = null;
+      return s;
+    }, function (err) {
+      sess.renewPromise = null;
+      throw err;
+    });
+    return sess.renewPromise;
+  }
+
+  w.__xeExoBridgeCall = function (reqId, type, sid, arg, failedHost) {
+    try {
+      var sess = sessions[sid];
+      if (!sess || sess.stopped) {
+        resolveBridgeReq(reqId, { error: 'Sesión detenida' });
+        return;
+      }
+
+      if (type === 'vodSeg') {
+        var idx = parseInt(arg, 10);
+        var seg = sess.segments && sess.segments[idx];
+        if (!seg) {
+          resolveBridgeReq(reqId, { error: 'Segmento fuera de rango: ' + arg });
+          return;
+        }
+        renewVodSessionIfNeeded(sess, failedHost || '').then(function (activeSession) {
+          if (!activeSession || typeof activeSession.mediaRequest !== 'function') {
+            resolveBridgeReq(reqId, { error: 'Sin sesión SLB activa' });
+            return;
+          }
+          var req = activeSession.mediaRequest('bytes=' + seg.start + '-' + seg.end);
+          resolveBridgeReq(reqId, {
+            url: req.url,
+            headers: req.headers || {},
+            start: seg.start,
+            end: seg.end,
+            host: activeSession.host || ''
+          });
+        }, function (err) {
+          resolveBridgeReq(reqId, { error: String((err && err.message) || err || 'Error renovando sesión') });
+        });
+        return;
+      }
+
+      if (type === 'live_manifest') {
+        renewLiveSessionIfNeeded(sess, !!failedHost).then(function (liveSess) {
+          if (arg && /^https?:\/\//i.test(arg)) {
+            var varReq = typeof liveSess.segmentRequest === 'function'
+              ? liveSess.segmentRequest(arg)
+              : { url: arg, headers: (liveSess.manifestRequest() && liveSess.manifestRequest().headers) || {} };
+            resolveBridgeReq(reqId, { url: varReq.url, headers: varReq.headers || {} });
+            return;
+          }
+          var mReq = liveSess.manifestRequest();
+          resolveBridgeReq(reqId, { url: mReq.url, headers: mReq.headers || {} });
+        }, function (err) {
+          resolveBridgeReq(reqId, { error: String((err && err.message) || err || 'Error manifiesto en vivo') });
+        });
+        return;
+      }
+
+      if (type === 'live_segment') {
+        renewLiveSessionIfNeeded(sess, !!failedHost).then(function (liveSess) {
+          var sReq = liveSess.segmentRequest(arg);
+          resolveBridgeReq(reqId, { url: sReq.url, headers: sReq.headers || {} });
+        }, function (err) {
+          resolveBridgeReq(reqId, { error: String((err && err.message) || err || 'Error segmento en vivo') });
+        });
+        return;
+      }
+
+      resolveBridgeReq(reqId, { error: 'Tipo de petición no soportado: ' + type });
+    } catch (e) {
+      resolveBridgeReq(reqId, { error: String((e && e.message) || e || 'Error interno') });
+    }
+  };
+
+  w.__xeExoNativeEvent = function (evName, payload) {
+    var state = current;
+    if (!state || state.stopped) return;
+    payload = payload || {};
+
+    if (evName === 'progress') {
+      var pos = Math.max(0, Number(payload.positionMs || 0) / 1000);
+      var dur = Math.max(0, Number(payload.durationMs || 0) / 1000);
+      state.posSec = pos;
+      if (dur > 0) state.durSec = dur;
+      state.paused = !payload.isPlaying && state.hasPlayed;
+      w.__simulatedCurrentTime = pos;
+      if (typeof w.__xuperUpdateProgress === 'function' && state.mode.indexOf('vod') === 0) {
+        try { w.__xuperUpdateProgress(pos, state.durSec); } catch (_) {}
+      }
+      return;
+    }
+
+    if (evName === 'state') {
+      var st = payload.state || '';
+      var isPl = !!payload.isPlaying;
+      if (typeof payload.positionMs === 'number' && payload.positionMs >= 0) {
+        state.posSec = payload.positionMs / 1000;
+      }
+      if (typeof payload.durationMs === 'number' && payload.durationMs > 0) {
+        state.durSec = payload.durationMs / 1000;
+      }
+      if (st === 'buffering') {
+        state.buffering = true;
+        if (!state.hasPlayed) notifyStatusText('Cargando vídeo…');
+      } else if (st === 'ready') {
+        state.buffering = false;
+        state.paused = !isPl;
+        if (!state.hasPlayed && isPl) {
+          onFirstPlaying(state);
+        } else if (state.hasPlayed) {
+          notifyStatusText('');
+        }
+        syncPlayPauseDom(state.paused);
+      } else if (st === 'ended') {
+        state.paused = true;
+        syncPlayPauseDom(true);
+        if (state.mode.indexOf('vod') === 0 && w.CactusPlaybackActions && typeof w.CactusPlaybackActions.completed === 'function') {
+          try { w.CactusPlaybackActions.completed(); } catch (_) {}
+        }
+      }
+      if (isPl && !state.hasPlayed) {
+        onFirstPlaying(state);
+      }
+      return;
+    }
+
+    if (evName === 'tracks') {
+      state.audioTracks = Array.isArray(payload.audio) ? payload.audio : [];
+      state.textTracks = Array.isArray(payload.text) ? payload.text : [];
+      autoSelectPreferredAudio(state);
+      if (typeof w.__xeOnExoTracksUpdated === 'function') {
+        try { w.__xeOnExoTracksUpdated(state.audioTracks, state.textTracks); } catch (_) {}
+      }
+      return;
+    }
+
+    if (evName === 'cues') {
+      if (state.nativeTextEnabled) {
+        state.cues = Array.isArray(payload.cues) ? payload.cues : [];
+        if (typeof w.__xeRenderExternalCueText === 'function') {
+          try { w.__xeRenderExternalCueText(state.cues.join('\n')); } catch (_) {}
+        }
+      }
+      return;
+    }
+
+    if (evName === 'error') {
+      handleNativeError(state, payload);
+    }
+  };
+
+  function onFirstPlaying(state) {
+    if (!state || state.stopped || current !== state || state.hasPlayed) return;
+    state.hasPlayed = true;
+    state.paused = false;
+    state.buffering = false;
+    w.__liveHasPlayed = true;
+    w.__liveConnecting = false;
+    try { if (w.XeTiming) w.XeTiming.log('exo ▶ reproduciendo', true); } catch (_) {}
+    if (w.CactusProgress && typeof w.CactusProgress.ready === 'function') {
+      try { w.CactusProgress.ready(); } catch (_) {}
+    }
+    if (typeof w.__onStreamPlaying === 'function') {
+      try { w.__onStreamPlaying(); } catch (_) {}
+    }
+    notifyStatusText('');
+    syncBounds(true);
+    syncPlayPauseDom(false);
+    if (state._resolveStart) {
+      var res = state._resolveStart;
+      state._resolveStart = null;
+      state._rejectStart = null;
+      res(true);
+    }
+  }
+
+  function handleNativeError(state, payload) {
+    var msg = (payload && payload.message) ? String(payload.message) : 'Error de reproducción nativo';
+    var b = bridge();
+
+    // 1) Respaldo MP4 directo -> URL Worker
+    if (state.mode === 'vod-mp4' && state.fallbackUrl && !state.usedFallback && b) {
+      state.usedFallback = true;
+      try {
+        b.openMedia(JSON.stringify({
+          mode: 'vod',
+          url: state.fallbackUrl,
+          startPositionMs: Math.round((state.posSec || state.startSec || 0) * 1000),
+          headers: {}
+        }));
+        return;
+      } catch (_) {}
+    }
+
+    // 2) Respaldo Live directo -> XuperRelay (si el CDN bloquea IP directa)
+    if (state.mode === 'live-direct' && !state.usedFallback && b &&
+        w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function' &&
+        typeof w.XuperRelay.relayBase === 'function' && w.XuperRelay.relayBase()) {
+      var relayUrl = w.XuperRelay.streamUrl({
+        url: state.rawUrl,
+        referer: state.referer || '',
+        origin: state.origin || '',
+        userAgent: state.userAgent || ''
+      });
+      if (relayUrl && relayUrl !== state.rawUrl) {
+        state.usedFallback = true;
+        try {
+          b.openMedia(JSON.stringify({
+            mode: 'live',
+            url: relayUrl,
+            mimeType: state.mimeType || '',
+            drmScheme: state.drmScheme || '',
+            drmLicenseUri: state.drmLicenseUri || '',
+            headers: {}
+          }));
+          return;
+        } catch (_) {}
+      }
+    }
+
+    stop();
+    if (state._rejectStart) {
+      var rej = state._rejectStart;
+      state._resolveStart = null;
+      state._rejectStart = null;
+      rej(new Error(msg));
+    } else if (typeof w.__onStreamError === 'function') {
+      try { w.__onStreamError(msg); } catch (_) {}
+    }
+  }
+
+  function startSessionBase(mode, extra) {
+    stop();
+    var b = bridge();
+    if (!b) return null;
+    var sid = 'exo_' + (++sidCounter) + '_' + Date.now();
+    var state = {
+      sid: sid,
+      mode: mode,
+      stopped: false,
+      hasPlayed: false,
+      paused: false,
+      buffering: true,
+      posSec: Number((extra && extra.startSec) || 0),
+      durSec: Number((extra && extra.duration) || 0),
+      startSec: Number((extra && extra.startSec) || 0),
+      audioTracks: [],
+      textTracks: [],
+      cues: [],
+      nativeTextEnabled: false,
+      audioAutoApplied: false,
+      startedAt: Date.now(),
+      player: (extra && extra.player) || null,
+      segments: (extra && extra.segments) || null,
+      session: (extra && extra.session) || null,
+      item: (extra && extra.item) || null,
+      renewSession: (extra && extra.renewSession) || null,
+      rawUrl: (extra && extra.rawUrl) || '',
+      fallbackUrl: (extra && extra.fallbackUrl) || '',
+      mimeType: (extra && extra.mimeType) || '',
+      drmScheme: (extra && extra.drmScheme) || '',
+      drmLicenseUri: (extra && extra.drmLicenseUri) || '',
+      referer: (extra && extra.referer) || '',
+      origin: (extra && extra.origin) || '',
+      userAgent: (extra && extra.userAgent) || '',
+      usedFallback: false
+    };
+    current = state;
+    sessions[sid] = state;
+    w.__xeManualAudioSelected = false;
+    setTransparentClasses(true);
+    hideHtmlPlayerElement();
+    startBoundsWatcher(state);
+    syncBounds(true);
+    return state;
+  }
+
+  function startVod(player, info) {
+    if (!available() || !player || !player.segments || !player.segments.length) {
+      return Promise.reject(new Error('ExoPlayer no disponible para VOD TS'));
+    }
+    var base = proxyBase();
+    if (!base) return Promise.reject(new Error('Servidor local ExoPlayer no iniciado'));
+
+    var startSec = Number((info && (info.startTime || info.resume)) || player.startTime || player.resume || 0);
+    var state = startSessionBase('vod-ts', {
+      player: player,
+      segments: player.segments,
+      session: player.session,
+      item: player.item || (info && info.item) || null,
+      startSec: startSec,
+      duration: Number(player.duration || (info && info.duration) || 0)
+    });
+    if (!state) return Promise.reject(new Error('No se pudo crear sesión ExoPlayer'));
+
+    try { if (w.XeTiming) w.XeTiming.log('exo vod-ts: registrando playlist (' + player.segments.length + ' segs)'); } catch (_) {}
+    var m3u8 = buildVodPlaylist(state.sid, base, player.segments);
+    var b = bridge();
+    b.registerVodPlaylist(state.sid, m3u8);
+    if (w.CactusProgress && typeof w.CactusProgress.loading === 'function') {
+      try { w.CactusProgress.loading(); } catch (_) {}
+    }
+    notifyStatusText('Iniciando vídeo…');
+
+    return new Promise(function (resolve, reject) {
+      state._resolveStart = resolve;
+      state._rejectStart = reject;
+      try {
+        b.openMedia(JSON.stringify({
+          mode: 'vod',
+          url: base + '/vod/' + state.sid + '/playlist.m3u8',
+          mimeType: 'application/x-mpegURL',
+          startPositionMs: Math.max(0, Math.round(startSec * 1000)),
+          headers: {}
+        }));
+      } catch (e) {
+        stop();
+        reject(e);
+      }
+    });
+  }
+
+  function startVodMp4(opts) {
+    if (!available() || !opts || !(opts.rawUrl || opts.url)) {
+      return Promise.reject(new Error('ExoPlayer no disponible para MP4'));
+    }
+    var startSec = Number(opts.startTime || opts.resume || 0);
+    var primaryUrl = opts.rawUrl || opts.url;
+    var fbUrl = (opts.fallbackUrl && opts.fallbackUrl !== primaryUrl) ? opts.fallbackUrl : '';
+    var state = startSessionBase('vod-mp4', {
+      rawUrl: primaryUrl,
+      fallbackUrl: fbUrl,
+      startSec: startSec,
+      duration: Number(opts.duration || 0),
+      item: opts.item || null
+    });
+    if (!state) return Promise.reject(new Error('No se pudo iniciar ExoPlayer MP4'));
+    notifyStatusText('Iniciando vídeo…');
+
+    return new Promise(function (resolve, reject) {
+      state._resolveStart = resolve;
+      state._rejectStart = reject;
+      try {
+        bridge().openMedia(JSON.stringify({
+          mode: 'vod',
+          url: primaryUrl,
+          startPositionMs: Math.max(0, Math.round(startSec * 1000)),
+          headers: (opts.rawUrl && opts.headers) ? opts.headers : {}
+        }));
+      } catch (e) {
+        stop();
+        reject(e);
+      }
+    });
+  }
+
+  function startLivePortal(opts) {
+    if (!available() || !opts || !opts.item) {
+      return Promise.reject(new Error('ExoPlayer no disponible para Live Portal'));
+    }
+    var base = proxyBase();
+    if (!base) return Promise.reject(new Error('Servidor local ExoPlayer no iniciado'));
+
+    var state = startSessionBase('live-portal', { item: opts.item });
+    if (!state) return Promise.reject(new Error('No se pudo crear sesión Live ExoPlayer'));
+    var b = bridge();
+    b.registerLiveSession(state.sid);
+    notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+
+    return renewLiveSessionIfNeeded(state, false).then(function () {
+      if (state.stopped || current !== state) throw new Error('Cambio de canal cancelado.');
+      return new Promise(function (resolve, reject) {
+        state._resolveStart = resolve;
+        state._rejectStart = reject;
+        b.openMedia(JSON.stringify({
+          mode: 'live',
+          url: base + '/live/' + state.sid + '/playlist.m3u8',
+          mimeType: 'application/x-mpegURL',
+          headers: {}
+        }));
+      });
+    }).catch(function (err) {
+      if (!state.stopped && current === state) {
+        stop();
+        if (typeof w.__onStreamError === 'function') {
+          try { w.__onStreamError(String((err && err.message) || err || 'Canal no disponible')); } catch (_) {}
+        }
+      }
+      throw err;
+    });
+  }
+
+  function startLiveDirect(opts) {
+    if (!available() || !opts || !opts.url) {
+      return Promise.reject(new Error('ExoPlayer no disponible para Live directo'));
+    }
+    var mime = '';
+    if (opts.isDash || opts.drmScheme) mime = 'application/dash+xml';
+    else if (opts.isHls) mime = 'application/x-mpegURL';
+
+    var hdrs = {};
+    if (opts.referer) hdrs.Referer = opts.referer;
+    if (opts.origin) hdrs.Origin = opts.origin;
+    if (opts.userAgent) hdrs['User-Agent'] = opts.userAgent;
+
+    var state = startSessionBase('live-direct', {
+      rawUrl: opts.url,
+      mimeType: mime,
+      drmScheme: opts.drmScheme || '',
+      drmLicenseUri: opts.drmLicenseUri || '',
+      referer: opts.referer || '',
+      origin: opts.origin || '',
+      userAgent: opts.userAgent || ''
+    });
+    if (!state) return Promise.reject(new Error('No se pudo crear sesión Live directa'));
+    notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+
+    return new Promise(function (resolve, reject) {
+      state._resolveStart = resolve;
+      state._rejectStart = reject;
+      try {
+        bridge().openMedia(JSON.stringify({
+          mode: 'live',
+          url: opts.url,
+          mimeType: mime,
+          drmScheme: opts.drmScheme || '',
+          drmLicenseUri: opts.drmLicenseUri || '',
+          headers: hdrs
+        }));
+      } catch (e) {
+        stop();
+        reject(e);
+      }
+    });
+  }
+
+  function stop() {
+    var old = current;
+    current = null;
+    lastBoundsKey = '';
+    if (old) {
+      old.stopped = true;
+      stopBoundsWatcher(old);
+      delete sessions[old.sid];
+      if (old._rejectStart) {
+        try { old._rejectStart(new Error('Reproducción cancelada.')); } catch (_) {}
+        old._rejectStart = null;
+        old._resolveStart = null;
+      }
+    }
+    setTransparentClasses(false);
+    var b = bridge();
+    if (b) {
+      try { b.stop(); } catch (_) {}
+      try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+    }
+  }
+
+  function isActive() {
+    return !!(current && !current.stopped);
+  }
+
+  function isPaused() {
+    return !current || !!current.paused;
+  }
+
+  function play() {
+    var b = bridge();
+    if (!current || !b) return;
+    current.paused = false;
+    syncPlayPauseDom(false);
+    try { b.play(); } catch (_) {}
+  }
+
+  function pause() {
+    var b = bridge();
+    if (!current || !b) return;
+    current.paused = true;
+    syncPlayPauseDom(true);
+    try { b.pause(); } catch (_) {}
+  }
+
+  function seekTo(sec) {
+    var b = bridge();
+    if (!current || !b) return;
+    var s = Math.max(0, Number(sec) || 0);
+    current.posSec = s;
+    try { b.seekTo(Math.round(s * 1000)); } catch (_) {}
+  }
+
+  function getCurrentTime() {
+    return current ? Number(current.posSec || 0) : 0;
+  }
+
+  function getDuration() {
+    return current ? Number(current.durSec || 0) : 0;
+  }
+
+  function setAspect(mode) {
+    var b = bridge();
+    if (b && typeof b.setResizeMode === 'function') {
+      try { b.setResizeMode(mode || 'contain'); } catch (_) {}
+    }
+  }
+
+  function getAudioTracks() {
+    return (current && current.audioTracks) ? current.audioTracks.slice() : [];
+  }
+
+  function setAudioTrack(index, langCode) {
+    w.__xeManualAudioSelected = true;
+    var b = bridge();
+    if (b && typeof b.selectAudioTrack === 'function') {
+      try { b.selectAudioTrack(Number(index) || 0, String(langCode || '')); } catch (_) {}
+    }
+  }
+
+  function getTextTracks() {
+    return (current && current.textTracks) ? current.textTracks.slice() : [];
+  }
+
+  function setTextTrack(index) {
+    if (!current) return;
+    var idx = Number(index);
+    current.nativeTextEnabled = idx >= 0;
+    if (!current.nativeTextEnabled) current.cues = [];
+    var b = bridge();
+    if (b && typeof b.selectTextTrack === 'function') {
+      try { b.selectTextTrack(isNaN(idx) ? -1 : idx); } catch (_) {}
+    }
+  }
+
+  function setLandscapeMode(landscape) {
+    var b = bridge();
+    if (b && typeof b.setLandscapeMode === 'function') {
+      try { b.setLandscapeMode(!!landscape); } catch (_) {}
+    }
+  }
+
+  w.XeExoPlayer = {
+    version: '1.0.0',
+    available: available,
+    isActive: isActive,
+    isPaused: isPaused,
+    startVod: startVod,
+    startVodMp4: startVodMp4,
+    startLivePortal: startLivePortal,
+    startLiveDirect: startLiveDirect,
+    stop: stop,
+    play: play,
+    pause: pause,
+    seekTo: seekTo,
+    getCurrentTime: getCurrentTime,
+    getDuration: getDuration,
+    setAspect: setAspect,
+    getAudioTracks: getAudioTracks,
+    setAudioTrack: setAudioTrack,
+    getTextTracks: getTextTracks,
+    setTextTrack: setTextTrack,
+    syncBounds: syncBounds,
+    setLandscapeMode: setLandscapeMode
+  };
+})(window, document);
