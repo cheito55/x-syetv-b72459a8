@@ -68,6 +68,13 @@ describe("Regresiones 17-18/12: VOD, Sinopsis, Agenda TV y Continuidad sin corte
     expect(theme).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
     expect(theme).toContain("#screen-websearch .ws-cell { min-width: 0; width: 100%;");
   });
+
+  it("9. Scroll táctil en móvil maximizado (vertical, horizontal y rotado xe-mobile-landscape-rot)", () => {
+    expect(controller).toContain("function xeBindRotatedTouchScroll()");
+    expect(controller).toContain("activeEl.scrollTop+=dx");
+    expect(controller).toContain("activeEl.scrollLeft-=dy");
+    expect(theme).toContain("html.xe-mobile-landscape-rot .live-channel-search-overlay");
+    expect(theme).toContain("html.xe-mobile #screen-player .player-channels .pc-list");
+    expect(theme).toContain("touch-action: pan-y !important;");
+  });
 });
-
-
