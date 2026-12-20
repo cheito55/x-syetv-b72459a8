@@ -1,6 +1,6 @@
 /* X-SyeTV PWA service worker. Deliberately does not cache API, streams, credentials or media. */
-const CACHE_NAME = 'x-syetv-shell-v100';
-const ASSET_CACHE = 'x-syetv-assets-v100';
+const CACHE_NAME = 'x-syetv-shell-v102';
+const ASSET_CACHE = 'x-syetv-assets-v102';
 const scopeUrl = self.registration.scope;
 const shellUrl = new URL('index.html', scopeUrl).toString();
 
@@ -42,18 +42,33 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(shellUrl);
+      const netFetch = fetch(request).then(response => {
         if (response && response.ok) {
-          const cache = await caches.open(CACHE_NAME);
           cache.put(shellUrl, response.clone()).catch(() => {});
         }
         return response;
-      } catch (_) {
-        const cached = await caches.match(shellUrl);
-        if (cached) return cached;
-        return new Response('X-SyeTV no está disponible sin conexión.', {status: 503, headers: {'Content-Type':'text/plain; charset=utf-8'}});
+      });
+      if (!cached) {
+        try {
+          return await netFetch;
+        } catch (_) {
+          return new Response('X-SyeTV no está disponible sin conexión.', {status: 503, headers: {'Content-Type':'text/plain; charset=utf-8'}});
+        }
       }
+      event.waitUntil(netFetch.catch(() => {}));
+      let timerId = null;
+      try {
+        const fast = await Promise.race([
+          netFetch.catch(() => null),
+          new Promise(resolve => { timerId = setTimeout(() => resolve(null), 900); })
+        ]);
+        if (timerId) clearTimeout(timerId);
+        if (fast && fast.ok) return fast;
+      } catch (_) {}
+      if (timerId) clearTimeout(timerId);
+      return cached;
     })());
     return;
   }
