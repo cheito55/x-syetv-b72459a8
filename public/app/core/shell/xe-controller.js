@@ -49,6 +49,13 @@ function xeGetEffectiveAudioBoost(){
   if(k&&Object.prototype.hasOwnProperty.call(xeVideoBoostMap,k))return xeVideoBoostMap[k];
   return xeGetGlobalAudioBoostKey();
 }
+function xeBoostHasExoNative(){
+  return !!(
+    window.XeExoPlayer&&window.XeExoPlayer.isActive&&window.XeExoPlayer.isActive()&&
+    typeof window.XeExoPlayer.setAudioBoost==="function"&&
+    window.XeAndroidExo&&typeof window.XeAndroidExo.setAudioBoost==="function"
+  );
+}
 function xeBoostIsNativePlayer(){
   var avp=window.CactusAVPlay&&window.CactusAVPlay.isActive&&window.CactusAVPlay.isActive();
   if(!avp&&pe&&/^blob:/i.test(pe.currentSrc||pe.src||""))return false;
@@ -76,7 +83,7 @@ function xeClearBoostSilenceWatchdog(){
   if(xeBoostSilenceTimer){clearInterval(xeBoostSilenceTimer);xeBoostSilenceTimer=null;}
 }
 function xeSyncAudioBoostUI(){
-  var isNat=xeBoostIsNativePlayer();
+  var isNat=xeBoostIsNativePlayer()&&!xeBoostHasExoNative();
   var activeKey=xeGetEffectiveAudioBoost();
   var dpsRow=r("dps-row-boost");
   if(dpsRow)dpsRow.classList.toggle("is-hidden",isNat);
@@ -217,6 +224,9 @@ function xeApplyAudioBoost(levelKey,userInitiated){
   var norm=xeNormalizeBoostKey(levelKey);
   xeClearBoostSilenceWatchdog();
   xeStopBoostVolume();
+  if(xeBoostHasExoNative()){
+    return !!window.XeExoPlayer.setAudioBoost(norm);
+  }
   if(!pe)return false;
   var g=pe.__xeAudioGraph||null;
   if("off"===norm){
@@ -282,7 +292,7 @@ function xeApplyAudioBoost(levelKey,userInitiated){
 }
 function xeApplyAudioBoostForCurrentVideo(){
   var target=xeGetEffectiveAudioBoost();
-  if("off"===target&&(!pe||!pe.__xeAudioGraph))return;
+  if("off"===target&&(!pe||!pe.__xeAudioGraph)&&!xeBoostHasExoNative())return;
   xeApplyAudioBoost(target,false);
   xeSyncAudioBoostUI();
 }
@@ -309,7 +319,7 @@ function xeSetGlobalAudioBoost(levelKey){
   var idx=XE_BOOST_KEYS.indexOf(norm);
   ke.playback.boost=idx>=0?idx:0;
   saveGlobalPlaybackPrefs();
-  if(pe&&(pe.currentSrc||pe.src||pe._hls||pe._hlsInstance)){
+  if((pe&&(pe.currentSrc||pe.src||pe._hls||pe._hlsInstance))||xeBoostHasExoNative()){
     var k=xeBoostItemKey();
     if(!k||!Object.prototype.hasOwnProperty.call(xeVideoBoostMap,k)){
       xeApplyAudioBoost(norm,false);
