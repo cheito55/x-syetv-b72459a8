@@ -11,6 +11,10 @@
   var sessions = Object.create(null);
   var sidCounter = 0;
   var lastBoundsKey = '';
+  // Cambio de canal en maximizado: la superficie nativa no se oculta mientras llega el canal nuevo
+  // (igual que en TV, donde el reproductor sigue maximizado y solo cambia la señal).
+  var boundsHold = false;
+  var boundsHoldTimer = null;
 
   function bridge() {
     return w.XeAndroidExo || null;
@@ -109,6 +113,7 @@
     var b = bridge();
     if (!b || typeof b.setVideoBounds !== 'function') return;
     if (!current || current.stopped) {
+      if (boundsHold) return;
       if (lastBoundsKey !== 'hidden' || force) {
         lastBoundsKey = 'hidden';
         try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
@@ -156,6 +161,29 @@
       lastBoundsKey = key;
       try { b.setVideoBounds(rx, ry, rw, rh, vw, vh, false, true); } catch (_) {}
     }
+  }
+
+  function sendHiddenBounds() {
+    var b = bridge();
+    if (!b || typeof b.setVideoBounds !== 'function') return;
+    lastBoundsKey = 'hidden';
+    try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+  }
+
+  function releaseBoundsHold() {
+    boundsHold = false;
+    if (boundsHoldTimer) { clearTimeout(boundsHoldTimer); boundsHoldTimer = null; }
+  }
+
+  // Si el canal nuevo no llega en 8 s, recién ahí se oculta la superficie.
+  function holdSurface() {
+    releaseBoundsHold();
+    boundsHold = true;
+    boundsHoldTimer = setTimeout(function () {
+      boundsHoldTimer = null;
+      boundsHold = false;
+      if (!current || current.stopped) sendHiddenBounds();
+    }, 8000);
   }
 
   function startBoundsWatcher(state) {
@@ -659,6 +687,7 @@
     };
     current = state;
     sessions[sid] = state;
+    releaseBoundsHold();
     w.__xeManualAudioSelected = false;
     setTransparentClasses(true);
     hideHtmlPlayerElement();
@@ -896,7 +925,13 @@
         try { b.setAudioBoost('off'); } catch (_) {}
       }
       try { b.stop(); } catch (_) {}
-      try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+      if (landscapeWanted && isMaximizedNow()) {
+        // Cambio de canal en maximizado: no se manda "fullscreen=false" al nativo.
+        holdSurface();
+      } else {
+        releaseBoundsHold();
+        try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+      }
       // Si estaba maximizado en horizontal, el stop nativo no debe soltar la orientación (cambio de canal).
       if (landscapeWanted) holdLandscape();
     }
@@ -1062,7 +1097,7 @@
   } catch (_) {}
 
   w.XeExoPlayer = {
-    version: '1.2.1',
+    version: '1.2.2',
     available: available,
     isActive: isActive,
     isPaused: isPaused,
