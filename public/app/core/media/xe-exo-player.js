@@ -892,6 +892,9 @@
     setTransparentClasses(false);
     var b = bridge();
     if (b) {
+      if (typeof b.setAudioBoost === 'function') {
+        try { b.setAudioBoost('off'); } catch (_) {}
+      }
       try { b.stop(); } catch (_) {}
       try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
     }
@@ -944,6 +947,17 @@
     }
   }
 
+  function setAudioBoost(level) {
+    var b = bridge();
+    if (!b || typeof b.setAudioBoost !== 'function') return false;
+    try {
+      b.setAudioBoost(String(level || 'off'));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function getAudioTracks() {
     return (current && current.audioTracks) ? current.audioTracks.slice() : [];
   }
@@ -979,7 +993,7 @@
   }
 
   w.XeExoPlayer = {
-    version: '1.1.0',
+    version: '1.2.0',
     available: available,
     isActive: isActive,
     isPaused: isPaused,
@@ -996,6 +1010,7 @@
     getCurrentTime: getCurrentTime,
     getDuration: getDuration,
     setAspect: setAspect,
+    setAudioBoost: setAudioBoost,
     getAudioTracks: getAudioTracks,
     setAudioTrack: setAudioTrack,
     getTextTracks: getTextTracks,
