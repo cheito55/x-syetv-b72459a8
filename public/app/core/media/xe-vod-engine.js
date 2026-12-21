@@ -11,26 +11,36 @@
   function int(v, fallback) { var n = Number(v); return isFinite(n) && n >= 0 ? n : fallback; }
   function httpRequest(req, array, rangeCheck) {
     if (!req || !/^https?:\/\//i.test(req.url)) return Promise.reject(Error('El proveedor no entregó un destino de video válido.'));
-    var p = (w.XuperRelay && w.XuperRelay.fetchMedia)
-      ? w.XuperRelay.fetchMedia(w.fetch, req, 'stream', {redirect:'follow', cache:'no-store'})
-      : (function(){
-          var wReq = (w.XuperRelay && w.XuperRelay.wrapMediaRequest) ? w.XuperRelay.wrapMediaRequest(req, 'stream') : req;
-          return w.fetch(wReq.url, {method:'GET', headers:wReq.headers || {}, redirect:'follow', cache:'no-store'});
-        })();
-    return p
-      .then(function (r) {
-        if (w.XuperRelay && w.XuperRelay.syncClockFromHeaders) w.XuperRelay.syncClockFromHeaders(r.headers);
-        if (!r.ok && r.status !== 206) {try{if(r.body)r.body.cancel();}catch(_){ }throw w.XuperRelay.mediaError(r.status);}
-        if (rangeCheck && r.status === 200) {
-          try {if(r.body)r.body.cancel();}catch(_){}
-          throw Error('El servidor no acepta solicitudes HTTP Range; no se descargará una película completa.');
-        }
-        if (!array) return r;
-        return r.arrayBuffer();
-      }).catch(function(e) {
-        if (e instanceof TypeError) throw Error('El navegador Tizen no pudo leer el servidor multimedia. Revisa permisos CORS/HTTP del proveedor.');
-        throw e;
+    function browserFetch() {
+      var p = (w.XuperRelay && w.XuperRelay.fetchMedia)
+        ? w.XuperRelay.fetchMedia(w.fetch, req, 'stream', {redirect:'follow', cache:'no-store'})
+        : (function(){
+            var wReq = (w.XuperRelay && w.XuperRelay.wrapMediaRequest) ? w.XuperRelay.wrapMediaRequest(req, 'stream') : req;
+            return w.fetch(wReq.url, {method:'GET', headers:wReq.headers || {}, redirect:'follow', cache:'no-store'});
+          })();
+      return p
+        .then(function (r) {
+          if (w.XuperRelay && w.XuperRelay.syncClockFromHeaders) w.XuperRelay.syncClockFromHeaders(r.headers);
+          if (!r.ok && r.status !== 206) {try{if(r.body)r.body.cancel();}catch(_){ }throw w.XuperRelay.mediaError(r.status);}
+          if (rangeCheck && r.status === 200) {
+            try {if(r.body)r.body.cancel();}catch(_){}
+            throw Error('El servidor no acepta solicitudes HTTP Range; no se descargará una película completa.');
+          }
+          if (!array) return r;
+          return r.arrayBuffer();
+        }).catch(function(e) {
+          if (e instanceof TypeError) throw Error('El navegador Tizen no pudo leer el servidor multimedia. Revisa permisos CORS/HTTP del proveedor.');
+          throw e;
+        });
+    }
+    if (array && !rangeCheck && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && typeof w.XeExoPlayer.fetchBinary === 'function') {
+      return w.XeExoPlayer.fetchBinary(req).catch(function(nativeErr) {
+        var msg = String((nativeErr && nativeErr.message) || nativeErr || '');
+        if (/no disponible/i.test(msg)) return browserFetch();
+        throw nativeErr;
       });
+    }
+    return browserFetch();
   }
   function inspectIdxg(buffer, total) {
     var b = new Uint8Array(buffer), v = new DataView(buffer);
@@ -224,8 +234,12 @@
                ambas esperas se solapen y el bloque 0 llegue ya con el archivo caliente. */
             try{
               var warmReq=session.mediaRequest('bytes=0-65535'),tWarm=Date.now();
-              tm('calentando CDN (Range 0-64 KB)');
-              httpRequest(warmReq,true,false).then(function(){tm('CDN calentado en '+(Date.now()-tWarm)+' ms');},function(e){tm('calentamiento falló: '+(e&&e.message||e));});
+              if (w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && typeof w.XeExoPlayer.warmUrl === 'function' && w.XeExoPlayer.warmUrl(warmReq)) {
+                tm('calentando CDN nativo (Java)');
+              } else {
+                tm('calentando CDN (Range 0-64 KB)');
+                httpRequest(warmReq,true,false).then(function(){tm('CDN calentado en '+(Date.now()-tWarm)+' ms');},function(e){tm('calentamiento falló: '+(e&&e.message||e));});
+              }
             }catch(e){tm('calentamiento no iniciado: '+(e&&e.message||e));}
             return httpRequest(session.idxgRequest(),true,false).then(function(index){
               tm('índice IDXG');
@@ -627,7 +641,7 @@
     });
   }
   var pendingStart=false;
-  w.CactusVODBrowser={prepare:prepare,start:function(player,info){pendingStart=true;if(player&&!player.renewSession){player.renewSession=function(rOpts){rOpts=rOpts||{};var curH=player.session&&player.session.host||'';var it=player.item||null;if(it){return prepare(it,{forceRefresh:true,excludeHost:rOpts.excludeHost||curH,preferAlternate:!!rOpts.preferAlternate}).then(function(fresh){if(fresh.session){player.session=fresh.session;player.sessionOpts=fresh.sessionOpts;}return fresh.session;});}return w.CactusDirect.connect().then(function(c){if(c.stream&&typeof c.stream.clearSlbCache==='function')c.stream.clearSlbCache();return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){var o=Object.assign({},player.sessionOpts||{},{excludeHost:rOpts.excludeHost||curH,preferAlternate:!!rOpts.preferAlternate});var ns=c.stream.createCflSession('vod',o,slb);player.session=ns;return ns;});});};}if(w.XeExoPlayer&&w.XeExoPlayer.available&&w.XeExoPlayer.available()&&!w.__xeExoVodDisabled){var exoP;try{exoP=w.XeExoPlayer.startVod(player,info);}catch(exoErr){exoP=Promise.reject(exoErr);}if(exoP&&typeof exoP.then==='function'){return new Promise(function(resolve,reject){var settled=false,exoTimer=null;function exoFallback(err){if(settled)return;settled=true;if(exoTimer){clearTimeout(exoTimer);exoTimer=null;}var msg=String(err&&err.message||err||'');if(/cancelad/i.test(msg)){pendingStart=false;reject(err);return;}w.__xeExoVodDisabled=true;w.__xeExoVodLastError=msg;try{localStorage.setItem('xeExoVodLastError',msg+' | '+new Date().toISOString());}catch(_){}try{console.warn('[ExoPlayer VOD] falló, uso el reproductor clásico:',msg);}catch(_){}try{if(w.XeTiming)w.XeTiming.log('exo vod falló -> motor clásico: '+msg);}catch(_){}try{if(w.__xeSetPlayerStatusText)w.__xeSetPlayerStatusText('ExoPlayer falló ('+msg.slice(0,80)+'). Usando reproductor clásico…');}catch(_){}try{w.XeExoPlayer.stop();}catch(_){}var p2;try{p2=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);}catch(e2){pendingStart=false;reject(e2);return;}if(p2&&typeof p2.then==='function'){p2.then(function(v){pendingStart=false;resolve(v);},function(e3){pendingStart=false;reject(e3);});}else{pendingStart=false;resolve(p2);}}exoTimer=setTimeout(function(){exoFallback(new Error('ExoPlayer no arrancó en 15 s'));},15000);exoP.then(function(v){if(settled)return;settled=true;if(exoTimer){clearTimeout(exoTimer);exoTimer=null;}pendingStart=false;resolve(v);},exoFallback);});}else{pendingStart=false;}return exoP;}var p=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);if(p&&typeof p.then==='function'){p.then(function(){pendingStart=false;},function(){pendingStart=false;});}else{pendingStart=false;}return p;},stop:function(){pendingStart=false;if(w.XeExoPlayer&&w.XeExoPlayer.isActive&&w.XeExoPlayer.isActive()){try{w.XeExoPlayer.stop();}catch(_){}}return stop();},isActive:function(){return !!current||!!pendingStart||!!(w.CactusHEVC&&w.CactusHEVC.isActive&&w.CactusHEVC.isActive())||!!(w.XeExoPlayer&&w.XeExoPlayer.isActive&&w.XeExoPlayer.isActive());},idxg:inspectIdxg,version:'1.2.5'};
+  w.CactusVODBrowser={prepare:prepare,start:function(player,info){pendingStart=true;if(player&&!player.renewSession){player.renewSession=function(rOpts){rOpts=rOpts||{};var curH=player.session&&player.session.host||'';var it=player.item||null;if(it){return prepare(it,{forceRefresh:true,excludeHost:rOpts.excludeHost||curH,preferAlternate:!!rOpts.preferAlternate}).then(function(fresh){if(fresh.session){player.session=fresh.session;player.sessionOpts=fresh.sessionOpts;}return fresh.session;});}return w.CactusDirect.connect().then(function(c){if(c.stream&&typeof c.stream.clearSlbCache==='function')c.stream.clearSlbCache();return c.stream.getSlbInfo({forceRefresh:true}).then(function(slb){var o=Object.assign({},player.sessionOpts||{},{excludeHost:rOpts.excludeHost||curH,preferAlternate:!!rOpts.preferAlternate});var ns=c.stream.createCflSession('vod',o,slb);player.session=ns;return ns;});});};}if(w.XeExoPlayer&&w.XeExoPlayer.available&&w.XeExoPlayer.available()&&!w.__xeExoVodDisabled){var exoP;try{exoP=w.XeExoPlayer.startVod(player,info);}catch(exoErr){exoP=Promise.reject(exoErr);}if(exoP&&typeof exoP.then==='function'){return new Promise(function(resolve,reject){var settled=false,exoTimer=null;function exoFallback(err){if(settled)return;settled=true;if(exoTimer){clearTimeout(exoTimer);exoTimer=null;}var msg=String(err&&err.message||err||'');if(/cancelad/i.test(msg)){pendingStart=false;reject(err);return;}if(/sin imagen|decod|codec|mediacodec|renderer/i.test(msg)){w.__xeExoVodDisabled=true;}w.__xeExoVodLastError=msg;try{localStorage.setItem('xeExoVodLastError',msg+' | '+new Date().toISOString());}catch(_){}try{console.warn('[ExoPlayer VOD] falló, uso el reproductor clásico:',msg);}catch(_){}try{if(w.XeTiming)w.XeTiming.log('exo vod falló -> motor clásico: '+msg);}catch(_){}try{if(w.__xeSetPlayerStatusText)w.__xeSetPlayerStatusText('ExoPlayer falló ('+msg.slice(0,80)+'). Usando reproductor clásico…');}catch(_){}try{w.XeExoPlayer.stop();}catch(_){}var p2;try{p2=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);}catch(e2){pendingStart=false;reject(e2);return;}if(p2&&typeof p2.then==='function'){p2.then(function(v){pendingStart=false;resolve(v);},function(e3){pendingStart=false;reject(e3);});}else{pendingStart=false;resolve(p2);}}exoTimer=setTimeout(function(){exoFallback(new Error('ExoPlayer no arrancó en 24 s'));},24000);exoP.then(function(v){if(settled)return;settled=true;if(exoTimer){clearTimeout(exoTimer);exoTimer=null;}pendingStart=false;resolve(v);},exoFallback);});}else{pendingStart=false;}return exoP;}var p=w.CactusHEVC ? w.CactusHEVC.start(player,info,start) : start(player,info);if(p&&typeof p.then==='function'){p.then(function(){pendingStart=false;},function(){pendingStart=false;});}else{pendingStart=false;}return p;},stop:function(){pendingStart=false;if(w.XeExoPlayer&&w.XeExoPlayer.isActive&&w.XeExoPlayer.isActive()){try{w.XeExoPlayer.stop();}catch(_){}}return stop();},isActive:function(){return !!current||!!pendingStart||!!(w.CactusHEVC&&w.CactusHEVC.isActive&&w.CactusHEVC.isActive())||!!(w.XeExoPlayer&&w.XeExoPlayer.isActive&&w.XeExoPlayer.isActive());},idxg:inspectIdxg,version:'1.2.6'};
   // Replace only play: preserve all other catalog requests, favorites and sessions.
   w.CactusDirect.http=function(method,args){
     if(method!=='play')return oldHttp(method,args);

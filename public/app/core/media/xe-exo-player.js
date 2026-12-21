@@ -55,12 +55,28 @@
     return lines.join('\n');
   }
 
+  var binaryCallbacks = Object.create(null);
+  var binaryReqSeq = 0;
+
   function setTransparentClasses(on) {
+    var active = !!on;
     var root = d.documentElement;
     var sp = d.getElementById('screen-player');
-    if (root) root.classList.toggle('cactus-av-active', !!on);
-    if (d.body) d.body.classList.toggle('cactus-av-active', !!on);
-    if (sp) sp.classList.toggle('cactus-av-active', !!on);
+    if (root) root.classList.toggle('cactus-av-active', active);
+    if (d.body) d.body.classList.toggle('cactus-av-active', active);
+    if (sp) sp.classList.toggle('cactus-av-active', active);
+    try {
+      if (w.parent && w.parent !== w) {
+        if (typeof w.parent.__xeSetParentExoTransparent === 'function') {
+          w.parent.__xeSetParentExoTransparent(active);
+        } else if (w.parent.document && w.parent.document.documentElement) {
+          w.parent.document.documentElement.classList.toggle('xe-exo-transparent', active);
+        }
+        if (typeof w.parent.postMessage === 'function') {
+          w.parent.postMessage({ type: 'xe-exo-transparent', active: active }, '*');
+        }
+      }
+    } catch (_) {}
   }
 
   function hideHtmlPlayerElement() {
@@ -69,6 +85,24 @@
       try { pe.pause(); } catch (_) {}
       pe.classList.remove('is-active');
     }
+  }
+
+  function getIframeOffset() {
+    var ox = 0, oy = 0, topW = 0, topH = 0;
+    try {
+      if (w.parent && w.parent !== w && w.frameElement && typeof w.frameElement.getBoundingClientRect === 'function') {
+        var fr = w.frameElement.getBoundingClientRect();
+        if (fr) {
+          ox = Number(fr.left) || 0;
+          oy = Number(fr.top) || 0;
+        }
+        if (w.top) {
+          topW = w.top.innerWidth || 0;
+          topH = w.top.innerHeight || 0;
+        }
+      }
+    } catch (_) {}
+    return { ox: ox, oy: oy, topW: topW, topH: topH };
   }
 
   function syncBounds(force) {
@@ -90,9 +124,10 @@
       return;
     }
 
+    var off = getIframeOffset();
+    var vw = off.topW || w.innerWidth || d.documentElement.clientWidth || 1280;
+    var vh = off.topH || w.innerHeight || d.documentElement.clientHeight || 720;
     var isMini = sp.classList.contains('is-mini');
-    var vw = w.innerWidth || d.documentElement.clientWidth || 1280;
-    var vh = w.innerHeight || d.documentElement.clientHeight || 720;
 
     if (!isMini) {
       var fsKey = 'fs:' + vw + 'x' + vh;
@@ -112,8 +147,8 @@
     var rect = targetEl.getBoundingClientRect();
     if (!rect || rect.width <= 1 || rect.height <= 1) return;
 
-    var rx = Math.round(rect.left);
-    var ry = Math.round(rect.top);
+    var rx = Math.round(rect.left + off.ox);
+    var ry = Math.round(rect.top + off.oy);
     var rw = Math.round(rect.width);
     var rh = Math.round(rect.height);
     var key = 'mini:' + rx + ',' + ry + ',' + rw + ',' + rh + '/' + vw + 'x' + vh;
@@ -408,7 +443,7 @@
     if (evName === 'firstFrame') {
       state.firstFrame = true;
       if (state.frameTimer) { clearTimeout(state.frameTimer); state.frameTimer = null; }
-      if (state.playingSeen && !state.hasPlayed) completeFirstPlaying(state);
+      if (!state.hasPlayed) completeFirstPlaying(state);
       return;
     }
 
@@ -417,10 +452,59 @@
     }
   };
 
+  w.__xeExoBinaryCallback = function (reqId, b64, errMsg, status) {
+    var cb = binaryCallbacks[reqId];
+    if (!cb) return;
+    delete binaryCallbacks[reqId];
+    if (errMsg || !b64) {
+      var e = new Error(errMsg || ('HTTP ' + (status || 0)));
+      e.status = Number(status || 0);
+      cb.reject(e);
+      return;
+    }
+    try {
+      var bin = w.atob(b64);
+      var len = bin.length;
+      var bytes = new Uint8Array(len);
+      for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      cb.resolve(bytes.buffer);
+    } catch (decErr) {
+      cb.reject(decErr);
+    }
+  };
+
+  function fetchBinary(req) {
+    var b = bridge();
+    if (!b || typeof b.fetchBinaryAsync !== 'function' || !req || !req.url) {
+      return Promise.reject(new Error('fetchBinaryAsync no disponible'));
+    }
+    var reqId = ++binaryReqSeq;
+    return new Promise(function (resolve, reject) {
+      binaryCallbacks[reqId] = { resolve: resolve, reject: reject };
+      try {
+        b.fetchBinaryAsync(reqId, String(req.url), JSON.stringify(req.headers || {}));
+      } catch (e) {
+        delete binaryCallbacks[reqId];
+        reject(e);
+      }
+    });
+  }
+
+  function warmUrl(req) {
+    var b = bridge();
+    if (!b || typeof b.warmUrl !== 'function' || !req || !req.url) return false;
+    try {
+      b.warmUrl(String(req.url), JSON.stringify(req.headers || {}));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // Películas/series (.ts): no se da por iniciada la reproducción hasta que ExoPlayer
-  // dibuja el primer cuadro. Si suena audio pero no llega imagen (códec de video no
-  // soportado, p. ej. HEVC 10 bits), se rechaza y el motor VOD vuelve al reproductor clásico.
-  var FIRST_FRAME_WAIT_MS = 4000;
+  // dibuja el primer cuadro. Si suena audio pero no llega imagen (códec no soportado),
+  // se rechaza y el motor VOD vuelve al reproductor clásico.
+  var FIRST_FRAME_WAIT_MS = 6000;
 
   function failVodNoFrame(state) {
     var rej = state._rejectStart;
@@ -583,6 +667,18 @@
     return state;
   }
 
+  function findStartSegmentIndex(segments, startSec) {
+    if (!segments || !segments.length || !(startSec > 0)) return 0;
+    var acc = 0;
+    for (var i = 0; i < segments.length; i++) {
+      var dur = Number(segments[i].duration || 4);
+      if (!(dur > 0)) dur = 4;
+      if (acc + dur > startSec) return i;
+      acc += dur;
+    }
+    return Math.max(0, segments.length - 1);
+  }
+
   function startVod(player, info) {
     if (!available() || !player || !player.segments || !player.segments.length) {
       return Promise.reject(new Error('ExoPlayer no disponible para VOD TS'));
@@ -604,7 +700,43 @@
     try { if (w.XeTiming) w.XeTiming.log('exo vod-ts: registrando playlist (' + player.segments.length + ' segs)'); } catch (_) {}
     var m3u8 = buildVodPlaylist(state.sid, base, player.segments);
     var b = bridge();
-    b.registerVodPlaylist(state.sid, m3u8);
+    if (typeof b.registerVodSession === 'function') {
+      var startIdx = findStartSegmentIndex(player.segments, startSec);
+      var compactSegs = [];
+      for (var si = 0; si < player.segments.length; si++) {
+        compactSegs.push([Number(player.segments[si].start || 0), Number(player.segments[si].end || 0)]);
+      }
+      var seedUrl = '';
+      var seedHeaders = {};
+      var seedHost = '';
+      var seedExp = 0;
+      try {
+        if (player.session && typeof player.session.mediaRequest === 'function') {
+          var firstSeg = player.segments[startIdx] || player.segments[0];
+          var sReq = player.session.mediaRequest('bytes=' + firstSeg.start + '-' + firstSeg.end);
+          seedUrl = (sReq && sReq.url) || '';
+          seedHeaders = (sReq && sReq.headers) || {};
+          seedHost = player.session.host || '';
+          seedExp = Number(player.session.expired || 0);
+        }
+      } catch (_) {}
+      try {
+        b.registerVodSession(state.sid, JSON.stringify({
+          m3u8: m3u8,
+          startIdx: startIdx,
+          url: seedUrl,
+          headers: seedHeaders,
+          host: seedHost,
+          startedAt: state.startedAt,
+          expiredSec: seedExp,
+          segments: compactSegs
+        }));
+      } catch (_) {
+        b.registerVodPlaylist(state.sid, m3u8);
+      }
+    } else {
+      b.registerVodPlaylist(state.sid, m3u8);
+    }
     if (w.CactusProgress && typeof w.CactusProgress.loading === 'function') {
       try { w.CactusProgress.loading(); } catch (_) {}
     }
@@ -847,10 +979,12 @@
   }
 
   w.XeExoPlayer = {
-    version: '1.0.0',
+    version: '1.1.0',
     available: available,
     isActive: isActive,
     isPaused: isPaused,
+    fetchBinary: fetchBinary,
+    warmUrl: warmUrl,
     startVod: startVod,
     startVodMp4: startVodMp4,
     startLivePortal: startLivePortal,
