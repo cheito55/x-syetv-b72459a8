@@ -103,9 +103,23 @@ function Index() {
     window.addEventListener("orientationchange", fitHeight);
 
     const frame = frameRef.current;
+    const setParentExoTransparent = (active: boolean) => {
+      try {
+        document.documentElement.classList.toggle("xe-exo-transparent", !!active);
+        document.body.style.backgroundColor = active ? "transparent" : "";
+        if (box) box.style.background = active ? "transparent" : "#070b14";
+      } catch {
+        /* ignore */
+      }
+    };
     // Para APK móvil/tablet que cargan "/" en lugar de "/app/index.html":
-    // expone window.xeNativeBack() en el contenedor y lo reenvía al iframe.
-    const winWithBack = window as Window & { xeNativeBack?: () => boolean };
+    // expone window.xeNativeBack() en el contenedor y lo reenvía al iframe,
+    // y transparenta el contenedor cuando ExoPlayer nativo está activo.
+    const winWithBack = window as Window & {
+      xeNativeBack?: () => boolean;
+      __xeSetParentExoTransparent?: (active: boolean) => void;
+    };
+    winWithBack.__xeSetParentExoTransparent = setParentExoTransparent;
     winWithBack.xeNativeBack = () => {
       try {
         const child = frame?.contentWindow as
@@ -118,6 +132,13 @@ function Index() {
       }
       return false;
     };
+    const onMessage = (ev: MessageEvent) => {
+      const data = ev?.data as { type?: string; active?: boolean } | null | undefined;
+      if (data && data.type === "xe-exo-transparent") {
+        setParentExoTransparent(!!data.active);
+      }
+    };
+    window.addEventListener("message", onMessage);
     const focusApp = () => {
       try {
         frame?.focus();
@@ -169,6 +190,9 @@ function Index() {
 
     return () => {
       if (winWithBack.xeNativeBack) delete winWithBack.xeNativeBack;
+      if (winWithBack.__xeSetParentExoTransparent) delete winWithBack.__xeSetParentExoTransparent;
+      setParentExoTransparent(false);
+      window.removeEventListener("message", onMessage);
       window.removeEventListener("resize", fitHeight);
       window.removeEventListener("orientationchange", fitHeight);
       frame?.removeEventListener("load", focusApp);
