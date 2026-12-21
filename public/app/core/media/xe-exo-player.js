@@ -898,15 +898,7 @@
       try { b.stop(); } catch (_) {}
       try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
       // Si estaba maximizado en horizontal, el stop nativo no debe soltar la orientación (cambio de canal).
-      if (landscapeWanted && typeof b.setLandscapeMode === 'function') {
-        try { b.setLandscapeMode(true); } catch (_) {}
-        setTimeout(function () {
-          var bb = bridge();
-          if (landscapeWanted && bb && typeof bb.setLandscapeMode === 'function') {
-            try { bb.setLandscapeMode(true); } catch (_) {}
-          }
-        }, 250);
-      }
+      if (landscapeWanted) holdLandscape();
     }
   }
 
@@ -996,17 +988,81 @@
   }
 
   var landscapeWanted = false;
+  var landscapeTimers = [];
+  var landscapeGuardTimer = null;
+
+  function isMaximizedNow() {
+    var root = d.documentElement;
+    return !!(root && root.classList.contains('xe-true-fullscreen'));
+  }
+
+  function viewportIsPortrait() {
+    var vw = w.innerWidth || 0;
+    var vh = w.innerHeight || 0;
+    return vw > 0 && vh > 0 && vw < vh;
+  }
+
+  function forceLandscape() {
+    var b = bridge();
+    if (!landscapeWanted || !b || typeof b.setLandscapeMode !== 'function') return;
+    try { b.setLandscapeMode(true); } catch (_) {}
+  }
+
+  function clearLandscapeTimers() {
+    while (landscapeTimers.length) clearTimeout(landscapeTimers.pop());
+  }
+
+  // Deja de querer horizontal (sin tocar la orientación nativa): solo apaga la guardia.
+  function dropLandscapeWanted() {
+    landscapeWanted = false;
+    clearLandscapeTimers();
+    if (landscapeGuardTimer) {
+      clearInterval(landscapeGuardTimer);
+      landscapeGuardTimer = null;
+    }
+  }
+
+  // Si sigue maximizado y el visor quedó en vertical, vuelve a pedir horizontal.
+  function guardLandscape() {
+    if (!landscapeWanted) return;
+    if (!isMaximizedNow()) { dropLandscapeWanted(); return; }
+    if (viewportIsPortrait()) forceLandscape();
+  }
+
+  // Tras un stop nativo (cambio de canal) el APK puede soltar la orientación tarde o en varios pasos:
+  // se vuelve a pedir ya y otra vez en ráfaga, y la guardia cubre cualquier giro posterior.
+  function holdLandscape() {
+    if (!landscapeWanted) return;
+    forceLandscape();
+    clearLandscapeTimers();
+    [150, 400, 900, 1800, 3500].forEach(function (ms) {
+      landscapeTimers.push(setTimeout(guardLandscape, ms));
+    });
+  }
 
   function setLandscapeMode(landscape) {
-    landscapeWanted = !!landscape;
     var b = bridge();
+    if (landscape) {
+      landscapeWanted = true;
+      if (!landscapeGuardTimer) landscapeGuardTimer = setInterval(guardLandscape, 600);
+    } else {
+      dropLandscapeWanted();
+    }
     if (b && typeof b.setLandscapeMode === 'function') {
       try { b.setLandscapeMode(!!landscape); } catch (_) {}
     }
   }
 
+  function onViewportChange() {
+    if (landscapeWanted) setTimeout(guardLandscape, 60);
+  }
+  try {
+    w.addEventListener('resize', onViewportChange);
+    w.addEventListener('orientationchange', onViewportChange);
+  } catch (_) {}
+
   w.XeExoPlayer = {
-    version: '1.2.0',
+    version: '1.2.1',
     available: available,
     isActive: isActive,
     isPaused: isPaused,
