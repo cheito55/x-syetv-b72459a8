@@ -164,3 +164,9 @@
     height: 100dvh;
   }
 }
+
+html.xe-exo-transparent,
+html.xe-exo-transparent body {
+  background: transparent !important;
+  background-color: transparent !important;
+}
