@@ -14519,22 +14519,29 @@ html.xe-mobile-landscape-rot .xe-agenda-overlay {
 
 /* =============================================================================
    APK Android ExoPlayer nativo (html.cactus-av-active)
-   Transparenta el WebView sobre PlayerView conservando la UI y paneles HTML
+   Transparenta el WebView sobre TextureView/PlayerView conservando UI y paneles HTML
    ============================================================================= */
 html.cactus-av-active,
 html.cactus-av-active body,
 html.cactus-av-active #app,
 html.cactus-av-active.xe-device-pc,
 html.cactus-av-active.xe-device-tv,
+html.cactus-av-active.xe-device-mobile,
+html.cactus-av-active.xe-mobile,
 html.cactus-av-active.xe-device-pc body,
 html.cactus-av-active.xe-device-tv body,
+html.cactus-av-active.xe-mobile body,
 html.cactus-av-active.xe-device-pc #app,
 html.cactus-av-active.xe-device-tv #app,
+html.cactus-av-active.xe-mobile #app,
 html.cactus-av-active:not(.xe-mobile) #screen-detail,
 html.cactus-av-active:not(.xe-mobile) #screen-detail .detail-player,
 html.cactus-av-active #screen-player,
+html.cactus-av-active #screen-player.is-active,
 html.cactus-av-active #screen-player:not(.is-mini),
 html.cactus-av-active #screen-player.is-mini,
+html.cactus-av-active.xe-mobile #screen-player.is-mini,
+html.cactus-av-active.xe-mobile #screen-player.is-mini .player-stage,
 html.cactus-av-active #screen-player .player-stage,
 html.cactus-av-active #player-stage {
   background: transparent !important;
@@ -14546,6 +14553,8 @@ html.xe-mobile.cactus-av-active #screen-detail {
 html.cactus-av-active #screen-player .player-frame,
 html.cactus-av-active #player-video {
   opacity: 0 !important;
+  visibility: hidden !important;
+  background: transparent !important;
   pointer-events: none !important;
 }
 
