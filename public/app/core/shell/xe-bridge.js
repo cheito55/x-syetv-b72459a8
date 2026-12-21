@@ -129,20 +129,17 @@
     var nav = w.navigator || {};
     var ua = String(nav.userAgent || '');
     if (/SMART-TV|SmartTV|Tizen|Maple|SmartHub|Web0S|webOS|NetCast|HbbTV|BRAVIA|SonyCEBrowser|SonyDTV|KDL-\d+|XBR-\d+|AFT[A-Z0-9]+|Fire\s?TV|FireTV|Google\s?TV|GoogleTV|Android\s?TV|AndroidTV|Chromecast|CrKey|Sabrina|Boreal|ADT-\d|VIDAA|Roku|AppleTV|PhilipsTV|NETTV|Opera TV|OMI\/|TV Safari|MIBOX|Mi\s?Box|Mi\s?TV|MiTV|Mi\s?Stick|MiStick|TV\s?Stick|TVStick|Aquaman|MDZ-\d+|TV\s?Box|TVBox|OTT\s?Box|SHIELD|Nexus Player|Leanback|WhaleTV|Vewd|Hisense|Skyworth|Changhong|MECOOL|Homatics|Beelink|Ugoos|Tanix|Zidoo|Minix|Vontar|X96\w*|H96\w*|HK1\w*|MXQ\w*|MX10\w*|TX[369]\w*|T95\w*|Onn[\s_-]*(?:4K|FHD|HD|TV|Box|Stick)|Realme.*(?:TV|Stick)|BrowseHere|Odin|Zeus|TV\s?Bro|TVBro|PuffinTV|JioPagesTV|\bTV\b/i.test(ua)) return 'tv';
-    if (/Android/i.test(ua) && nav.maxTouchPoints === 0 && sw > sh) return 'tv';
-    if (/SamsungBrowser/i.test(ua) && /Linux/i.test(ua) && nav.maxTouchPoints === 0 && sw > sh) return 'tv';
+    if (!(sw > sh)) return 'mobile';
+    if (/Android/i.test(ua) && nav.maxTouchPoints === 0) return 'tv';
+    if (/SamsungBrowser/i.test(ua) && /Linux/i.test(ua) && nav.maxTouchPoints === 0) return 'tv';
     if (isSpoofedAndroidTv(nav, ua, sw, sh)) return 'tv';
-    if (/iPhone|iPod|Windows Phone|Android.*Mobile|Mobi/i.test(ua)) return 'mobile';
-    if (/Android/i.test(ua) && !/Android.*Mobile|Mobi/i.test(ua) && sw >= 960 && sw > sh) return 'tv';
     var hasTouch = ('ontouchstart' in w) || (nav.maxTouchPoints > 0);
-    if (hasTouch && Math.min(sw, sh) <= 640) return 'mobile';
-    var isTablet = /iPad|Tablet|Android/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
-    if (isTablet && Math.min(sw, sh) <= 820) return 'mobile';
-    if (sw <= 960) return 'mobile';
+    var isPortableUa = /iPhone|iPod|iPad|Tablet|Mobile|Mobi|Android|Windows Phone|Silk|Kindle/i.test(ua) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+    if (hasTouch || isPortableUa || sw <= 960) return 'tv';
     return 'pc';
   }
   w.__xeDetectDeviceKind = detectDeviceKind;
-  // 1. Auto-escalador de resolución universal (móvil nativo <= 900px, TV/desktop 1366x768 hasta 4K)
+  // 1. Auto-escalador de resolución universal (vertical = móvil; apaisado = TV/PC adaptado al tamaño real)
   function fitResolution() {
     try {
       var sw = w.innerWidth || (d.documentElement && d.documentElement.clientWidth) || 1920;
@@ -155,17 +152,16 @@
       var _ae = d.activeElement;
       if (_ae && (_ae.id === 'tv-search-input' || _ae.id === 'tv-lcs-input') && d.documentElement && d.documentElement.classList.contains('xe-device-tv')) return;
 
+      var prevMobile = d.documentElement ? d.documentElement.classList.contains('xe-mobile') : false;
+      var prevTv = d.documentElement ? d.documentElement.classList.contains('xe-device-tv') : false;
+
       var device = detectDeviceKind(sw, sh);
       var isMobile = device === 'mobile';
       if (d.documentElement) {
         d.documentElement.classList.toggle('xe-device-tv', device === 'tv');
         d.documentElement.classList.toggle('xe-device-pc', device === 'pc');
-      }
-      var prevMobile = d.documentElement ? d.documentElement.classList.contains('xe-mobile') : false;
-
-      if (d.documentElement) {
         d.documentElement.classList.toggle('xe-mobile', !!isMobile);
-        if (isMobile && sw > sh) {
+        if (!isMobile || sw > sh) {
           d.documentElement.classList.remove('xe-mobile-landscape-rot');
         }
       }
@@ -186,7 +182,7 @@
         app.style.top = '';
       } else if (device === 'tv' || sw !== 1920 || sh !== 1080) {
         // Fill the whole PC/TV screen cleanly; on TV apply a subtle scale boost (1872x1053 base)
-        // so text, posters and cards look larger and well-adapted across 720p/1080p/4K TVs.
+        // so text, posters and cards look larger and well-adapted across 720p/1080p/4K and tablets/phones in landscape.
         var scale = Math.min(sw / baseW, sh / baseH);
         app.style.transform = 'scale(' + scale + ')';
         app.style.transformOrigin = '0 0';
@@ -206,15 +202,23 @@
       // Mini reproductor de la ficha (PC/TV): su borde izquierdo no pasa de x=1250 en
       // lienzos anchos y solo crece cuando queda libre ese espacio junto a los botones.
       var rootStyle = d.documentElement && d.documentElement.style;
-      if (rootStyle && rootStyle.setProperty && !isMobile) {
-        var canvasW = Math.round(sw / Math.min(sw / baseW, sh / baseH));
-        var miniW = Math.max(765, Math.min(889, canvasW - 1330));
-        rootStyle.setProperty('--xe-mini-w', miniW + 'px');
-        rootStyle.setProperty('--xe-mini-h', (miniW === 765 ? 428 : Math.round(miniW * 9 / 16)) + 'px');
-        rootStyle.setProperty('--xe-mini-r', Math.max(80, canvasW - 1250 - miniW) + 'px');
+      if (rootStyle && rootStyle.setProperty) {
+        if (isMobile) {
+          if (rootStyle.removeProperty) {
+            rootStyle.removeProperty('--xe-mini-w');
+            rootStyle.removeProperty('--xe-mini-h');
+            rootStyle.removeProperty('--xe-mini-r');
+          }
+        } else {
+          var canvasW = Math.round(sw / Math.min(sw / baseW, sh / baseH));
+          var miniW = Math.max(765, Math.min(889, canvasW - 1330));
+          rootStyle.setProperty('--xe-mini-w', miniW + 'px');
+          rootStyle.setProperty('--xe-mini-h', (miniW === 765 ? 428 : Math.round(miniW * 9 / 16)) + 'px');
+          rootStyle.setProperty('--xe-mini-r', Math.max(80, canvasW - 1250 - miniW) + 'px');
+        }
       }
 
-      if (prevMobile !== isMobile && typeof w.dispatchEvent === 'function') {
+      if ((prevMobile !== isMobile || prevTv !== (device === 'tv')) && typeof w.dispatchEvent === 'function') {
         try {
           var ev = d.createEvent ? d.createEvent('Event') : null;
           if (ev) { ev.initEvent('xe-layout-mode', false, false); w.dispatchEvent(ev); }
