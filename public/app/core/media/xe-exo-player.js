@@ -897,6 +897,16 @@
       }
       try { b.stop(); } catch (_) {}
       try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+      // Si estaba maximizado en horizontal, el stop nativo no debe soltar la orientación (cambio de canal).
+      if (landscapeWanted && typeof b.setLandscapeMode === 'function') {
+        try { b.setLandscapeMode(true); } catch (_) {}
+        setTimeout(function () {
+          var bb = bridge();
+          if (landscapeWanted && bb && typeof bb.setLandscapeMode === 'function') {
+            try { bb.setLandscapeMode(true); } catch (_) {}
+          }
+        }, 250);
+      }
     }
   }
 
@@ -985,7 +995,10 @@
     }
   }
 
+  var landscapeWanted = false;
+
   function setLandscapeMode(landscape) {
+    landscapeWanted = !!landscape;
     var b = bridge();
     if (b && typeof b.setLandscapeMode === 'function') {
       try { b.setLandscapeMode(!!landscape); } catch (_) {}
