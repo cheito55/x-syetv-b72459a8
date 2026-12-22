@@ -46,11 +46,26 @@
 
   function isImgHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
-    return !!(h && _blockedImgHosts[h]);
+    if (!h) return false;
+    if (_blockedImgHosts[h]) return true;
+    var map = readBlockedStore("xuper.img_blocked_hosts");
+    if (map && map[h] && (Date.now() - Number(map[h])) < BLOCK_TTL_MS) {
+      _blockedImgHosts[h] = true;
+      return true;
+    }
+    return false;
   }
   function markImgHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
-    if (h) _blockedImgHosts[h] = true;
+    if (!h) return;
+    _blockedImgHosts[h] = true;
+    var map = readBlockedStore("xuper.img_blocked_hosts") || {};
+    var now = Date.now(), cleaned = {}, k;
+    for (k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k) && (now - Number(map[k])) < BLOCK_TTL_MS) cleaned[k] = map[k];
+    }
+    cleaned[h] = now;
+    writeBlockedStore("xuper.img_blocked_hosts", cleaned);
   }
 
   function isStreamHostBlocked(rawUrl) {
