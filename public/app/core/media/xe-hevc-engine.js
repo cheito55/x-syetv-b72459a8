@@ -413,11 +413,14 @@
         if(ab)ab.addEventListener('error',function(){s.lastSbError='AB_ERROR';});
         var origins=w.CactusFmp4.origins(video,audio);
         var videoOrigin=origins.video,audioOrigin=origins.audio;
+        var audioClock=(ab&&audio&&w.CactusAudioClock)?new w.CactusAudioClock(audio):null;
+        var clockAudioInit=audioClock?audioClock.init(audio):audio;
+        var trimPreOriginAudio=true;
         myMs.duration=s.segments.reduce(function(sum,x){return sum+Math.max(.05,x.duration||0);},0);
         say(s,'append_vb_init');
         bufferAppend(vb,w.CactusFmp4.initSegment(video)).then(function(){
           say(s,'append_ab_init');
-          return (ab&&audio)?bufferAppend(ab,w.CactusFmp4.initSegment(audio)):null;
+          return (ab&&clockAudioInit)?bufferAppend(ab,w.CactusFmp4.initSegment(clockAudioInit)):null;
         }).then(function(){
           if(done||s.ended||active!==s)return;
           say(s,'inits_completados');
@@ -429,7 +432,7 @@
           function loop(){
             if(done&&!s.started)return;
             if(s.ended||active!==s||s.ms!==myMs)return;
-            if(s.seekIndex!=null){idx=s.seekIndex;s.seekIndex=null;segRetryCount=0;}
+            if(s.seekIndex!=null){idx=s.seekIndex;s.seekIndex=null;segRetryCount=0;trimPreOriginAudio=true;if(audioClock)audioClock.reset();}
             if(idx>=s.segments.length){
               if(myMs.readyState==='open')try{myMs.endOfStream();}catch(e){}
               setTimeout(loop,500);
@@ -459,10 +462,28 @@
               sequence++;
               var appProm=bufferAppend(vb,w.CactusFmp4.mediaSegment(v,sequence,videoBase));
               if(ab&&a&&a.samples&&a.samples.length){
-                var audioBase=Math.max(0,Math.round(a.samples[0].dts-audioOrigin));
-                appProm=appProm.then(function(){
-                  return bufferAppend(ab,w.CactusFmp4.mediaSegment(a,sequence,audioBase));
-                });
+                if(trimPreOriginAudio&&audioOrigin>0){
+                  var minKeepDts=audioOrigin-512;
+                  var kept=[];
+                  for(var ki=0;ki<a.samples.length;ki++){
+                    if(a.samples[ki].dts>=minKeepDts)kept.push(a.samples[ki]);
+                  }
+                  if(kept.length){a.samples=kept;}
+                  trimPreOriginAudio=false;
+                }
+                var audioBase;
+                if(audioClock){
+                  var clkSeg=audioClock.segment(a,audioOrigin);
+                  a=clkSeg.track;
+                  audioBase=clkSeg.base;
+                }else{
+                  audioBase=Math.max(0,Math.round(a.samples[0].dts-audioOrigin));
+                }
+                if(a.samples&&a.samples.length){
+                  appProm=appProm.then(function(){
+                    return bufferAppend(ab,w.CactusFmp4.mediaSegment(a,sequence,audioBase));
+                  });
+                }
               }
               return appProm.catch(function(appendErr){
                 console.warn('[CactusHEVC] Error al incorporar fragmento '+idx+' a MSE:',appendErr);

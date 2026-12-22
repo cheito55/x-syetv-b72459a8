@@ -31,7 +31,7 @@
     origin=Number(origin)||0;
     for(var i=0;i<(track&&track.samples?track.samples.length:0);i++){
       var sample=track.samples[i];
-      var at=Math.round(sample.dts*this.rate/90000);
+      var at=Math.round(sample.dts);
       if(this.next===null)this.next=at;
       var delta=at-this.next;
       if(Math.abs(delta)>limit)this.next=at;
@@ -54,7 +54,7 @@
     out.samples=samples;
     return {
       track:out,
-      base:samples.length?Math.max(0,Math.round(samples[0].dts-origin*this.rate/90000)):0
+      base:samples.length?Math.max(0,Math.round(samples[0].dts-origin)):0
     };
   };
   w.CactusAudioClock=Clock;
