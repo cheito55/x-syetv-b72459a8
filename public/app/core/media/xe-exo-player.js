@@ -778,8 +778,8 @@
       try {
         b.openMedia(JSON.stringify({
           mode: 'vod',
-          url: base + '/vod/' + state.sid + '/playlist.m3u8',
-          mimeType: 'application/x-mpegURL',
+          url: base + '/vod/' + state.sid + '/stream.ts',
+          mimeType: 'video/mp2t',
           startPositionMs: Math.max(0, Math.round(startSec * 1000)),
           headers: {}
         }));
@@ -1098,10 +1098,11 @@
     w.addEventListener('orientationchange', onViewportChange);
   } catch (_) {}
 
-  /* Películas/series en .ts: ExoPlayer (modo HLS) solo expone UNA pista de audio por códec y se pierden
-     idiomas. Se usan con el reproductor clásico (el mismo de la web), que sí los detecta todos.
-     Canales en vivo y MP4 siguen en ExoPlayer. Para revertir: borrar esta línea. */
-  w.__xeExoVodDisabled = true;
+  /* Películas/series en .ts: por HLS ExoPlayer solo expone UNA pista de audio por códec.
+     El APK nuevo las sirve como archivo continuo (todas las pistas). En un APK sin ese soporte
+     se usa el reproductor clásico, el mismo de la web. */
+  var vodBridge = bridge();
+  if (vodBridge && typeof vodBridge.supportsVodStream !== 'function') w.__xeExoVodDisabled = true;
 
   w.XeExoPlayer = {
     version: '1.2.2',
