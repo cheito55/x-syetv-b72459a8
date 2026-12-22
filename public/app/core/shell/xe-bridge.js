@@ -1610,6 +1610,7 @@
               landscape: bUrl,
               backdrop: bUrl,
               country: a.originalCountry || a.country || '',
+              audio: a.audio || a.audioInfo || a.language || a.languages || a.dubLanguage || '',
               volumeCount: parseInt(a.volumnCount || a.volumeCount, 10) || 0,
               updateCount: parseInt(a.updateCount, 10) || 0,
               isAdult: !!nodeAdult,

@@ -448,6 +448,7 @@
       return;
     }
     if (isBack) {
+      w.__xeBackHandledInKeydownTs = Date.now();
       closeDrawer(true);
     }
   }
