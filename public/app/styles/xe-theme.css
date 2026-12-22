@@ -13831,7 +13831,7 @@ html.xe-device-tv #screen-home .live-bottom-bar,
 html.xe-device-pc #screen-home .live-bottom-bar { top: 136px !important; }
 
 /* Móvil: Ajustes (formato de pantalla) también en canales en vivo a pantalla completa. */
-html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar #ptb-btn-settings { display: inline-flex !important; align-items: center !important; justify-content: center !important; }
+html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar #ptb-btn-settings { display: inline-flex !important; }
 html.xe-mobile #dialog-playsettings[data-mode="live"] .dps-body { display: flex; flex-direction: column; }
 html.xe-mobile #dialog-playsettings[data-mode="live"] .dps-body > * { flex-shrink: 0; }
 html.xe-mobile #dialog-playsettings[data-mode="live"] #dps-row-aspect { order: -1; }
@@ -13863,11 +13863,9 @@ html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ #s
 #psv-sec-boost.is-hidden {
   display: none !important;
 }
-html.xe-device-tv #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings,
-html.xe-mobile #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings {
+html.xe-mobile #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings,
+html.xe-device-tv #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings {
   display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
 }
 html.xe-mobile #screen-player #player-video.player-video.aspect-contain {
   left: 0 !important;
@@ -14019,6 +14017,47 @@ html.xe-device-tv .splash-brand-art {
   left: 50% !important;
   bottom: 6vh !important;
   margin: 0 0 0 -25px !important;
+}
+
+/* =============================================================================
+   APK Android ExoPlayer nativo (html.cactus-av-active)
+   Transparenta el WebView sobre TextureView/PlayerView conservando UI y paneles HTML
+   ============================================================================= */
+html.cactus-av-active,
+html.cactus-av-active body,
+html.cactus-av-active #app,
+html.cactus-av-active.xe-device-pc,
+html.cactus-av-active.xe-device-tv,
+html.cactus-av-active.xe-device-mobile,
+html.cactus-av-active.xe-mobile,
+html.cactus-av-active.xe-device-pc body,
+html.cactus-av-active.xe-device-tv body,
+html.cactus-av-active.xe-mobile body,
+html.cactus-av-active.xe-device-pc #app,
+html.cactus-av-active.xe-device-tv #app,
+html.cactus-av-active.xe-mobile #app,
+html.cactus-av-active:not(.xe-mobile) #screen-detail,
+html.cactus-av-active:not(.xe-mobile) #screen-detail .detail-player,
+html.cactus-av-active #screen-player,
+html.cactus-av-active #screen-player.is-active,
+html.cactus-av-active #screen-player:not(.is-mini),
+html.cactus-av-active #screen-player.is-mini,
+html.cactus-av-active.xe-mobile #screen-player.is-mini,
+html.cactus-av-active.xe-mobile #screen-player.is-mini .player-stage,
+html.cactus-av-active #screen-player .player-stage,
+html.cactus-av-active #player-stage {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html.xe-mobile.cactus-av-active #screen-detail {
+  background: #101522 !important;
+}
+html.cactus-av-active #screen-player .player-frame,
+html.cactus-av-active #player-video {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  background: transparent !important;
+  pointer-events: none !important;
 }
 
 /* TV y PC · ficha de película/serie: fila de botones (Pantalla completa, Idioma, Resolución,
@@ -14519,115 +14558,3 @@ html.xe-mobile-landscape-rot .xe-agenda-overlay {
   transform-origin: top left !important;
   z-index: 11040 !important;
 }
-
-/* =============================================================================
-   APK Android ExoPlayer nativo (html.cactus-av-active)
-   Transparenta el WebView sobre TextureView/PlayerView conservando UI y paneles HTML
-   ============================================================================= */
-html.cactus-av-active,
-html.cactus-av-active body,
-html.cactus-av-active #app,
-html.cactus-av-active.xe-device-pc,
-html.cactus-av-active.xe-device-tv,
-html.cactus-av-active.xe-device-mobile,
-html.cactus-av-active.xe-mobile,
-html.cactus-av-active.xe-device-pc body,
-html.cactus-av-active.xe-device-tv body,
-html.cactus-av-active.xe-mobile body,
-html.cactus-av-active.xe-device-pc #app,
-html.cactus-av-active.xe-device-tv #app,
-html.cactus-av-active.xe-mobile #app,
-html.cactus-av-active:not(.xe-mobile) #screen-detail,
-html.cactus-av-active:not(.xe-mobile) #screen-detail .detail-player,
-html.cactus-av-active #screen-player,
-html.cactus-av-active #screen-player.is-active,
-html.cactus-av-active #screen-player:not(.is-mini),
-html.cactus-av-active #screen-player.is-mini,
-html.cactus-av-active.xe-mobile #screen-player.is-mini,
-html.cactus-av-active.xe-mobile #screen-player.is-mini .player-stage,
-html.cactus-av-active #screen-player .player-stage,
-html.cactus-av-active #player-stage {
-  background: transparent !important;
-  background-color: transparent !important;
-}
-html.xe-mobile.cactus-av-active #screen-detail {
-  background: #101522 !important;
-}
-html.cactus-av-active #screen-player .player-frame,
-html.cactus-av-active #player-video {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  background: transparent !important;
-  pointer-events: none !important;
-}
-
-
-/* TV · potenciador en el reproductor chico */
-.live-info .live-boost-btn { display: none; }
-html.xe-device-tv #screen-home .live-info .live-boost-btn {
-  display: inline-flex; align-items: center; justify-content: center; position: absolute;
-  right: 64px; bottom: 56px; height: 42px; min-width: 42px; padding: 0 10px; border-radius: 21px;
-  border: 1.5px solid rgba(255,255,255,.25); background: rgba(15,23,42,.78); color: #fff;
-  font-size: 17px; font-weight: 700; z-index: 30; pointer-events: auto; cursor: pointer;
-}
-html.xe-device-tv #screen-home .live-info .live-boost-btn.is-on { border-color: #38bdf8; }
-html.xe-device-tv #screen-home .live-info .live-boost-btn.is-focused { outline: 3px solid #fff; outline-offset: 2px; background: #0284c7; }
-
-/* =============================================================================
-   TV · aceleración GPU/layout en TV Box y WebView Android
-   Elimina box-shadow costosos, animaciones ambientales y aísla layout por fila.
-   ============================================================================= */
-html.xe-device-tv .poster,
-html.xe-device-tv .bento,
-html.xe-device-tv .live-row,
-html.xe-device-tv .live-cat-pill,
-html.xe-device-tv .tab-item,
-html.xe-device-tv .detail-btn,
-html.xe-device-tv .detail-episode,
-html.xe-device-tv .psv-btn,
-html.xe-device-tv .dps-btn,
-html.xe-device-tv .ptb-btn,
-html.xe-device-tv .notify-item,
-html.xe-device-tv .search-cell,
-html.xe-device-tv .pe-season,
-html.xe-device-tv .pe-ep,
-html.xe-device-tv .cat-pill,
-html.xe-device-tv .filter-card,
-html.xe-device-tv .player-channels,
-html.xe-device-tv .dialog-playsettings,
-html.xe-device-tv .player-playsetting-view {
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
-}
-html.xe-device-tv .home-atmosphere-art,
-html.xe-device-tv .bento-shade,
-html.xe-device-tv .splash-ring {
-  -webkit-animation: none !important;
-  animation: none !important;
-}
-html.xe-device-tv .carousel-section,
-html.xe-device-tv .carousel-item,
-html.xe-device-tv .live-row {
-  contain: layout style;
-}
-
-/* APK · minireproductor en vivo de Inicio usando ExoPlayer nativo */
-html.cactus-av-home-live,
-html.cactus-av-home-live body,
-html.cactus-av-home-live #app,
-html.cactus-av-home-live #screen-home,
-html.cactus-av-home-live #screen-home .home-pages,
-html.cactus-av-home-live #screen-home .home-page.is-current,
-html.cactus-av-home-live #screen-home .live-main {
-  background: transparent !important;
-  background-color: transparent !important;
-}
-html.cactus-av-home-live #screen-home .live-main .live-preview-video,
-html.cactus-av-home-live #screen-home .live-main .live-frame,
-html.cactus-av-home-live #screen-home .home-atmosphere-art {
-  opacity: 0 !important;
-  visibility: hidden !important;
-  background: transparent !important;
-  pointer-events: none !important;
-}
-
