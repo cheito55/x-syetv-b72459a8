@@ -1098,6 +1098,11 @@
     w.addEventListener('orientationchange', onViewportChange);
   } catch (_) {}
 
+  /* Películas/series en .ts: ExoPlayer (modo HLS) solo expone UNA pista de audio por códec y se pierden
+     idiomas. Se usan con el reproductor clásico (el mismo de la web), que sí los detecta todos.
+     Canales en vivo y MP4 siguen en ExoPlayer. Para revertir: borrar esta línea. */
+  w.__xeExoVodDisabled = true;
+
   w.XeExoPlayer = {
     version: '1.2.2',
     available: available,
