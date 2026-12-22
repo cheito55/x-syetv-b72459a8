@@ -13831,7 +13831,7 @@ html.xe-device-tv #screen-home .live-bottom-bar,
 html.xe-device-pc #screen-home .live-bottom-bar { top: 136px !important; }
 
 /* Móvil: Ajustes (formato de pantalla) también en canales en vivo a pantalla completa. */
-html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar #ptb-btn-settings { display: inline-flex !important; }
+html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar #ptb-btn-settings { display: inline-flex !important; align-items: center !important; justify-content: center !important; }
 html.xe-mobile #dialog-playsettings[data-mode="live"] .dps-body { display: flex; flex-direction: column; }
 html.xe-mobile #dialog-playsettings[data-mode="live"] .dps-body > * { flex-shrink: 0; }
 html.xe-mobile #dialog-playsettings[data-mode="live"] #dps-row-aspect { order: -1; }
@@ -13866,6 +13866,8 @@ html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ #s
 html.xe-device-tv #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings,
 html.xe-mobile #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings {
   display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 html.xe-mobile #screen-player #player-video.player-video.aspect-contain {
   left: 0 !important;
