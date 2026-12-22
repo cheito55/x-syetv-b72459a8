@@ -14570,3 +14570,62 @@ html.xe-device-tv #screen-home .live-info .live-boost-btn {
 }
 html.xe-device-tv #screen-home .live-info .live-boost-btn.is-on { border-color: #38bdf8; }
 html.xe-device-tv #screen-home .live-info .live-boost-btn.is-focused { outline: 3px solid #fff; outline-offset: 2px; background: #0284c7; }
+
+/* =============================================================================
+   TV · aceleración GPU/layout en TV Box y WebView Android
+   Elimina box-shadow costosos, animaciones ambientales y aísla layout por fila.
+   ============================================================================= */
+html.xe-device-tv .poster,
+html.xe-device-tv .bento,
+html.xe-device-tv .live-row,
+html.xe-device-tv .live-cat-pill,
+html.xe-device-tv .tab-item,
+html.xe-device-tv .detail-btn,
+html.xe-device-tv .detail-episode,
+html.xe-device-tv .psv-btn,
+html.xe-device-tv .dps-btn,
+html.xe-device-tv .ptb-btn,
+html.xe-device-tv .notify-item,
+html.xe-device-tv .search-cell,
+html.xe-device-tv .pe-season,
+html.xe-device-tv .pe-ep,
+html.xe-device-tv .cat-pill,
+html.xe-device-tv .filter-card,
+html.xe-device-tv .player-channels,
+html.xe-device-tv .dialog-playsettings,
+html.xe-device-tv .player-playsetting-view {
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+}
+html.xe-device-tv .home-atmosphere-art,
+html.xe-device-tv .bento-shade,
+html.xe-device-tv .splash-ring {
+  -webkit-animation: none !important;
+  animation: none !important;
+}
+html.xe-device-tv .carousel-section,
+html.xe-device-tv .carousel-item,
+html.xe-device-tv .live-row {
+  contain: layout style;
+}
+
+/* APK · minireproductor en vivo de Inicio usando ExoPlayer nativo */
+html.cactus-av-home-live,
+html.cactus-av-home-live body,
+html.cactus-av-home-live #app,
+html.cactus-av-home-live #screen-home,
+html.cactus-av-home-live #screen-home .home-pages,
+html.cactus-av-home-live #screen-home .home-page.is-current,
+html.cactus-av-home-live #screen-home .live-main {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+html.cactus-av-home-live #screen-home .live-main .live-preview-video,
+html.cactus-av-home-live #screen-home .live-main .live-frame,
+html.cactus-av-home-live #screen-home .home-atmosphere-art {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+
