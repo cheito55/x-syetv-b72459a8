@@ -411,8 +411,8 @@
         s.vb=vb; s.ab=ab;
         vb.addEventListener('error',function(){s.lastSbError='VB_ERROR';});
         if(ab)ab.addEventListener('error',function(){s.lastSbError='AB_ERROR';});
-        var videoOrigin=video.samples[0].dts;
-        var audioOrigin=audio?audio.samples[0].dts:0;
+        var origins=w.CactusFmp4.origins(video,audio);
+        var videoOrigin=origins.video,audioOrigin=origins.audio;
         myMs.duration=s.segments.reduce(function(sum,x){return sum+Math.max(.05,x.duration||0);},0);
         say(s,'append_vb_init');
         bufferAppend(vb,w.CactusFmp4.initSegment(video)).then(function(){

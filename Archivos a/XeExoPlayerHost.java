@@ -742,7 +742,7 @@ public final class XeExoPlayerHost {
             securePlayerView.setVisibility(View.GONE);
             wrapper.setBackgroundColor(0xFF161927);
             bridge.setWebViewTransparency(false);
-            setLandscapeInternal(false);
+            // La orientación la maneja la web (setLandscapeMode): stop() también ocurre al cambiar de canal.
         });
     }
 

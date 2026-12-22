@@ -397,7 +397,7 @@
     if (restoreFocus !== false) {
       var target = isFullscreenPlayerActive()
         ? (d.getElementById("ptb-btn-sources") || d.getElementById("player-stage"))
-        : (drawerOpenerEl || d.querySelector("#screen-home .live-sources-btn"));
+        : ((drawerOpenerEl && d.contains(drawerOpenerEl)) ? drawerOpenerEl : d.querySelector("#screen-home .live-sources-btn"));
       if (target) {
         if (typeof w.__xeFocus === "function") w.__xeFocus(target);
         else if (target.focus) { try { target.focus(); } catch (_) {} }

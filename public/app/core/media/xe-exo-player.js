@@ -546,6 +546,7 @@
 
   function onFirstPlaying(state) {
     if (!state || state.stopped || current !== state || state.hasPlayed) return;
+    setTimeout(function () { if (w.__xeApplyBoostNow) w.__xeApplyBoostNow(); }, 0);
     if (state.mode === 'vod-ts' && !state.firstFrame) {
       state.playingSeen = true;
       if (!state.frameTimer) {
@@ -933,7 +934,8 @@
         try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
       }
       // Si estaba maximizado en horizontal, el stop nativo no debe soltar la orientación (cambio de canal).
-      if (landscapeWanted) holdLandscape();
+      if (landscapeWanted && isMaximizedNow()) holdLandscape();
+      else setLandscapeMode(false);
     }
   }
 
@@ -1060,7 +1062,7 @@
   // Si sigue maximizado y el visor quedó en vertical, vuelve a pedir horizontal.
   function guardLandscape() {
     if (!landscapeWanted) return;
-    if (!isMaximizedNow()) { dropLandscapeWanted(); return; }
+    if (!isMaximizedNow()) { setLandscapeMode(false); return; }
     if (viewportIsPortrait()) forceLandscape();
   }
 

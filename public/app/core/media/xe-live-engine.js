@@ -632,10 +632,10 @@
           return (ab&&a)?append(ab,w.CactusFmp4.initSegment(a)):null;
         }).then(function(){
           if(s.stopped||playing!==s||s.ms!==ms)return;
-          var videoOrigin=v.samples[0].dts, audioOrigin=(ab&&a)?a.samples[0].dts:0, hints={video:{params:v.params,sps:v.sps}},seq=1,done={};
+          var origins=w.CactusFmp4.origins(v,(ab&&a)?a:null), videoOrigin=origins.video, audioOrigin=origins.audio, hints={video:{params:v.params,sps:v.sps}},seq=1,done={};
           done[segno]=true;
           note(s,'Transmitiendo señal en vivo…');
-          var appV=append(vb,w.CactusFmp4.mediaSegment(v,seq,0));
+          var appV=append(vb,w.CactusFmp4.mediaSegment(v,seq,Math.max(0,Math.round(v.samples[0].dts-videoOrigin))));
           var appA=(ab&&a&&a.samples.length)?appV.then(function(){
             return append(ab,w.CactusFmp4.mediaSegment(a,seq,Math.max(0,Math.round(a.samples[0].dts-audioOrigin))));
           }):appV;

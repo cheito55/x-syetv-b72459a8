@@ -13863,6 +13863,7 @@ html.xe-mobile #screen-player:not(.is-mini) .player-touch-bar.is-hidden-bar ~ #s
 #psv-sec-boost.is-hidden {
   display: none !important;
 }
+html.xe-device-tv #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings,
 html.xe-mobile #screen-player:not(.is-vod) .player-touch-bar #ptb-btn-settings {
   display: inline-flex !important;
 }
@@ -14558,3 +14559,14 @@ html.cactus-av-active #player-video {
   pointer-events: none !important;
 }
 
+
+/* TV · potenciador en el reproductor chico */
+.live-info .live-boost-btn { display: none; }
+html.xe-device-tv #screen-home .live-info .live-boost-btn {
+  display: inline-flex; align-items: center; justify-content: center; position: absolute;
+  right: 64px; bottom: 56px; height: 42px; min-width: 42px; padding: 0 10px; border-radius: 21px;
+  border: 1.5px solid rgba(255,255,255,.25); background: rgba(15,23,42,.78); color: #fff;
+  font-size: 17px; font-weight: 700; z-index: 30; pointer-events: auto; cursor: pointer;
+}
+html.xe-device-tv #screen-home .live-info .live-boost-btn.is-on { border-color: #38bdf8; }
+html.xe-device-tv #screen-home .live-info .live-boost-btn.is-focused { outline: 3px solid #fff; outline-offset: 2px; background: #0284c7; }
