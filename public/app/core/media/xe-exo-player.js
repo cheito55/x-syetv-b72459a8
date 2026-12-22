@@ -894,7 +894,10 @@
     if (!state) return Promise.reject(new Error('No se pudo crear sesión Live ExoPlayer'));
     var b = bridge();
     b.registerLiveSession(state.sid);
-    notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    var liveLdr1 = d.getElementById('player-live-loader');
+    if (!(liveLdr1 && liveLdr1.classList.contains('is-visible'))) {
+      notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    }
 
     return renewLiveSessionIfNeeded(state, false).then(function () {
       if (state.stopped || current !== state) throw new Error('Cambio de canal cancelado.');
@@ -942,7 +945,10 @@
       userAgent: opts.userAgent || ''
     });
     if (!state) return Promise.reject(new Error('No se pudo crear sesión Live directa'));
-    notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    var liveLdr2 = d.getElementById('player-live-loader');
+    if (!(liveLdr2 && liveLdr2.classList.contains('is-visible'))) {
+      notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    }
 
     return new Promise(function (resolve, reject) {
       state._resolveStart = resolve;
@@ -1199,6 +1205,11 @@
   var landscapeTimers = [];
   var landscapeGuardTimer = null;
 
+  function isMobileViewport() {
+    var root = d.documentElement;
+    return !!(root && root.classList.contains('xe-mobile'));
+  }
+
   function isMaximizedNow() {
     var root = d.documentElement;
     return !!(root && root.classList.contains('xe-true-fullscreen'));
@@ -1241,6 +1252,7 @@
   // se vuelve a pedir ya y otra vez en ráfaga, y la guardia cubre cualquier giro posterior.
   function holdLandscape() {
     if (!landscapeWanted) return;
+    if (!landscapeGuardTimer) landscapeGuardTimer = setInterval(guardLandscape, 600);
     forceLandscape();
     clearLandscapeTimers();
     [150, 400, 900, 1800, 3500].forEach(function (ms) {
