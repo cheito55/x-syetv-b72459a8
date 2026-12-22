@@ -596,7 +596,7 @@
       state.hls=hls;w.XuperRelay.attachHls(video,hls);
       var triedTranscodeFallback=false;
       if(w.Hls.Events.AUDIO_TRACKS_UPDATED)hls.on(w.Hls.Events.AUDIO_TRACKS_UPDATED,function(){
-        if(hls.__xeManualAudio!=null){hls.audioTrack=hls.__xeManualAudio;return;}var choice=w.CactusTracks?w.CactusTracks.preferredIndex(hls.audioTracks||[],info&&info.audioLanguage):-1;if(choice>=0)hls.audioTrack=choice;
+        var choice=w.CactusTracks?w.CactusTracks.preferredIndex(hls.audioTracks||[],info&&info.audioLanguage):-1;if(choice>=0)hls.audioTrack=choice;
       });
       hls.on(w.Hls.Events.ERROR,function(ev,e){
         var det=e&&e.details||'';
