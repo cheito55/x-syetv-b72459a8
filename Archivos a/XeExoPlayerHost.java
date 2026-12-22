@@ -94,8 +94,8 @@ public final class XeExoPlayerHost {
 
     /**
      * Potenciador PCM nativo dentro de ExoPlayer (funciona en el 100% de Android TV / TV Box / móviles
-     * aunque el fabricante bloquee AudioEffect): mide picos por bloque y aplica ganancia adaptativa +
-     * limitador suave (umbral 0.9) idéntico al potenciador web, sin recortes ni bombeo.
+     * aunque el fabricante bloquee AudioEffect): volumen puro, igual que la webapp. Sube el sonido original
+     * solo hasta donde permiten sus picos; sin compresor ni limitador.
      */
     private static final class BoostAudioProcessor extends BaseAudioProcessor {
         private final Runnable onStateChanged;
@@ -103,6 +103,7 @@ public final class XeExoPlayerHost {
         private volatile boolean pcmActive = false;
         private int configuredEncoding = Format.NO_VALUE;
         private int configuredChannels = 1;
+        private int sampleRate = 48000;
         private float peakEnvelope = 0f;
         private float currentGain = 1.0f;
 
@@ -133,6 +134,7 @@ public final class XeExoPlayerHost {
                     || inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) {
                 configuredEncoding = inputAudioFormat.encoding;
                 configuredChannels = Math.max(1, inputAudioFormat.channelCount);
+                sampleRate = Math.max(8000, inputAudioFormat.sampleRate);
                 pcmActive = true;
                 if (!prevPcm && onStateChanged != null) onStateChanged.run();
                 return inputAudioFormat;
@@ -195,44 +197,33 @@ public final class XeExoPlayerHost {
                 }
             }
 
-            float decay = (float) Math.pow(0.999, Math.max(1.0, frames / 2048.0));
-            peakEnvelope = Math.max(blockPeak, peakEnvelope * decay);
-            float desiredGain = (targetMax <= 1.001f)
-                    ? 1.0f
-                    : (peakEnvelope > 0.001f
-                            ? Math.max(1.0f, Math.min(targetMax, 0.9f / peakEnvelope))
-                            : targetMax);
-            float alpha = desiredGain < currentGain ? 0.35f : 0.04f;
-            currentGain = currentGain + (desiredGain - currentGain) * alpha;
-            if (targetMax <= 1.001f && Math.abs(currentGain - 1.0f) < 0.005f) {
-                currentGain = 1.0f;
+            // Mismo método que la webapp: volumen puro según el pico recordado del sonido original.
+            float seconds = frames / (float) sampleRate;
+            peakEnvelope = Math.max(blockPeak, peakEnvelope * (float) Math.pow(0.999, seconds / 0.04));
+            float desiredGain = currentGain;
+            if (targetMax <= 1.001f) {
+                desiredGain = 1.0f;
+            } else if (peakEnvelope > 0.001f) {
+                desiredGain = Math.max(1.0f, Math.min(targetMax, 0.9f / peakEnvelope));
             }
+            // Baja enseguida ante un pico; sube de a poco (0,5 s), como en la web.
+            float startGain = Math.min(currentGain, desiredGain);
+            float endGain = startGain + (desiredGain - startGain) * (float) (1.0 - Math.exp(-seconds / 0.5));
+            if (targetMax <= 1.001f && Math.abs(endGain - 1.0f) < 0.005f) {
+                endGain = 1.0f;
+            }
+            currentGain = endGain;
 
-            float gain = currentGain;
-            if (enc == C.ENCODING_PCM_FLOAT) {
-                for (int i = 0; i < totalSamples; i++) {
+            float step = (endGain - startGain) / frames;
+            boolean isFloat = enc == C.ENCODING_PCM_FLOAT;
+            for (int i = 0; i < totalSamples; i++) {
+                float gain = startGain + step * (i / configuredChannels);
+                if (isFloat) {
                     float x = inputBuffer.getFloat() * gain;
-                    float ax = Math.abs(x);
-                    if (ax > 0.9f) {
-                        float y = 0.9f + 0.09f * (float) (1.0 - Math.exp(-(ax - 0.9f) / 0.09f));
-                        x = x < 0f ? -y : y;
-                    }
-                    if (x > 1.0f) x = 1.0f;
-                    else if (x < -1.0f) x = -1.0f;
-                    out.putFloat(x);
-                }
-            } else {
-                for (int i = 0; i < totalSamples; i++) {
-                    float x = (inputBuffer.getShort() / 32768.0f) * gain;
-                    float ax = Math.abs(x);
-                    if (ax > 0.9f) {
-                        float y = 0.9f + 0.09f * (float) (1.0 - Math.exp(-(ax - 0.9f) / 0.09f));
-                        x = x < 0f ? -y : y;
-                    }
-                    int pcm = Math.round(x * 32767.0f);
-                    if (pcm > 32767) pcm = 32767;
-                    else if (pcm < -32768) pcm = -32768;
-                    out.putShort((short) pcm);
+                    out.putFloat(Math.max(-1.0f, Math.min(1.0f, x)));
+                } else {
+                    int pcm = Math.round(inputBuffer.getShort() * gain);
+                    out.putShort((short) Math.max(-32768, Math.min(32767, pcm)));
                 }
             }
             if (inputBuffer.hasRemaining()) {
@@ -765,40 +756,8 @@ public final class XeExoPlayerHost {
         String norm = currentBoostLevel != null ? currentBoostLevel : "off";
         boostAudioProcessor.setBoostLevel(norm);
 
-        int gainMb = 0;
-        if ("low".equalsIgnoreCase(norm)) gainMb = 350;
-        else if ("med".equalsIgnoreCase(norm)) gainMb = 600;
-        else if ("high".equalsIgnoreCase(norm)) gainMb = 950;
-
-        // Si el procesador PCM interno está activo no duplicamos ganancia con LoudnessEnhancer;
-        // solo usamos LoudnessEnhancer como respaldo en salidas HDMI passthrough sin PCM.
-        if (gainMb <= 0 || boostAudioProcessor.isPcmActive() || player == null) {
-            if (loudnessEnhancer != null) {
-                try {
-                    loudnessEnhancer.setTargetGain(0);
-                    loudnessEnhancer.setEnabled(false);
-                } catch (Throwable ignored) {}
-            }
-            return;
-        }
-
-        int sessionId = C.AUDIO_SESSION_ID_UNSET;
-        try {
-            sessionId = player.getAudioSessionId();
-        } catch (Throwable ignored) {}
-        if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId <= 0) return;
-
-        try {
-            if (loudnessEnhancer == null || loudnessSessionId != sessionId) {
-                releaseLoudnessEnhancer();
-                loudnessEnhancer = new LoudnessEnhancer(sessionId);
-                loudnessSessionId = sessionId;
-            }
-            loudnessEnhancer.setTargetGain(gainMb);
-            loudnessEnhancer.setEnabled(true);
-        } catch (Throwable ignored) {
-            releaseLoudnessEnhancer();
-        }
+        // Sin LoudnessEnhancer: comprime el sonido. Solo se usa el volumen del procesador PCM.
+        releaseLoudnessEnhancer();
     }
 
     private void releaseLoudnessEnhancer() {

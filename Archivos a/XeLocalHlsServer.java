@@ -293,9 +293,11 @@ public final class XeLocalHlsServer {
             String method = parts[0].toUpperCase();
             String rawTarget = parts[1];
 
+            String rangeHeader = "";
             while (true) {
                 String line = readLine(in);
                 if (line == null || line.isEmpty()) break;
+                if (line.regionMatches(true, 0, "Range:", 0, 6)) rangeHeader = line.substring(6).trim();
             }
 
             if (!"GET".equals(method) && !"HEAD".equals(method)) {
@@ -310,6 +312,12 @@ public final class XeLocalHlsServer {
             if (qIdx >= 0) {
                 path = rawTarget.substring(0, qIdx);
                 query = rawTarget.substring(qIdx + 1);
+            }
+
+            if (path.startsWith("/vod/") && path.endsWith("/stream.ts")) {
+                String sid = path.substring("/vod/".length(), path.length() - "/stream.ts".length());
+                serveVodStream(sid, rangeHeader, headOnly, out);
+                return;
             }
 
             if (path.startsWith("/vod/") && path.endsWith("/playlist.m3u8")) {
@@ -766,6 +774,106 @@ public final class XeLocalHlsServer {
         } catch (Exception e) {
             return ref;
         }
+    }
+
+    /**
+     * Película completa como un solo archivo .ts con soporte Range. En modo progresivo ExoPlayer
+     * expone todas las pistas de audio; por HLS solo deja una por códec.
+     */
+    private void serveVodStream(String sid, String range, boolean headOnly, OutputStream out) throws IOException {
+        VodSessionMeta meta = vodSessions.get(sid);
+        if (!isSessionActive(sid) || meta == null || meta.segStarts.length == 0) {
+            sendText(out, 410, "Gone", "text/plain", "Session stopped");
+            return;
+        }
+        final long base = meta.segStarts[0];
+        final long total = meta.segEnds[meta.segEnds.length - 1] - base + 1;
+        long from = 0;
+        long to = total - 1;
+        boolean partial = false;
+        if (range.startsWith("bytes=")) {
+            try {
+                String[] r = range.substring(6).split("-", 2);
+                from = Long.parseLong(r[0].trim());
+                if (r.length > 1 && !r[1].trim().isEmpty()) to = Math.min(to, Long.parseLong(r[1].trim()));
+                partial = true;
+            } catch (NumberFormatException ignored) {}
+        }
+        if (total <= 0 || from < 0 || from > to) {
+            sendText(out, 416, "Range Not Satisfiable", "text/plain", "Bad range");
+            return;
+        }
+
+        StringBuilder hdr = new StringBuilder();
+        hdr.append(partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
+        hdr.append("Content-Type: video/mp2t\r\n");
+        hdr.append("Accept-Ranges: bytes\r\n");
+        hdr.append("Content-Length: ").append(to - from + 1).append("\r\n");
+        if (partial) {
+            hdr.append("Content-Range: bytes ").append(from).append('-').append(to).append('/').append(total).append("\r\n");
+        }
+        hdr.append("Cache-Control: no-store\r\n");
+        hdr.append("Connection: close\r\n\r\n");
+        out.write(hdr.toString().getBytes(StandardCharsets.US_ASCII));
+        out.flush();
+        if (headOnly) return;
+
+        long pos = base + from;
+        final long last = base + to;
+        String failedHost = "";
+        int failures = 0;
+        byte[] buf = new byte[65536];
+        int idx = 0;
+        while (pos <= last && isSessionActive(sid)) {
+            while (idx < meta.segEnds.length - 1 && meta.segEnds[idx] < pos) idx++;
+            long segEnd = Math.min(last, meta.segEnds[idx]);
+            if (segEnd < pos) return;
+            if (!failedHost.isEmpty() || meta.needsRenew()) {
+                JSONObject info = bridge.requestVodSegmentSync(sid, idx, failedHost);
+                if (info != null && !info.optString("url", "").isEmpty()) {
+                    meta.url = info.optString("url", "");
+                    meta.host = info.optString("host", "");
+                    meta.headers = info.optJSONObject("headers");
+                    meta.startedAt = System.currentTimeMillis();
+                    failedHost = "";
+                }
+            }
+            HttpURLConnection conn = null;
+            InputStream in = null;
+            try {
+                try {
+                    conn = openUpstream(meta.url, meta.headers, "GET", pos, segEnd);
+                    String ct = conn.getContentType();
+                    if (conn.getResponseCode() != 206 || (ct != null && ct.toLowerCase().contains("text/html"))) {
+                        throw new IOException("status " + conn.getResponseCode());
+                    }
+                    in = conn.getInputStream();
+                } catch (IOException upstream) {
+                    if (++failures > 3) return;
+                    failedHost = extractHost(meta.url);
+                    continue;
+                }
+                while (pos <= segEnd) {
+                    int n;
+                    try {
+                        n = in.read(buf, 0, (int) Math.min(buf.length, segEnd - pos + 1));
+                    } catch (IOException upstream) {
+                        n = -1;
+                    }
+                    if (n < 0) break;
+                    out.write(buf, 0, n); // si ExoPlayer cierra (salto o salida), la excepción corta aquí
+                    pos += n;
+                    failures = 0;
+                }
+                if (pos <= segEnd) {
+                    if (++failures > 3) return;
+                    failedHost = extractHost(meta.url);
+                }
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        out.flush();
     }
 
     private HttpURLConnection openUpstream(String rawUrl, JSONObject headers, String method, long start, long end) throws IOException {

@@ -130,6 +130,11 @@ public final class XeExoBridge {
     }
 
     @JavascriptInterface
+    public boolean supportsVodStream() {
+        return true;
+    }
+
+    @JavascriptInterface
     public void setAudioBoost(String level) {
         host.setAudioBoost(level);
     }
