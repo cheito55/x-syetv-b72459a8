@@ -849,8 +849,7 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
     const hlsOk = createBoostHarness({ ya: "https://cdn.example/master.m3u8", hls: true });
     expect(hlsOk.api.xeBoostCanProcessCurrentMedia()).toEqual({ ok: true, reason: "hls" });
     expect(hlsOk.api.xeApplyAudioBoost("med", false)).toBe(true);
-    vi.advanceTimersByTime(40);
-    expect(hlsOk.gains.at(-1)).toBeCloseTo(2);
+    expect(hlsOk.gains.at(-1)).toBeCloseTo(1.55);
     expect(hlsOk.compressorRatios).toHaveLength(0);
     expect(hlsOk.getRebindCalls()).toBe(1);
     expect(hlsOk.peMock.__xeAudioGraph.active).toBe(true);
@@ -879,12 +878,12 @@ describe("Potenciador de sonido (Web Audio + CORS + exclusión nativa)", () => {
     expect(api.xeGetEffectiveAudioBoost()).toBe("low");
   });
 
-  it("el volumen nunca sube más de lo que permiten los picos del video", () => {
-    for (const [peak, expected] of [[0.6, 1.5], [1, 1]] as const) {
-      const { api, gains } = createBoostHarness({ ya: "https://w.example/a.m3u8", hls: true, peak });
-      api.xeApplyAudioBoost("high", false);
-      vi.advanceTimersByTime(40);
-      expect(gains.at(-1)).toBeCloseTo(expected);
+  it("aplica ganancia lineal fija sin compresor ni bombeo AGC aunque cambien los picos", () => {
+    for (const peak of [0.6, 1]) {
+      const { api, gains, compressorRatios } = createBoostHarness({ ya: "https://w.example/a.m3u8", hls: true, peak });
+      expect(api.xeApplyAudioBoost("high", false)).toBe(true);
+      expect(gains.at(-1)).toBeCloseTo(1.85);
+      expect(compressorRatios).toHaveLength(0);
     }
   });
 
