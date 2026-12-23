@@ -862,7 +862,9 @@
       session: player.session,
       item: player.item || (info && info.item) || null,
       startSec: startSec,
-      duration: Number(player.duration || (info && info.duration) || 0)
+      // El stream TS local no informa duración: se suma la de los segmentos.
+      duration: Number(player.duration || (info && info.duration) || 0) ||
+        player.segments.reduce(function (t, sg) { return t + (Number(sg.duration) > 0 ? Number(sg.duration) : 4); }, 0)
     });
     if (!state) return Promise.reject(new Error('No se pudo crear sesión ExoPlayer'));
 
