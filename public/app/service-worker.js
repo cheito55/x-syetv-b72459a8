@@ -1,6 +1,6 @@
 /* X-SyeTV PWA service worker. Deliberately does not cache API, streams, credentials or media. */
-const CACHE_NAME = 'x-syetv-shell-v114';
-const ASSET_CACHE = 'x-syetv-assets-v114';
+const CACHE_NAME = 'x-syetv-shell-v115';
+const ASSET_CACHE = 'x-syetv-assets-v115';
 const scopeUrl = self.registration.scope;
 const shellUrl = new URL('index.html', scopeUrl).toString();
 

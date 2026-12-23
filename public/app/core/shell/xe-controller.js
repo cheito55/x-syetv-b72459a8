@@ -1724,7 +1724,8 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   var isDash=xeIsDashUrl(url,ch,"");
   var checkInlineUrl=xeUnwrapRelayUrl(url)||url;
   var isHls=!isDash&&(-1!==checkInlineUrl.indexOf(".m3u8")||!!(ch&&ch.isHls));
-  if(window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&typeof window.XeExoPlayer.startInlineLive==="function"){
+  if(window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&typeof window.XeExoPlayer.startInlineLive==="function"&&window.__xeSkipExoReq!==reqId){
+    var exoFail=function(m){if(!inlinePlayed){window.__xeSkipExoReq=reqId;startInlineLiveStream(url,ch,reqId,unmutedPreferred);}else failInlineOrNext(m);};
     var uExo=(typeof window.__xeInlineWantUnmuted==="function")?window.__xeInlineWantUnmuted():wantUnmuted;
     window.__xeInlineAudioRequested=!!uExo;
     try{dt.muted=!uExo;dt.volume=uExo?1:0;}catch(_){}
@@ -1735,6 +1736,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
       isHls:isHls,
       drmScheme:(ch&&ch.drmScheme)||"",
       drmLicenseUri:(ch&&ch.drmLicenseUri)||"",
+      clearKeys:(ch&&ch.clearKeys)||null,
       referer:(ch&&ch.referer)||"",
       origin:(ch&&ch.origin)||"",
       userAgent:(ch&&ch.userAgent)||"",
@@ -1756,11 +1758,12 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
       },
       onError:function(msg){
         if(reqId!==livePreviewReqId)return;
-        failInlineOrNext(msg||"Señal no disponible");
+        exoFail(msg||"Señal no disponible");
       }
     }).catch(function(err){
-      if(reqId!==livePreviewReqId||inlinePlayed)return;
-      failInlineOrNext((err&&err.message)||"Señal no disponible");
+      var em=String((err&&err.message)||"Señal no disponible");
+      if(reqId!==livePreviewReqId||inlinePlayed||window.__xeSkipExoReq===reqId||/cancelad/i.test(em))return;
+      exoFail(em);
     });
     syncInlineLiveControls();
     return;
@@ -1970,6 +1973,11 @@ window.__xePlayInlineResolved=function(playUrl,res,targetCh){
   if($)$.classList.add("is-preview-loading");
   if(ct)ct.textContent="Cargando "+(ch.name||"señal")+"…";
   startInlineLiveStream(playUrl,ch,reqId,!0);
+};
+window.__xeFallbackLiveToWeb=function(url){
+  if(!url||String(url).indexOf("__cactus_")===0||"player"!==ke.screen||"live"!==ke.playerMode)return!1;
+  pn(url);
+  return!0;
 };
 window.__xePauseInlineLive=function(stopYt){
   if(stopYt){ht();return;}

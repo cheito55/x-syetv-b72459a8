@@ -1128,6 +1128,33 @@
     return finalOrder;
   }
 
+  function unwrapWorkerAndRelayUrl(rawUrl) {
+    var u = String(rawUrl || '');
+    if (!u) return '';
+    try {
+      var rb = (w.XuperRelay && typeof w.XuperRelay.relayBase === 'function') ? w.XuperRelay.relayBase() : '';
+      if (rb && u.indexOf(rb + '/stream?') === 0) {
+        var qs = u.slice((rb + '/stream?').length).split('&');
+        for (var qi = 0; qi < qs.length; qi++) {
+          var kv = qs[qi].split('=');
+          if (kv[0] === 'url' && kv[1]) {
+            var dec = decodeURIComponent(kv[1]);
+            if (/^https?:\/\//i.test(dec)) return dec;
+          }
+        }
+      }
+    } catch (_) {}
+    var mUnwrap = /^https:\/\/[^\/]+\.workers\.dev\/(?:stream\?url=)?(.+)$/i.exec(u);
+    if (mUnwrap) {
+      try {
+        var decW = decodeURIComponent(mUnwrap[1]);
+        if (/^https?:\/\//i.test(decW)) return decW;
+      } catch (_) {}
+      if (/^https?:\/\//i.test(mUnwrap[1])) return mUnwrap[1];
+    }
+    return u;
+  }
+
   function buildDirectLiveResponse(directStream, params, resolvedMeta) {
     var meta = resolvedMeta || findLocalDirectChannel(params) || {};
     var scheme = (resolvedMeta && resolvedMeta.drmScheme !== undefined)
@@ -1151,11 +1178,14 @@
     var cleanUrl = String(directStream || embedUrl || '');
     var mUnwrap = /^https:\/\/[^\/]+\.workers\.dev\/(https?:\/\/.+)$/i.exec(cleanUrl);
     if (mUnwrap) cleanUrl = mUnwrap[1];
-    var isHlsHint = !isYoutube && /\.m3u8(?:$|[?#])/i.test(cleanUrl);
+    var sniffUrl = unwrapWorkerAndRelayUrl(cleanUrl);
+    var isHlsHint = !isYoutube && (/\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(sniffUrl));
+    var isDashHint = !isYoutube && /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(sniffUrl);
+    var metaWantsHls = !!(resolvedMeta && resolvedMeta.isHls === true);
     var isDash = !isYoutube && ((resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
       ? resolvedMeta.isDash
-      : (!isHlsHint && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanUrl) || Boolean(scheme))));
-    var isHls = !isYoutube && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(cleanUrl)));
+      : (!isHlsHint && !metaWantsHls && (isDashHint || Boolean(scheme))));
+    var isHls = !isYoutube && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(sniffUrl)));
     return {
       returnValue: true,
       url: cleanUrl,
@@ -1190,7 +1220,8 @@
       }).catch(function (err) {
         console.warn('[ExoPlayer live direct error]', err);
         var errStr = String(err && err.message || err || '');
-        if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+        if (/cancelad/i.test(errStr)) return;
+        if (w.__onStreamError) w.__onStreamError(errStr);
       });
       return callback(null, {
         returnValue: true,
@@ -1518,13 +1549,13 @@
               if (cols[ci].id && queue.length < 22) queue.push(cols[ci]);
             }
             var worker = function() {
-              if (idx >= queue.length || Date.now() - started > 8000) return Promise.resolve();
+              if (idx >= queue.length || Date.now() - started > 5500) return Promise.resolve();
               var col = queue[idx++];
               return fetchShelf(col.id, 24).then(function(list) {
                 if (list && list.length) { col.assetList = list; col.resolved = true; }
               }).then(worker);
             };
-            return Promise.all([worker(), worker(), worker(), worker()]).then(function() {
+            return Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function() {
               return cols.filter(function(c) { return c.resolved || count[firstKey(c.assetList)] < 2; });
             });
           };
@@ -2605,7 +2636,19 @@
                   }).catch(function (err) {
                     console.error('[ExoPlayer live portal error]', err);
                     var errStr = String(err && err.message || err || '');
-                    if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+                    if (/cancelad/i.test(errStr)) return;
+                    if (w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available()) {
+                      w.CactusAVPlay.start({
+                        kind: 'live',
+                        engine: 'cactus-live-15',
+                        title: chItem.name,
+                        item: chItem
+                      }).catch(function (avErr) {
+                        if (w.__onStreamError) w.__onStreamError(String(avErr && avErr.message || avErr || errStr));
+                      });
+                      return;
+                    }
+                    if (w.__onStreamError) w.__onStreamError(errStr);
                   });
                   return callback(null, {
                     returnValue: true,
@@ -2635,18 +2678,28 @@
                 }
                 var directUrl = data && data.url;
                 if (directUrl) {
+                  var dSniff = unwrapWorkerAndRelayUrl(directUrl);
+                  var dIsHls = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(dSniff) || !!(data.isHls);
+                  var dIsDash = !dIsHls && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(dSniff) || !!(data.isDash));
                   if (!(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
                     w.XeExoPlayer.startLiveDirect({
                       url: directUrl,
                       title: chItem.name,
-                      isHls: directUrl.indexOf('.m3u8') !== -1,
-                      isDash: directUrl.indexOf('.mpd') !== -1
+                      isHls: dIsHls,
+                      isDash: dIsDash,
+                      drmScheme: (data && data.drmScheme) || (metaPortal && metaPortal.drmScheme) || (params && params.drmScheme) || '',
+                      drmLicenseUri: (data && data.drmLicenseUri) || (metaPortal && metaPortal.drmLicenseUri) || (params && params.drmLicenseUri) || '',
+                      clearKeys: (data && data.clearKeys) || (metaPortal && metaPortal.clearKeys) || (params && params.clearKeys) || null,
+                      referer: (data && data.referer) || (metaPortal && metaPortal.referer) || (params && params.referer) || '',
+                      origin: (data && data.origin) || (metaPortal && metaPortal.origin) || (params && params.origin) || '',
+                      userAgent: (data && data.userAgent) || (metaPortal && metaPortal.userAgent) || (params && params.userAgent) || ''
                     }).catch(function(err){
                       console.error('[ExoPlayer live url]', err);
                       var errStr = String(err && err.message || err || '');
-                      if (!/cancelad/i.test(errStr) && w.__onStreamError) w.__onStreamError(errStr);
+                      if (/cancelad/i.test(errStr)) return;
+                      if (w.__onStreamError) w.__onStreamError(errStr);
                     });
-                    return callback(null, { returnValue: true, url: '__cactus_exo__', proxyPath: '__cactus_exo__', isHls: true });
+                    return callback(null, { returnValue: true, url: '__cactus_exo__', proxyPath: '__cactus_exo__', isHls: dIsHls || !dIsDash, isDash: dIsDash });
                   }
                   if (w.CactusAVPlay && w.CactusAVPlay.available()) {
                     w.CactusAVPlay.start({
@@ -2656,7 +2709,7 @@
                     }).catch(function(err){ console.error('[AVPlay live]', err); });
                     return callback(null, { returnValue: true, url: '__cactus_live__', proxyPath: '__cactus_live__', isHls: true });
                   }
-                  return callback(null, { returnValue: true, url: directUrl, proxyPath: directUrl, isHls: true });
+                  return callback(null, { returnValue: true, url: directUrl, proxyPath: directUrl, isHls: dIsHls || !dIsDash, isDash: dIsDash });
                 }
                 callback(new Error(json && json.error || 'No se pudo sintonizar el canal'), { returnValue: false });
               });

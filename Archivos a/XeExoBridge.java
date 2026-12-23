@@ -247,11 +247,17 @@ public final class XeExoBridge {
         final String js = "(function(){" +
                 "var css='html.xe-exo-java-on,html.xe-exo-java-on body,html.xe-exo-java-on #app," +
                 "html.xe-exo-java-on:not(.xe-mobile) #screen-detail,html.xe-exo-java-on:not(.xe-mobile) #screen-detail .detail-player," +
+                "html.xe-exo-java-on.xe-is-live-tab:not(.xe-player-open) #screen-home," +
+                "html.xe-exo-java-on.xe-is-live-tab:not(.xe-player-open) .home-pages," +
+                "html.xe-exo-java-on.xe-is-live-tab:not(.xe-player-open) .home-page.is-current," +
+                "html.xe-exo-java-on.xe-is-live-tab:not(.xe-player-open) .live-main," +
                 "html.xe-exo-java-on #screen-player,html.xe-exo-java-on #screen-player.is-active," +
                 "html.xe-exo-java-on #screen-player:not(.is-mini),html.xe-exo-java-on #screen-player.is-mini," +
                 "html.xe-exo-java-on.xe-mobile #screen-player.is-mini,html.xe-exo-java-on.xe-mobile #screen-player.is-mini .player-stage," +
                 "html.xe-exo-java-on #screen-player .player-stage,html.xe-exo-java-on #player-stage{" +
                 "background:transparent!important;background-color:transparent!important;}" +
+                "html.xe-exo-java-on.xe-is-live-tab:not(.xe-player-open) .home-atmosphere-art," +
+                "html.xe-exo-java-on.xe-is-live-tab:not(.xe-player-open) .live-main .live-preview-video," +
                 "html.xe-exo-java-on #screen-player .player-frame,html.xe-exo-java-on #player-video{" +
                 "opacity:0!important;visibility:hidden!important;background:transparent!important;pointer-events:none!important;}';" +
                 "function applyDoc(doc,isTop){if(!doc||!doc.documentElement)return;" +

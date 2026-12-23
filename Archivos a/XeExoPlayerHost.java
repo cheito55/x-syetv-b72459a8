@@ -52,9 +52,14 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import android.util.Base64;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.net.CookieHandler;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,6 +67,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Envuelve el WebView existente con un FrameLayout que coloca TextureView (inside AspectRatioFrameLayout)
@@ -245,8 +251,11 @@ public final class XeExoPlayerHost {
             () -> mainHandler.post(this::applyAudioBoostInternal));
 
     private final Map<String, String> dynamicHeaders = new ConcurrentHashMap<>();
+    private final AtomicInteger clearKeySeq = new AtomicInteger(1);
+    private volatile String currentUserAgent = DEFAULT_UA;
     private ExoPlayer player;
     private DefaultTrackSelector trackSelector;
+    private DefaultHttpDataSource.Factory httpFactory;
     private LoudnessEnhancer loudnessEnhancer;
     private int loudnessSessionId = C.AUDIO_SESSION_ID_UNSET;
     private String currentBoostLevel = "off";
@@ -255,6 +264,8 @@ public final class XeExoPlayerHost {
     private boolean isPlayingState = false;
     private boolean activeMedia = false;
     private boolean firstFrameEmitted = false;
+    private boolean hasVideoTrack = false;
+    private String currentMode = "";
     private boolean usingSecureSurface = false;
     private boolean inLandscapeFullscreen = false;
     private float videoAspectRatio = 16f / 9f;
@@ -277,8 +288,9 @@ public final class XeExoPlayerHost {
         public void run() {
             if (player != null && activeMedia) {
                 emitProgress();
-                if (!firstFrameEmitted && playingStartedWallMs > 0
-                        && (System.currentTimeMillis() - playingStartedWallMs) > 6000L
+                long maxWaitMs = "live".equals(currentMode) ? 15000L : 7000L;
+                if (!firstFrameEmitted && hasVideoTrack && playingStartedWallMs > 0
+                        && (System.currentTimeMillis() - playingStartedWallMs) > maxWaitMs
                         && player.isPlaying()) {
                     playingStartedWallMs = 0L;
                     try {
@@ -299,6 +311,11 @@ public final class XeExoPlayerHost {
         this.activity = activity;
         this.webView = webView;
         this.isTvDevice = activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        try {
+            if (CookieHandler.getDefault() == null) {
+                CookieHandler.setDefault(new CookieManager(null, CookiePolicy.ACCEPT_ALL));
+            }
+        } catch (Throwable ignored) {}
 
         this.aspectFrame = new AspectRatioFrameLayout(activity);
         this.aspectFrame.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
@@ -413,6 +430,7 @@ public final class XeExoPlayerHost {
 
     public void onDestroy() {
         mainHandler.removeCallbacks(progressRunnable);
+        setLandscapeInternal(false);
         releasePlayerInternal();
         bridge.destroy();
     }
@@ -429,8 +447,10 @@ public final class XeExoPlayerHost {
         if (player != null) return;
 
         trackSelector = new DefaultTrackSelector(activity);
+        int minBuf = isTvDevice ? 10000 : 12000;
+        int maxBuf = isTvDevice ? 30000 : 40000;
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(12000, 45000, 250, 750)
+                .setBufferDurationsMs(minBuf, maxBuf, 150, 500)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build();
 
@@ -461,19 +481,20 @@ public final class XeExoPlayerHost {
             }
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
 
-        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-                .setUserAgent(DEFAULT_UA)
+        httpFactory = new DefaultHttpDataSource.Factory()
+                .setUserAgent(currentUserAgent)
                 .setConnectTimeoutMs(8000)
                 .setReadTimeoutMs(25000)
                 .setAllowCrossProtocolRedirects(true)
                 .setKeepPostFor302Redirects(true);
 
         DataSource.Factory dynamicHttpFactory = () -> {
+            httpFactory.setUserAgent(currentUserAgent);
             DefaultHttpDataSource ds = httpFactory.createDataSource();
             for (Map.Entry<String, String> entry : dynamicHeaders.entrySet()) {
                 String k = entry.getKey();
                 String v = entry.getValue();
-                if (k != null && v != null && !v.isEmpty()) {
+                if (k != null && v != null && !v.isEmpty() && !"user-agent".equalsIgnoreCase(k)) {
                     ds.setRequestProperty(k, v);
                 }
             }
@@ -526,6 +547,12 @@ public final class XeExoPlayerHost {
             @Override
             public void onTracksChanged(@NonNull Tracks tracks) {
                 if (!activeMedia) return;
+                for (Tracks.Group grp : tracks.getGroups()) {
+                    if (grp.getType() == C.TRACK_TYPE_VIDEO && grp.length > 0) {
+                        hasVideoTrack = true;
+                        break;
+                    }
+                }
                 emitTracks(tracks);
             }
 
@@ -571,6 +598,78 @@ public final class XeExoPlayerHost {
         });
     }
 
+    private static String unwrapWorkerUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return "";
+        try {
+            int streamIdx = rawUrl.indexOf("/stream?");
+            if (streamIdx >= 0) {
+                String inner = Uri.parse(rawUrl).getQueryParameter("url");
+                if (inner != null && !inner.isEmpty()) return inner;
+            }
+        } catch (Throwable ignored) {}
+        return rawUrl;
+    }
+
+    private static String toBase64UrlKey(String val) {
+        if (val == null) return "";
+        String s = val.trim();
+        if (s.matches("^[0-9a-fA-F]{32}$")) {
+            byte[] bytes = new byte[16];
+            for (int i = 0; i < 16; i++) {
+                bytes[i] = (byte) Integer.parseInt(s.substring(i * 2, i * 2 + 2), 16);
+            }
+            return Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+        }
+        return s.replace('+', '-').replace('/', '_').replace("=", "");
+    }
+
+    private String resolveClearKeyLicenseUri(JSONObject clearKeysObj, String drmLicenseUri) {
+        try {
+            JSONArray keysArr = new JSONArray();
+            if (clearKeysObj != null && clearKeysObj.length() > 0) {
+                Iterator<String> it = clearKeysObj.keys();
+                while (it.hasNext()) {
+                    String kid = it.next();
+                    String key = clearKeysObj.optString(kid, "");
+                    if (!kid.isEmpty() && !key.isEmpty()) {
+                        JSONObject kObj = new JSONObject();
+                        kObj.put("kty", "oct");
+                        kObj.put("kid", toBase64UrlKey(kid));
+                        kObj.put("k", toBase64UrlKey(key));
+                        keysArr.put(kObj);
+                    }
+                }
+            } else if (drmLicenseUri != null && !drmLicenseUri.isEmpty()) {
+                String trim = drmLicenseUri.trim();
+                if (trim.startsWith("{")) {
+                    String ckId = "ck_" + clearKeySeq.getAndIncrement();
+                    return bridge.getServer().registerClearKey(ckId, trim);
+                }
+                if (trim.contains("kid=") && trim.contains("key=")) {
+                    Uri u = Uri.parse(trim);
+                    String kid = u.getQueryParameter("kid");
+                    String key = u.getQueryParameter("key");
+                    if (kid != null && !kid.isEmpty() && key != null && !key.isEmpty()) {
+                        JSONObject kObj = new JSONObject();
+                        kObj.put("kty", "oct");
+                        kObj.put("kid", toBase64UrlKey(kid));
+                        kObj.put("k", toBase64UrlKey(key));
+                        keysArr.put(kObj);
+                    }
+                }
+            }
+            if (keysArr.length() > 0) {
+                JSONObject jwk = new JSONObject();
+                jwk.put("keys", keysArr);
+                jwk.put("type", "temporary");
+                String ckId = "ck_" + clearKeySeq.getAndIncrement();
+                String localUri = bridge.getServer().registerClearKey(ckId, jwk.toString());
+                if (!localUri.isEmpty()) return localUri;
+            }
+        } catch (Throwable ignored) {}
+        return drmLicenseUri != null ? drmLicenseUri : "";
+    }
+
     public void openMediaJson(final String configJson) {
         mainHandler.post(() -> {
             try {
@@ -578,21 +677,31 @@ public final class XeExoPlayerHost {
                 String url = cfg.optString("url", "");
                 if (url.isEmpty()) return;
 
+                currentMode = cfg.optString("mode", "");
                 String mimeType = cfg.optString("mimeType", "");
                 long startPosMs = cfg.optLong("startPositionMs", 0L);
                 String drmScheme = cfg.optString("drmScheme", "");
                 String drmLicenseUri = cfg.optString("drmLicenseUri", "");
+                JSONObject clearKeysObj = cfg.optJSONObject("clearKeys");
 
                 Map<String, String> headers = new HashMap<>();
+                String customUa = DEFAULT_UA;
                 JSONObject hdrObj = cfg.optJSONObject("headers");
                 if (hdrObj != null) {
                     Iterator<String> keys = hdrObj.keys();
                     while (keys.hasNext()) {
                         String k = keys.next();
                         String v = hdrObj.optString(k, "");
-                        if (!v.isEmpty()) headers.put(k, v);
+                        if (!v.isEmpty()) {
+                            if ("user-agent".equalsIgnoreCase(k)) {
+                                customUa = v;
+                            } else {
+                                headers.put(k, v);
+                            }
+                        }
                     }
                 }
+                currentUserAgent = customUa;
 
                 ensureAttached();
                 ensurePlayer();
@@ -615,6 +724,7 @@ public final class XeExoPlayerHost {
 
                 activeMedia = true;
                 firstFrameEmitted = false;
+                hasVideoTrack = false;
                 playingStartedWallMs = 0L;
                 isPlayingState = true;
                 videoAspectRatio = 16f / 9f;
@@ -648,27 +758,34 @@ public final class XeExoPlayerHost {
                 }
 
                 MediaItem.Builder itemBuilder = new MediaItem.Builder().setUri(Uri.parse(url));
+                String urlCheck = unwrapWorkerUrl(url).toLowerCase();
                 if (!mimeType.isEmpty()) {
                     itemBuilder.setMimeType(mimeType);
-                } else if (url.contains(".m3u8")) {
+                } else if (urlCheck.contains(".m3u8")) {
                     itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8);
-                } else if (url.contains(".mpd")) {
+                } else if (urlCheck.contains(".mpd") || urlCheck.contains("/manifest.mpd")) {
                     itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD);
+                } else if (urlCheck.contains(".mp4") || urlCheck.contains(".m4v")) {
+                    itemBuilder.setMimeType(MimeTypes.VIDEO_MP4);
                 }
 
-                if (!drmScheme.isEmpty() && !drmLicenseUri.isEmpty()) {
-                    if ("widevine".equalsIgnoreCase(drmScheme)) {
-                        itemBuilder.setDrmConfiguration(
-                                new MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID)
-                                        .setLicenseUri(drmLicenseUri)
-                                        .setLicenseRequestHeaders(headers)
-                                        .build());
-                    } else if ("clearkey".equalsIgnoreCase(drmScheme)) {
-                        itemBuilder.setDrmConfiguration(
-                                new MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
-                                        .setLicenseUri(drmLicenseUri)
-                                        .build());
+                if ("clearkey".equalsIgnoreCase(drmScheme) || (clearKeysObj != null && clearKeysObj.length() > 0)) {
+                    String effectiveCkUri = resolveClearKeyLicenseUri(clearKeysObj, drmLicenseUri);
+                    if (!effectiveCkUri.isEmpty()) {
+                        MediaItem.DrmConfiguration.Builder ckBuilder = new MediaItem.DrmConfiguration.Builder(C.CLEARKEY_UUID)
+                                .setLicenseUri(effectiveCkUri);
+                        if (!headers.isEmpty()) {
+                            ckBuilder.setLicenseRequestHeaders(headers);
+                        }
+                        itemBuilder.setDrmConfiguration(ckBuilder.build());
                     }
+                } else if ("widevine".equalsIgnoreCase(drmScheme) && !drmLicenseUri.isEmpty()) {
+                    MediaItem.DrmConfiguration.Builder wvBuilder = new MediaItem.DrmConfiguration.Builder(C.WIDEVINE_UUID)
+                            .setLicenseUri(drmLicenseUri);
+                    if (!headers.isEmpty()) {
+                        wvBuilder.setLicenseRequestHeaders(headers);
+                    }
+                    itemBuilder.setDrmConfiguration(wvBuilder.build());
                 }
 
                 player.setMediaItem(itemBuilder.build(), startPosMs > 1500 ? startPosMs : C.TIME_UNSET);
@@ -718,6 +835,7 @@ public final class XeExoPlayerHost {
             activeMedia = false;
             isPlayingState = false;
             firstFrameEmitted = false;
+            hasVideoTrack = false;
             playingStartedWallMs = 0L;
             hasPendingBounds = false;
             mainHandler.removeCallbacks(progressRunnable);
@@ -733,7 +851,6 @@ public final class XeExoPlayerHost {
             securePlayerView.setVisibility(View.GONE);
             wrapper.setBackgroundColor(0xFF161927);
             bridge.setWebViewTransparency(false);
-            // La orientación la maneja la web (setLandscapeMode): stop() también ocurre al cambiar de canal.
         });
     }
 
