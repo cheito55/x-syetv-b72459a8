@@ -14631,3 +14631,6 @@ html.cactus-av-home-live #screen-home .home-atmosphere-art {
   pointer-events: none !important;
 }
 
+
+/* Agenda Deportiva dentro del panel de canales del reproductor maximizado */
+.player-channels .pc-list .xe-list-agenda { padding: 8px 24px 16px; }

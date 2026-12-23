@@ -897,6 +897,11 @@
     return -1;
   }
 
+  var agendaExit = null;
+  function inPanel(el) {
+    return Boolean(agendaExit && el && el.closest && el.closest("#player-channels"));
+  }
+
   /* navegación con control remoto dentro de la agenda (retorna true si consumió la tecla) */
   function agendaMove(el, dir) {
     var idx;
@@ -904,6 +909,7 @@
       idx = indexOfEl(agendaNav.filters, el);
       if (dir === "left") {
         if (idx > 0) focusAgendaEl(agendaNav.filters[idx - 1]);
+        else if (inPanel(el)) agendaExit();
         else if (typeof w.__xeFocusLivePlayer === "function") w.__xeFocusLivePlayer();
         else if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
         return true;
@@ -917,6 +923,7 @@
         return true;
       }
       if (dir === "up") {
+        if (inPanel(el)) return true;
         if (typeof w.__xeFocusLiveCategory === "function") w.__xeFocusLiveCategory();
         return true;
       }
@@ -934,7 +941,8 @@
       return true;
     }
     if (dir === "left") {
-      if (typeof w.__xeFocusLivePlayer === "function") w.__xeFocusLivePlayer();
+      if (inPanel(el)) agendaExit();
+      else if (typeof w.__xeFocusLivePlayer === "function") w.__xeFocusLivePlayer();
       else if (typeof w.__xeFocusHomeTab === "function") w.__xeFocusHomeTab();
       return true;
     }
@@ -1131,6 +1139,31 @@
     renderAgendaIntoContainer(box, { includeCloseBtn: false, closeOnPlay: false });
   }
 
+  /* Reproductor maximizado: la agenda va en la columna de canales del panel, como las demás categorías.
+     Así la maneja el mismo control remoto (flechas, OK y Atrás cierra el panel). */
+  function openPanelAgenda(list, closePanel, focusCategory) {
+    if (!list) return;
+    ensureStyles();
+    list.innerHTML = "";
+    list.scrollTop = 0;
+    var box = d.createElement("div");
+    box.className = "xe-list-agenda";
+    list.appendChild(box);
+    renderAgendaIntoContainer(box, { includeCloseBtn: false, closeOnPlay: true, onClose: closePanel });
+    agendaExit = focusCategory || null;
+    focusAgendaEl(agendaNav.cards[0] || agendaSelectedFilter());
+    /* la primera vez los eventos llegan después: pasar al primero si el foco sigue en los filtros */
+    var tries = 0;
+    var timer = w.setInterval(function () {
+      tries++;
+      if (tries > 40 || !d.body.contains(box)) { w.clearInterval(timer); return; }
+      if (!agendaNav.cards.length) return;
+      w.clearInterval(timer);
+      var cur = box.querySelector(".is-focused");
+      if (!cur || cur.getAttribute("data-agenda-sport")) focusAgendaEl(agendaNav.cards[0]);
+    }, 250);
+  }
+
   /* primer elemento seleccionable de la agenda (para entrar con el control remoto) */
   function getAgendaFocusEl() {
     if (!inlineAgendaOpen) return null;
@@ -1257,10 +1290,13 @@
       var label = pill.textContent || "";
       if (/agenda deportiva/i.test(label)) {
         if (drawerEl) drawerEl.classList.remove("is-open");
+        /* Maximizado: la abre el controlador dentro del panel de canales. */
         if (isFullscreenPlayerActive()) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          openAgendaOverlay();
+          if (typeof pill._activate === "function") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            pill._activate();
+          }
           return;
         }
         /* Si el controlador ya gestiona la píldora (.onclick o _activate), actualiza `rt` y abre inline sin desincronizar móvil/TV. */
@@ -1346,6 +1382,7 @@
     toggle: toggleDrawer,
     openFromMiniPlayer: openFromMiniPlayer,
     openInlineAgenda: openInlineAgenda,
+    openPanelAgenda: openPanelAgenda,
     closeInlineAgenda: closeInlineAgenda,
     isInlineAgendaOpen: function () { return inlineAgendaOpen; },
     getAgendaFocusEl: getAgendaFocusEl,
