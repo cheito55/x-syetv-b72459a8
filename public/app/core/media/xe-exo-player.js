@@ -11,12 +11,13 @@
   var sessions = Object.create(null);
   var sidCounter = 0;
   var lastBoundsKey = '';
+  // Cambio de canal en maximizado: la superficie nativa no se oculta mientras llega el canal nuevo
+  // (igual que en TV, donde el reproductor sigue maximizado y solo cambia la señal).
+  var boundsHold = false;
+  var boundsHoldTimer = null;
 
   function bridge() {
-    if (w.XeAndroidExo) return w.XeAndroidExo;
-    try { if (w.parent && w.parent !== w && w.parent.XeAndroidExo) return w.parent.XeAndroidExo; } catch (_) {}
-    try { if (w.top && w.top !== w && w.top.XeAndroidExo) return w.top.XeAndroidExo; } catch (_) {}
-    return null;
+    return w.XeAndroidExo || null;
   }
 
   function available() {
@@ -61,13 +62,20 @@
   var binaryCallbacks = Object.create(null);
   var binaryReqSeq = 0;
 
-  function setTransparentClasses(on) {
+  function setTransparentClasses(on, mode) {
     var active = !!on;
+    var isHomeInline = active && mode === 'inline-live';
     var root = d.documentElement;
     var sp = d.getElementById('screen-player');
-    if (root) root.classList.toggle('cactus-av-active', active);
-    if (d.body) d.body.classList.toggle('cactus-av-active', active);
-    if (sp) sp.classList.toggle('cactus-av-active', active);
+    if (root) {
+      root.classList.toggle('cactus-av-active', active && !isHomeInline);
+      root.classList.toggle('cactus-av-home-live', isHomeInline);
+    }
+    if (d.body) {
+      d.body.classList.toggle('cactus-av-active', active && !isHomeInline);
+      d.body.classList.toggle('cactus-av-home-live', isHomeInline);
+    }
+    if (sp) sp.classList.toggle('cactus-av-active', active && !isHomeInline);
     try {
       if (w.parent && w.parent !== w) {
         if (typeof w.parent.__xeSetParentExoTransparent === 'function') {
@@ -86,6 +94,7 @@
     var pe = d.getElementById('player-video');
     if (pe) {
       try { pe.pause(); } catch (_) {}
+      try { if (w.XuperRelay && w.XuperRelay.destroyHls) w.XuperRelay.destroyHls(pe); } catch (_) {}
       pe.classList.remove('is-active');
     }
   }
@@ -112,36 +121,33 @@
     var b = bridge();
     if (!b || typeof b.setVideoBounds !== 'function') return;
     if (!current || current.stopped) {
+      if (boundsHold) return;
       if (lastBoundsKey !== 'hidden' || force) {
         lastBoundsKey = 'hidden';
         try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
       }
       return;
     }
-    var sp = d.getElementById('screen-player');
-    var spActive = !!(sp && sp.classList.contains('is-active'));
     var off = getIframeOffset();
     var vw = off.topW || w.innerWidth || d.documentElement.clientWidth || 1280;
     var vh = off.topH || w.innerHeight || d.documentElement.clientHeight || 720;
 
-    if (!spActive) {
-      var sh = d.getElementById('screen-home');
-      var isLiveHome = !!(sh && sh.classList.contains('is-active') &&
-        d.documentElement && d.documentElement.classList.contains('xe-is-live-tab') &&
-        current.mode && current.mode.indexOf('live') === 0);
-      if (isLiveHome) {
-        var liveBox = sh.querySelector('.live-main');
-        if (liveBox && typeof liveBox.getBoundingClientRect === 'function') {
-          var lrect = liveBox.getBoundingClientRect();
-          if (lrect && lrect.width > 1 && lrect.height > 1) {
-            var lrx = Math.round(lrect.left + off.ox);
-            var lry = Math.round(lrect.top + off.oy);
-            var lrw = Math.round(lrect.width);
-            var lrh = Math.round(lrect.height);
-            var lkey = 'live-mini:' + lrx + ',' + lry + ',' + lrw + ',' + lrh + '/' + vw + 'x' + vh;
-            if (force || lastBoundsKey !== lkey) {
-              lastBoundsKey = lkey;
-              try { b.setVideoBounds(lrx, lry, lrw, lrh, vw, vh, false, true); } catch (_) {}
+    var sp = d.getElementById('screen-player');
+    if (!sp || !sp.classList.contains('is-active')) {
+      if (current.mode === 'inline-live') {
+        var sh = d.getElementById('screen-home');
+        var lm = sh && sh.classList.contains('is-active') ? sh.querySelector('.home-page.is-current .live-main') : null;
+        if (lm && typeof lm.getBoundingClientRect === 'function') {
+          var lRect = lm.getBoundingClientRect();
+          if (lRect && lRect.width > 1 && lRect.height > 1) {
+            var lx = Math.round(lRect.left + off.ox);
+            var ly = Math.round(lRect.top + off.oy);
+            var lw = Math.round(lRect.width);
+            var lh = Math.round(lRect.height);
+            var lKey = 'inline:' + lx + ',' + ly + ',' + lw + ',' + lh + '/' + vw + 'x' + vh;
+            if (force || lastBoundsKey !== lKey) {
+              lastBoundsKey = lKey;
+              try { b.setVideoBounds(lx, ly, lw, lh, vw, vh, false, true); } catch (_) {}
             }
             return;
           }
@@ -149,7 +155,7 @@
       }
       if (lastBoundsKey !== 'hidden' || force) {
         lastBoundsKey = 'hidden';
-        try { b.setVideoBounds(0, 0, 0, 0, vw, vh, false, false); } catch (_) {}
+        try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
       }
       return;
     }
@@ -183,6 +189,29 @@
       lastBoundsKey = key;
       try { b.setVideoBounds(rx, ry, rw, rh, vw, vh, false, true); } catch (_) {}
     }
+  }
+
+  function sendHiddenBounds() {
+    var b = bridge();
+    if (!b || typeof b.setVideoBounds !== 'function') return;
+    lastBoundsKey = 'hidden';
+    try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+  }
+
+  function releaseBoundsHold() {
+    boundsHold = false;
+    if (boundsHoldTimer) { clearTimeout(boundsHoldTimer); boundsHoldTimer = null; }
+  }
+
+  // Si el canal nuevo no llega en 8 s, recién ahí se oculta la superficie.
+  function holdSurface() {
+    releaseBoundsHold();
+    boundsHold = true;
+    boundsHoldTimer = setTimeout(function () {
+      boundsHoldTimer = null;
+      boundsHold = false;
+      if (!current || current.stopped) sendHiddenBounds();
+    }, 8000);
   }
 
   function startBoundsWatcher(state) {
@@ -230,7 +259,7 @@
     if (!state || state.audioAutoApplied || w.__xeManualAudioSelected) return;
     var tracks = state.audioTracks || [];
     if (!tracks.length) return;
-    var latIdx = -1, espIdx = -1, genIdx = -1;
+    var latIdx = -1, espIdx = -1, genIdx = -1, engIdx = -1, ptIdx = -1;
     for (var i = 0; i < tracks.length; i++) {
       var code = String(tracks[i].lang || '').toLowerCase();
       var lbl = String(tracks[i].label || '').toLowerCase();
@@ -240,23 +269,34 @@
         if (espIdx < 0) espIdx = i;
       } else if (/^(es|spa)/.test(code) || /español/.test(lbl)) {
         if (genIdx < 0) genIdx = i;
+      } else if (/^(en|eng|ing)/.test(code) || /ingl[eé]s|english/.test(lbl)) {
+        if (engIdx < 0) engIdx = i;
+      } else if (/^(pt|por)/.test(code) || /portugu[eé]s|portuguese|brasil/.test(lbl)) {
+        if (ptIdx < 0) ptIdx = i;
       }
     }
-    var pick = (latIdx >= 0) ? latIdx : ((espIdx >= 0) ? espIdx : ((genIdx >= 0) ? genIdx : -1));
+    var pref = (typeof w.__xePreferredAudioIdx === 'number') ? w.__xePreferredAudioIdx : 0;
+    var pick = -1;
+    if (pref === 1) {
+      pick = (espIdx >= 0) ? espIdx : ((genIdx >= 0) ? genIdx : ((latIdx >= 0) ? latIdx : -1));
+    } else if (pref === 2) {
+      pick = engIdx;
+    } else if (pref === 3) {
+      pick = ptIdx;
+    } else {
+      pick = (latIdx >= 0) ? latIdx : ((espIdx >= 0) ? espIdx : ((genIdx >= 0) ? genIdx : -1));
+    }
     state.audioAutoApplied = true;
     if (pick >= 0 && !tracks[pick].selected) {
       setAudioTrack(pick, tracks[pick].lang || '');
     }
   }
 
+  /* El rango lo pone el servidor local en cada pedido: no debe quedar fijo en las cabeceras. */
   function stripRangeHeaderObj(hdrs) {
     var out = {};
-    if (hdrs && typeof hdrs === 'object') {
-      for (var k in hdrs) {
-        if (Object.prototype.hasOwnProperty.call(hdrs, k) && String(k).toLowerCase() !== 'range') {
-          out[k] = hdrs[k];
-        }
-      }
+    for (var k in (hdrs || {})) {
+      if (Object.prototype.hasOwnProperty.call(hdrs, k) && String(k).toLowerCase() !== 'range') out[k] = hdrs[k];
     }
     return out;
   }
@@ -464,6 +504,7 @@
 
   function applyDuration(state, rawDurSec) {
     if (!state || !(rawDurSec > 0) || !isFinite(rawDurSec)) return;
+    if (state.mode === 'vod-ts' && state.computedDurSec > 0) return;
     var comp = Number(state.computedDurSec || 0);
     if (comp > 60) {
       var minAccepted = Math.max(30, comp * 0.25);
@@ -478,7 +519,8 @@
     payload = payload || {};
 
     if (evName === 'progress') {
-      var pos = Math.max(0, Number(payload.positionMs || 0) / 1000);
+      if (state.seekTimer || Date.now() < (state.ignoreProgressUntil || 0)) return;
+      var pos = Math.max(0, Number(payload.positionMs || 0) / 1000) + (state.offsetSec || 0);
       var dur = Math.max(0, Number(payload.durationMs || 0) / 1000);
       applyDuration(state, dur);
       var effDur = Number(state.durSec || state.computedDurSec || 0);
@@ -502,8 +544,8 @@
       if (typeof payload.durationMs === 'number' && payload.durationMs > 0) {
         applyDuration(state, payload.durationMs / 1000);
       }
-      if (typeof payload.positionMs === 'number' && payload.positionMs >= 0) {
-        var stPos = payload.positionMs / 1000;
+      if (typeof payload.positionMs === 'number' && payload.positionMs >= 0 && !state.seekTimer && Date.now() >= (state.ignoreProgressUntil || 0)) {
+        var stPos = payload.positionMs / 1000 + (state.offsetSec || 0);
         var stDur = Number(state.durSec || state.computedDurSec || 0);
         if (stDur > 0 && stPos > stDur) stPos = stDur;
         state.posSec = stPos;
@@ -511,13 +553,17 @@
       }
       if (st === 'buffering') {
         state.buffering = true;
-        if (!state.hasPlayed) notifyStatusText('Cargando vídeo…');
+        if (state.mode === 'inline-live') {
+          if (typeof state._inlineOnWaiting === 'function') { try { state._inlineOnWaiting(); } catch (_) {} }
+        } else if (!state.hasPlayed) {
+          notifyStatusText('Cargando vídeo…');
+        }
       } else if (st === 'ready') {
         state.buffering = false;
         state.paused = !isPl;
         if (!state.hasPlayed && isPl) {
           onFirstPlaying(state);
-        } else if (state.hasPlayed) {
+        } else if (state.hasPlayed && state.mode !== 'inline-live') {
           notifyStatusText('');
         }
         syncPlayPauseDom(state.paused);
@@ -538,7 +584,9 @@
     if (evName === 'tracks') {
       state.audioTracks = Array.isArray(payload.audio) ? payload.audio : [];
       state.textTracks = Array.isArray(payload.text) ? payload.text : [];
-      autoSelectPreferredAudio(state);
+      if (state.audioPick) setAudioTrack(state.audioPick.index, state.audioPick.lang);
+      else autoSelectPreferredAudio(state);
+      if (state.offsetSec && state.textPick >= 0) setTextTrack(state.textPick);
       if (typeof w.__xeOnExoTracksUpdated === 'function') {
         try { w.__xeOnExoTracksUpdated(state.audioTracks, state.textTracks); } catch (_) {}
       }
@@ -633,6 +681,7 @@
 
   function onFirstPlaying(state) {
     if (!state || state.stopped || current !== state || state.hasPlayed) return;
+    setTimeout(function () { if (w.__xeApplyBoostNow) w.__xeApplyBoostNow(); }, 0);
     if (state.mode === 'vod-ts' && !state.firstFrame) {
       state.playingSeen = true;
       if (!state.frameTimer) {
@@ -656,18 +705,22 @@
     w.__liveHasPlayed = true;
     w.__liveConnecting = false;
     try { if (w.XeTiming) w.XeTiming.log('exo ▶ reproduciendo', true); } catch (_) {}
-    if (w.CactusProgress && typeof w.CactusProgress.ready === 'function') {
-      try { w.CactusProgress.ready(); } catch (_) {}
+    if (state.mode === 'inline-live') {
+      if (typeof state._inlineOnPlaying === 'function') {
+        try { state._inlineOnPlaying(); } catch (_) {}
+      }
+      syncBounds(true);
+    } else {
+      if (w.CactusProgress && typeof w.CactusProgress.ready === 'function') {
+        try { w.CactusProgress.ready(); } catch (_) {}
+      }
+      if (typeof w.__onStreamPlaying === 'function') {
+        try { w.__onStreamPlaying(); } catch (_) {}
+      }
+      notifyStatusText('');
+      syncBounds(true);
+      syncPlayPauseDom(false);
     }
-    if (typeof w.__onStreamPlaying === 'function') {
-      try { w.__onStreamPlaying(); } catch (_) {}
-    }
-    if (typeof w.__xeOnExoLivePlaying === 'function' && state.mode && state.mode.indexOf('live') === 0) {
-      try { w.__xeOnExoLivePlaying(); } catch (_) {}
-    }
-    notifyStatusText('');
-    syncBounds(true);
-    syncPlayPauseDom(false);
     if (state._resolveStart) {
       var res = state._resolveStart;
       state._resolveStart = null;
@@ -741,8 +794,8 @@
       } catch (_) {}
     }
 
-    // 2) Respaldo Live directo -> XuperRelay (si el CDN bloquea IP directa)
-    if (state.mode === 'live-direct' && !state.usedFallback && b &&
+    // 2) Respaldo Live directo / inline -> XuperRelay (si el CDN bloquea IP directa)
+    if ((state.mode === 'live-direct' || state.mode === 'inline-live') && !state.usedFallback && b &&
         w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function' &&
         typeof w.XuperRelay.relayBase === 'function' && w.XuperRelay.relayBase()) {
       var relayUrl = w.XuperRelay.streamUrl({
@@ -834,13 +887,7 @@
         notifyStatusText('Reanudando reproducción…');
         renewVodSessionIfNeeded(state, 'retry').then(function () {
           if (state.stopped || current !== state) return;
-          b.openMedia(JSON.stringify({
-            mode: 'vod',
-            url: vodBase + '/vod/' + state.sid + '/playlist.m3u8',
-            mimeType: 'application/x-mpegURL',
-            startPositionMs: Math.max(0, Math.round((state.posSec || state.startSec || 0) * 1000)),
-            headers: {}
-          }));
+          openVodFrom(state, state.posSec || state.startSec || 0);
         }, function () {
           if (state.stopped || current !== state) return;
           stop();
@@ -852,12 +899,37 @@
       }
     }
 
-    var rej = state._rejectStart;
-    state._rejectStart = null;
-    state._resolveStart = null;
+    if (state.mode === 'live-direct' && typeof w.__xeFallbackLiveToWeb === 'function') {
+      var webUrl = state.rawUrl;
+      var done = state._resolveStart;
+      state._resolveStart = null;
+      state._rejectStart = null;
+      stop();
+      if (w.__xeFallbackLiveToWeb(webUrl)) {
+        if (done) done();
+      } else if (typeof w.__onStreamError === 'function') {
+        try { w.__onStreamError(msg); } catch (_) {}
+      }
+      return;
+    }
+
+    var vodRej = null;
+    var inlineErrCb = (state.mode === 'inline-live' && typeof state._inlineOnError === 'function') ? state._inlineOnError : null;
+    if (state.mode === 'vod-ts' && state._rejectStart) {
+      vodRej = state._rejectStart;
+      state._rejectStart = null;
+      state._resolveStart = null;
+    }
     stop();
-    if (rej) {
-      try { rej(new Error(msg)); } catch (_) {}
+    if (vodRej) {
+      try { vodRej(new Error(msg)); } catch (_) {}
+    } else if (state._rejectStart) {
+      var rej = state._rejectStart;
+      state._resolveStart = null;
+      state._rejectStart = null;
+      rej(new Error(msg));
+    } else if (inlineErrCb) {
+      try { inlineErrCb(msg); } catch (_) {}
     } else if (typeof w.__onStreamError === 'function') {
       try { w.__onStreamError(msg); } catch (_) {}
     }
@@ -905,14 +977,19 @@
       referer: (extra && extra.referer) || '',
       origin: (extra && extra.origin) || '',
       userAgent: (extra && extra.userAgent) || '',
+      muted: !!(extra && extra.muted),
+      _inlineOnPlaying: (extra && extra.onPlaying) || null,
+      _inlineOnWaiting: (extra && extra.onWaiting) || null,
+      _inlineOnError: (extra && extra.onError) || null,
       usedFallback: false,
       liveRetries: 0,
       vodRetries: 0
     };
     current = state;
     sessions[sid] = state;
+    releaseBoundsHold();
     w.__xeManualAudioSelected = false;
-    setTransparentClasses(true);
+    setTransparentClasses(true, mode);
     hideHtmlPlayerElement();
     startBoundsWatcher(state);
     syncBounds(true);
@@ -963,32 +1040,77 @@
     }
 
     try { if (w.XeTiming) w.XeTiming.log('exo vod-ts: registrando playlist (' + player.segments.length + ' segs)'); } catch (_) {}
-    var m3u8 = buildVodPlaylist(state.sid, base, player.segments);
+    if (w.CactusProgress && typeof w.CactusProgress.loading === 'function') {
+      try { w.CactusProgress.loading(); } catch (_) {}
+    }
+    notifyStatusText('Iniciando vídeo…');
+
+    state.allSegments = player.segments;
+    return new Promise(function (resolve, reject) {
+      state._resolveStart = resolve;
+      state._rejectStart = reject;
+      try {
+        openVodFrom(state, startSec);
+      } catch (e) {
+        stop();
+        reject(e);
+      }
+    });
+  }
+
+  /* El archivo continuo no permite saltar: se vuelve a abrir empezando en el
+     fragmento más cercano al tiempo pedido y se suma ese tiempo a la posición. */
+  function openVodFrom(state, sec) {
     var b = bridge();
+    var base = proxyBase();
+    var all = state.allSegments;
+    if (!b || !base || !all || !all.length) return;
+    var idx = 0;
+    var offset = 0;
+    while (idx < all.length - 1) {
+      var d = Number(all[idx].duration) > 0 ? Number(all[idx].duration) : 4;
+      if (offset + d / 2 > sec) break;
+      offset += d;
+      idx++;
+    }
+    if (state.opened) {
+      var oldSid = state.sid;
+      delete sessions[oldSid];
+      try { if (typeof b.clearSession === 'function') b.clearSession(oldSid); } catch (_) {}
+      state.sid = 'exo_' + (++sidCounter) + '_' + Date.now();
+      sessions[state.sid] = state;
+      state.ignoreProgressUntil = Date.now() + 700;
+    }
+    state.opened = true;
+    state.offsetSec = offset;
+    state.posSec = offset;
+    state.segments = all.slice(idx);
+    var player = state.player;
+    var m3u8 = buildVodPlaylist(state.sid, base, state.segments);
     if (typeof b.registerVodSession === 'function') {
-      var startIdx = findStartSegmentIndex(player.segments, startSec);
       var compactSegs = [];
-      for (var si = 0; si < player.segments.length; si++) {
-        compactSegs.push([Number(player.segments[si].start || 0), Number(player.segments[si].end || 0)]);
+      for (var si = 0; si < state.segments.length; si++) {
+        compactSegs.push([Number(state.segments[si].start || 0), Number(state.segments[si].end || 0)]);
       }
       var seedUrl = '';
       var seedHeaders = {};
       var seedHost = '';
       var seedExp = 0;
       try {
-        if (player.session && typeof player.session.mediaRequest === 'function') {
-          var firstSeg = player.segments[startIdx] || player.segments[0];
-          var sReq = player.session.mediaRequest('bytes=' + firstSeg.start + '-' + firstSeg.end);
+        var session = state.session || player.session;
+        if (session && typeof session.mediaRequest === 'function') {
+          var firstSeg = state.segments[0];
+          var sReq = session.mediaRequest('bytes=' + firstSeg.start + '-' + firstSeg.end);
           seedUrl = (sReq && sReq.url) || '';
           seedHeaders = stripRangeHeaderObj(sReq && sReq.headers);
-          seedHost = player.session.host || '';
-          seedExp = Number(player.session.expired || 0);
+          seedHost = session.host || '';
+          seedExp = Number(session.expired || 0);
         }
       } catch (_) {}
       try {
         b.registerVodSession(state.sid, JSON.stringify({
           m3u8: m3u8,
-          startIdx: startIdx,
+          startIdx: 0,
           url: seedUrl,
           headers: seedHeaders,
           host: seedHost,
@@ -1002,27 +1124,14 @@
     } else {
       b.registerVodPlaylist(state.sid, m3u8);
     }
-    if (w.CactusProgress && typeof w.CactusProgress.loading === 'function') {
-      try { w.CactusProgress.loading(); } catch (_) {}
-    }
-    notifyStatusText('Iniciando vídeo…');
-
-    return new Promise(function (resolve, reject) {
-      state._resolveStart = resolve;
-      state._rejectStart = reject;
-      try {
-        b.openMedia(JSON.stringify({
-          mode: 'vod',
-          url: base + '/vod/' + state.sid + '/playlist.m3u8',
-          mimeType: 'application/x-mpegURL',
-          startPositionMs: Math.max(0, Math.round(startSec * 1000)),
-          headers: {}
-        }));
-      } catch (e) {
-        stop();
-        reject(e);
-      }
-    });
+    b.openMedia(JSON.stringify({
+      mode: 'vod',
+      url: base + '/vod/' + state.sid + '/stream.ts',
+      mimeType: 'video/mp2t',
+      startPositionMs: 0,
+      headers: {}
+    }));
+    if (state.paused) b.pause();
   }
 
   function startVodMp4(opts) {
@@ -1072,7 +1181,10 @@
     if (!state) return Promise.reject(new Error('No se pudo crear sesión Live ExoPlayer'));
     var b = bridge();
     b.registerLiveSession(state.sid);
-    notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    var liveLdr1 = d.getElementById('player-live-loader');
+    if (!(liveLdr1 && liveLdr1.classList.contains('is-visible'))) {
+      notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    }
 
     return renewLiveSessionIfNeeded(state, false).then(function () {
       if (state.stopped || current !== state) throw new Error('Cambio de canal cancelado.');
@@ -1132,7 +1244,10 @@
       userAgent: opts.userAgent || ''
     });
     if (!state) return Promise.reject(new Error('No se pudo crear sesión Live directa'));
-    notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    var liveLdr2 = d.getElementById('player-live-loader');
+    if (!(liveLdr2 && liveLdr2.classList.contains('is-visible'))) {
+      notifyStatusText('Cargando ' + (opts.title || 'señal') + '…');
+    }
 
     return new Promise(function (resolve, reject) {
       state._resolveStart = resolve;
@@ -1156,6 +1271,107 @@
     });
   }
 
+  function startInlineLive(opts) {
+    if (!available() || !opts || !opts.url) {
+      return Promise.reject(new Error('ExoPlayer no disponible para Live inline'));
+    }
+    var cleanUrl = unwrapRelayUrl(opts.url);
+    var cleanLower = String(cleanUrl || '').toLowerCase();
+    var hasHlsExt = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(cleanLower);
+    var hasDashExt = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanLower);
+    var mime = '';
+    if (opts.isDash || hasDashExt || (opts.drmScheme && !hasHlsExt && !opts.isHls)) mime = 'application/dash+xml';
+    else if (opts.isHls || hasHlsExt) mime = 'application/x-mpegURL';
+
+    var rawHdrs = {};
+    if (opts.referer) rawHdrs.Referer = opts.referer;
+    if (opts.origin) rawHdrs.Origin = opts.origin;
+    if (opts.userAgent) rawHdrs['User-Agent'] = opts.userAgent;
+    var hdrs = attachRelayHeadersIfNeeded(opts.url, rawHdrs);
+
+    var state = startSessionBase('inline-live', {
+      rawUrl: opts.url,
+      mimeType: mime,
+      drmScheme: opts.drmScheme || '',
+      drmLicenseUri: opts.drmLicenseUri || '',
+      clearKeys: opts.clearKeys || null,
+      referer: opts.referer || '',
+      origin: opts.origin || '',
+      userAgent: opts.userAgent || '',
+      muted: !!opts.muted,
+      onPlaying: opts.onPlaying || null,
+      onWaiting: opts.onWaiting || null,
+      onError: opts.onError || null
+    });
+    if (!state) return Promise.reject(new Error('No se pudo crear sesión Live inline'));
+
+    return new Promise(function (resolve, reject) {
+      state._resolveStart = resolve;
+      state._rejectStart = reject;
+      try {
+        var b = bridge();
+        b.openMedia(JSON.stringify({
+          mode: 'live',
+          url: opts.url,
+          mimeType: mime,
+          drmScheme: opts.drmScheme || '',
+          drmLicenseUri: opts.drmLicenseUri || '',
+          clearKeys: opts.clearKeys || null,
+          headers: hdrs
+        }));
+        if (typeof b.setVolume === 'function') {
+          try { b.setVolume(opts.muted ? 0 : 1); } catch (_) {}
+        }
+      } catch (e) {
+        stop();
+        reject(e);
+      }
+    });
+  }
+
+  function isInlineLiveActive() {
+    return !!(current && !current.stopped && current.mode === 'inline-live');
+  }
+
+  function stopInlineLive() {
+    if (isInlineLiveActive()) stop();
+  }
+
+  function promoteInlineToFullscreen() {
+    if (!isInlineLiveActive()) return false;
+    current.mode = 'live-direct';
+    current._inlineOnPlaying = null;
+    current._inlineOnWaiting = null;
+    current._inlineOnError = null;
+    current.muted = false;
+    setTransparentClasses(true, 'live-direct');
+    var b = bridge();
+    if (b && typeof b.setVolume === 'function') {
+      try { b.setVolume(1); } catch (_) {}
+    }
+    syncBounds(true);
+    return true;
+  }
+
+  function demotePlayerToInline(cbs) {
+    if (!current || current.stopped || (current.mode !== 'live-direct' && current.mode !== 'live-portal' && current.mode !== 'inline-live')) {
+      return false;
+    }
+    current.mode = 'inline-live';
+    current._inlineOnPlaying = (cbs && cbs.onPlaying) || null;
+    current._inlineOnWaiting = (cbs && cbs.onWaiting) || null;
+    current._inlineOnError = (cbs && cbs.onError) || null;
+    setTransparentClasses(true, 'inline-live');
+    var b = bridge();
+    if (b && typeof b.setVolume === 'function' && cbs && typeof cbs.muted === 'boolean') {
+      current.muted = !!cbs.muted;
+      try { b.setVolume(cbs.muted ? 0 : 1); } catch (_) {}
+    }
+    lastBoundsKey = '';
+    setTimeout(function () { syncBounds(true); }, 30);
+    return true;
+  }
+
   function stop() {
     var old = current;
     current = null;
@@ -1174,11 +1390,18 @@
     setTransparentClasses(false);
     var b = bridge();
     if (b) {
-      if (typeof b.setAudioBoost === 'function') {
-        try { b.setAudioBoost('off'); } catch (_) {}
-      }
       try { b.stop(); } catch (_) {}
-      try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+      var stayLandscape = isMaximizedNow() && isMobileViewport();
+      if (stayLandscape) {
+        landscapeWanted = true;
+        // Cambio de canal en maximizado: no se manda "fullscreen=false" ni se suelta la orientación.
+        holdSurface();
+        holdLandscape();
+      } else {
+        releaseBoundsHold();
+        try { b.setVideoBounds(0, 0, 0, 0, w.innerWidth || 1, w.innerHeight || 1, false, false); } catch (_) {}
+        setLandscapeMode(false);
+      }
     }
   }
 
@@ -1206,11 +1429,32 @@
     try { b.pause(); } catch (_) {}
   }
 
+  function setVolume(vol) {
+    var b = bridge();
+    if (!current || !b) return;
+    var v = Math.max(0, Math.min(1, Number(vol) || 0));
+    current.muted = !(v > 0);
+    if (typeof b.setVolume === 'function') {
+      try { b.setVolume(v); } catch (_) {}
+    }
+  }
+
   function seekTo(sec) {
     var b = bridge();
     if (!current || !b) return;
     var s = Math.max(0, Number(sec) || 0);
     current.posSec = s;
+    if (current.mode === 'vod-ts' && current.allSegments) {
+      var state = current;
+      w.__simulatedCurrentTime = s;
+      if (state.seekTimer) clearTimeout(state.seekTimer);
+      state.seekTimer = setTimeout(function () {
+        state.seekTimer = null;
+        if (state.stopped || current !== state) return;
+        try { openVodFrom(state, state.posSec); } catch (_) {}
+      }, 500);
+      return;
+    }
     try { b.seekTo(Math.round(s * 1000)); } catch (_) {}
   }
 
@@ -1246,9 +1490,20 @@
 
   function setAudioTrack(index, langCode) {
     w.__xeManualAudioSelected = true;
+    var idx = Number(index) || 0;
+    var resolvedLang = String(langCode || '');
+    if (current) current.audioPick = { index: idx, lang: resolvedLang };
+    if (current && Array.isArray(current.audioTracks) && current.audioTracks.length) {
+      for (var ti = 0; ti < current.audioTracks.length; ti++) {
+        current.audioTracks[ti].selected = (ti === idx);
+        if (ti === idx && !resolvedLang && current.audioTracks[ti].lang) {
+          resolvedLang = String(current.audioTracks[ti].lang);
+        }
+      }
+    }
     var b = bridge();
     if (b && typeof b.selectAudioTrack === 'function') {
-      try { b.selectAudioTrack(Number(index) || 0, String(langCode || '')); } catch (_) {}
+      try { b.selectAudioTrack(idx, resolvedLang); } catch (_) {}
     }
   }
 
@@ -1260,6 +1515,7 @@
     if (!current) return;
     var idx = Number(index);
     current.nativeTextEnabled = idx >= 0;
+    current.textPick = idx;
     if (!current.nativeTextEnabled) current.cues = [];
     var b = bridge();
     if (b && typeof b.selectTextTrack === 'function') {
@@ -1267,39 +1523,112 @@
     }
   }
 
+  var landscapeWanted = false;
+  var landscapeTimers = [];
+  var landscapeGuardTimer = null;
+
+  function isMobileViewport() {
+    var root = d.documentElement;
+    return !!(root && root.classList.contains('xe-mobile'));
+  }
+
+  function isMaximizedNow() {
+    var root = d.documentElement;
+    return !!(root && root.classList.contains('xe-true-fullscreen'));
+  }
+
+  function viewportIsPortrait() {
+    var vw = w.innerWidth || 0;
+    var vh = w.innerHeight || 0;
+    return vw > 0 && vh > 0 && vw < vh;
+  }
+
+  function forceLandscape() {
+    var b = bridge();
+    if (!landscapeWanted || !b || typeof b.setLandscapeMode !== 'function') return;
+    try { b.setLandscapeMode(true); } catch (_) {}
+  }
+
+  function clearLandscapeTimers() {
+    while (landscapeTimers.length) clearTimeout(landscapeTimers.pop());
+  }
+
+  // Deja de querer horizontal (sin tocar la orientación nativa): solo apaga la guardia.
+  function dropLandscapeWanted() {
+    landscapeWanted = false;
+    clearLandscapeTimers();
+    if (landscapeGuardTimer) {
+      clearInterval(landscapeGuardTimer);
+      landscapeGuardTimer = null;
+    }
+  }
+
+  // Si sigue maximizado y el visor quedó en vertical, vuelve a pedir horizontal.
+  function guardLandscape() {
+    if (!landscapeWanted) return;
+    if (!isMaximizedNow()) { setLandscapeMode(false); return; }
+    if (viewportIsPortrait()) forceLandscape();
+  }
+
+  // Tras un stop nativo (cambio de canal) el APK puede soltar la orientación tarde o en varios pasos:
+  // se vuelve a pedir ya y otra vez en ráfaga, y la guardia cubre cualquier giro posterior.
+  function holdLandscape() {
+    if (!landscapeWanted) return;
+    if (!landscapeGuardTimer) landscapeGuardTimer = setInterval(guardLandscape, 600);
+    forceLandscape();
+    clearLandscapeTimers();
+    [150, 400, 900, 1800, 3500].forEach(function (ms) {
+      landscapeTimers.push(setTimeout(guardLandscape, ms));
+    });
+  }
+
   function setLandscapeMode(landscape) {
     var b = bridge();
+    if (landscape) {
+      landscapeWanted = true;
+      if (!landscapeGuardTimer) landscapeGuardTimer = setInterval(guardLandscape, 600);
+    } else {
+      dropLandscapeWanted();
+    }
     if (b && typeof b.setLandscapeMode === 'function') {
       try { b.setLandscapeMode(!!landscape); } catch (_) {}
     }
   }
 
-  function getStateMeta() {
-    if (!current || current.stopped) return null;
-    return {
-      sid: current.sid,
-      mode: current.mode,
-      hasPlayed: !!current.hasPlayed,
-      paused: !!current.paused,
-      rawUrl: current.rawUrl || ''
-    };
+  function onViewportChange() {
+    if (landscapeWanted) setTimeout(guardLandscape, 60);
   }
+  try {
+    w.addEventListener('resize', onViewportChange);
+    w.addEventListener('orientationchange', onViewportChange);
+  } catch (_) {}
+
+  /* Películas/series en .ts: por HLS ExoPlayer solo expone UNA pista de audio por códec.
+     El APK nuevo las sirve como archivo continuo (todas las pistas). En un APK sin ese soporte
+     se usa el reproductor clásico, el mismo de la web. */
+  var vodBridge = bridge();
+  if (vodBridge && typeof vodBridge.supportsVodStream !== 'function') w.__xeExoVodDisabled = true;
 
   w.XeExoPlayer = {
-    version: '1.3.0',
+    version: '1.2.3',
     available: available,
     isActive: isActive,
+    isInlineLiveActive: isInlineLiveActive,
     isPaused: isPaused,
-    getStateMeta: getStateMeta,
     fetchBinary: fetchBinary,
     warmUrl: warmUrl,
     startVod: startVod,
     startVodMp4: startVodMp4,
     startLivePortal: startLivePortal,
     startLiveDirect: startLiveDirect,
+    startInlineLive: startInlineLive,
+    promoteInlineToFullscreen: promoteInlineToFullscreen,
+    demotePlayerToInline: demotePlayerToInline,
     stop: stop,
+    stopInlineLive: stopInlineLive,
     play: play,
     pause: pause,
+    setVolume: setVolume,
     seekTo: seekTo,
     getCurrentTime: getCurrentTime,
     getDuration: getDuration,

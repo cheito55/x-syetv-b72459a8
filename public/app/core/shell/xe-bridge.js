@@ -1185,7 +1185,7 @@
     var isDash = !isYoutube && ((resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
       ? resolvedMeta.isDash
       : (!isHlsHint && !metaWantsHls && (isDashHint || Boolean(scheme))));
-    var isHls = !isYoutube && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : false));
+    var isHls = !isYoutube && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(sniffUrl)));
     return {
       returnValue: true,
       url: cleanUrl,
@@ -1205,7 +1205,7 @@
 
   function deliverDirectLiveResult(directRes, params, meta, callback) {
     var playUrl = directRes.proxyPath || directRes.url || '';
-    if (!directRes.isYoutube && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && playUrl) {
+    if (!directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && playUrl) {
       w.XeExoPlayer.startLiveDirect({
         url: playUrl,
         title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
@@ -1221,9 +1221,6 @@
         console.warn('[ExoPlayer live direct error]', err);
         var errStr = String(err && err.message || err || '');
         if (/cancelad/i.test(errStr)) return;
-        if (typeof w.__xeFallbackLiveToWeb === 'function' && w.__xeFallbackLiveToWeb(meta || params, playUrl, !!(params && params.forInline), errStr)) {
-          return;
-        }
         if (w.__onStreamError) w.__onStreamError(errStr);
       });
       return callback(null, {
@@ -1644,6 +1641,7 @@
               landscape: bUrl,
               backdrop: bUrl,
               country: a.originalCountry || a.country || '',
+              audio: a.audio || a.audioInfo || a.language || a.languages || a.dubLanguage || '',
               volumeCount: parseInt(a.volumnCount || a.volumeCount, 10) || 0,
               updateCount: parseInt(a.updateCount, 10) || 0,
               isAdult: !!nodeAdult,
@@ -2631,7 +2629,7 @@
               return res.json().then(function (json) {
                 if (w.__xuperLiveDiag) console.info('[Live timing] play API', Date.now() - playStarted, 'ms', chItem.name || chItem.channelCode);
                 var data = json && json.data;
-                if (data && data.engine === 'cactus-live-15' && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+                if (data && data.engine === 'cactus-live-15' && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
                   w.XeExoPlayer.startLivePortal({
                     title: chItem.name,
                     item: chItem
@@ -2683,7 +2681,7 @@
                   var dSniff = unwrapWorkerAndRelayUrl(directUrl);
                   var dIsHls = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(dSniff) || !!(data.isHls);
                   var dIsDash = !dIsHls && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(dSniff) || !!(data.isDash));
-                  if (w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+                  if (!(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
                     w.XeExoPlayer.startLiveDirect({
                       url: directUrl,
                       title: chItem.name,
@@ -2699,9 +2697,6 @@
                       console.error('[ExoPlayer live url]', err);
                       var errStr = String(err && err.message || err || '');
                       if (/cancelad/i.test(errStr)) return;
-                      if (typeof w.__xeFallbackLiveToWeb === 'function' && w.__xeFallbackLiveToWeb(metaPortal || chItem, directUrl, !!(params && params.forInline), errStr)) {
-                        return;
-                      }
                       if (w.__onStreamError) w.__onStreamError(errStr);
                     });
                     return callback(null, { returnValue: true, url: '__cactus_exo__', proxyPath: '__cactus_exo__', isHls: dIsHls || !dIsDash, isDash: dIsDash });
