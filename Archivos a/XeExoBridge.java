@@ -94,6 +94,11 @@ public final class XeExoBridge {
     }
 
     @JavascriptInterface
+    public void registerLiveSessionWithConfig(String sid, String configJson) {
+        server.registerLiveSession(sid, configJson);
+    }
+
+    @JavascriptInterface
     public void clearSession(String sid) {
         server.clearSession(sid);
     }

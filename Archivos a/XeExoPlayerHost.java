@@ -42,6 +42,7 @@ import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -49,6 +50,7 @@ import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
@@ -291,6 +293,7 @@ public final class XeExoPlayerHost {
                 long maxWaitMs = "live".equals(currentMode) ? 15000L : 7000L;
                 if (!firstFrameEmitted && hasVideoTrack && playingStartedWallMs > 0
                         && (System.currentTimeMillis() - playingStartedWallMs) > maxWaitMs
+                        && player.getPlaybackState() == Player.STATE_READY
                         && player.isPlaying()) {
                     playingStartedWallMs = 0L;
                     try {
@@ -447,10 +450,11 @@ public final class XeExoPlayerHost {
         if (player != null) return;
 
         trackSelector = new DefaultTrackSelector(activity);
-        int minBuf = isTvDevice ? 10000 : 12000;
-        int maxBuf = isTvDevice ? 30000 : 40000;
+        int minBuf = isTvDevice ? 15000 : 18000;
+        int maxBuf = isTvDevice ? 45000 : 50000;
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(minBuf, maxBuf, 150, 500)
+                .setBufferDurationsMs(minBuf, maxBuf, 1200, 2500)
+                .setBackBuffer(20000, false)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build();
 
@@ -489,9 +493,11 @@ public final class XeExoPlayerHost {
                 .setKeepPostFor302Redirects(true);
 
         DataSource.Factory dynamicHttpFactory = () -> {
-            httpFactory.setUserAgent(currentUserAgent);
+            String ua = currentUserAgent;
+            Map<String, String> hdrSnapshot = new HashMap<>(dynamicHeaders);
+            httpFactory.setUserAgent(ua);
             DefaultHttpDataSource ds = httpFactory.createDataSource();
-            for (Map.Entry<String, String> entry : dynamicHeaders.entrySet()) {
+            for (Map.Entry<String, String> entry : hdrSnapshot.entrySet()) {
                 String k = entry.getKey();
                 String v = entry.getValue();
                 if (k != null && v != null && !v.isEmpty() && !"user-agent".equalsIgnoreCase(k)) {
@@ -504,7 +510,10 @@ public final class XeExoPlayerHost {
         player = new ExoPlayer.Builder(activity, renderersFactory)
                 .setTrackSelector(trackSelector)
                 .setLoadControl(loadControl)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(activity).setDataSourceFactory(dynamicHttpFactory))
+                .setMediaSourceFactory(
+                        new DefaultMediaSourceFactory(activity)
+                                .setDataSourceFactory(dynamicHttpFactory)
+                                .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(5)))
                 .build();
 
         AudioAttributes audioAttrs = new AudioAttributes.Builder()
@@ -518,6 +527,11 @@ public final class XeExoPlayerHost {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
                 if (!activeMedia) return;
+                if (playbackState == Player.STATE_BUFFERING) {
+                    playingStartedWallMs = 0L;
+                } else if (playbackState == Player.STATE_READY && player != null && player.isPlaying() && playingStartedWallMs == 0L) {
+                    playingStartedWallMs = System.currentTimeMillis();
+                }
                 emitState(playbackState, player != null && player.isPlaying());
             }
 
@@ -525,7 +539,7 @@ public final class XeExoPlayerHost {
             public void onIsPlayingChanged(boolean isPlaying) {
                 isPlayingState = isPlaying;
                 if (!activeMedia) return;
-                if (isPlaying && playingStartedWallMs == 0L) {
+                if (isPlaying && player != null && player.getPlaybackState() == Player.STATE_READY && playingStartedWallMs == 0L) {
                     playingStartedWallMs = System.currentTimeMillis();
                 } else if (!isPlaying) {
                     playingStartedWallMs = 0L;
@@ -592,6 +606,14 @@ public final class XeExoPlayerHost {
                     obj.put("code", error.errorCode);
                     obj.put("codeName", error.getErrorCodeName());
                     obj.put("message", error.getMessage() != null ? error.getMessage() : "PlaybackException");
+                    Throwable cause = error.getCause();
+                    while (cause != null) {
+                        if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
+                            obj.put("httpStatus", ((HttpDataSource.InvalidResponseCodeException) cause).responseCode);
+                            break;
+                        }
+                        cause = cause.getCause();
+                    }
                     bridge.emitEvent("error", obj);
                 } catch (Exception ignored) {}
             }
@@ -786,6 +808,18 @@ public final class XeExoPlayerHost {
                         wvBuilder.setLicenseRequestHeaders(headers);
                     }
                     itemBuilder.setDrmConfiguration(wvBuilder.build());
+                }
+
+                if ("live".equalsIgnoreCase(currentMode)) {
+                    itemBuilder.setLiveConfiguration(
+                            new MediaItem.LiveConfiguration.Builder()
+                                    .setTargetOffsetMs(5000L)
+                                    .setMinOffsetMs(2500L)
+                                    .setMaxOffsetMs(15000L)
+                                    .setMinPlaybackSpeed(0.97f)
+                                    .setMaxPlaybackSpeed(1.04f)
+                                    .build()
+                    );
                 }
 
                 player.setMediaItem(itemBuilder.build(), startPosMs > 1500 ? startPosMs : C.TIME_UNSET);
@@ -1063,9 +1097,12 @@ public final class XeExoPlayerHost {
             obj.put("state", stateStr);
             obj.put("isPlaying", isPlaying);
             if (player != null) {
-                long dur = player.getDuration();
-                obj.put("positionMs", Math.max(0L, player.getCurrentPosition()));
-                obj.put("durationMs", dur != C.TIME_UNSET && dur > 0 ? dur : 0L);
+                long rawDur = player.getDuration();
+                long dur = (rawDur != C.TIME_UNSET && rawDur > 0) ? rawDur : 0L;
+                long pos = Math.max(0L, player.getCurrentPosition());
+                if (dur > 0 && pos > dur) pos = dur;
+                obj.put("positionMs", pos);
+                obj.put("durationMs", dur);
             }
             bridge.emitEvent("state", obj);
         } catch (Exception ignored) {}
@@ -1074,10 +1111,13 @@ public final class XeExoPlayerHost {
     private void emitProgress() {
         if (player == null || !activeMedia) return;
         try {
-            long dur = player.getDuration();
+            long rawDur = player.getDuration();
+            long dur = (rawDur != C.TIME_UNSET && rawDur > 0) ? rawDur : 0L;
+            long pos = Math.max(0L, player.getCurrentPosition());
+            if (dur > 0 && pos > dur) pos = dur;
             JSONObject obj = new JSONObject();
-            obj.put("positionMs", Math.max(0L, player.getCurrentPosition()));
-            obj.put("durationMs", dur != C.TIME_UNSET && dur > 0 ? dur : 0L);
+            obj.put("positionMs", pos);
+            obj.put("durationMs", dur);
             obj.put("bufferedMs", Math.max(0L, player.getBufferedPosition()));
             obj.put("isPlaying", player.isPlaying());
             bridge.emitEvent("progress", obj);

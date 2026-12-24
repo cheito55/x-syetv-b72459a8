@@ -335,17 +335,34 @@
     return sess.renewPromise;
   }
 
-  function renewLiveSessionIfNeeded(sess, forceRenew) {
+  function liveSessionNeedsRenew(sess, forceRenew) {
+    if (forceRenew || !sess || !sess.session) return true;
     var now = Date.now();
-    var needRenew = !!forceRenew;
-    if (!needRenew && sess.session && sess.session.expired) {
+    if (sess.session.expired) {
       var expMs = Number(sess.session.expired) * 1000;
-      if (isFinite(expMs) && expMs - now < 120000) needRenew = true;
+      if (isFinite(expMs) && expMs - now < 120000) return true;
     }
-    if (!needRenew && (now - sess.startedAt > 10 * 60 * 1000)) {
-      needRenew = true;
-    }
-    if (!needRenew && sess.session) return Promise.resolve(sess.session);
+    if (now - sess.startedAt > 10 * 60 * 1000) return true;
+    return false;
+  }
+
+  function syncLiveMetaToNative(sess) {
+    var b = bridge();
+    if (!b || typeof b.registerLiveSessionWithConfig !== 'function' || !sess || !sess.sid || !sess.session || typeof sess.session.manifestRequest !== 'function') return;
+    try {
+      var mReq = sess.session.manifestRequest();
+      if (!mReq || !mReq.url) return;
+      b.registerLiveSessionWithConfig(sess.sid, JSON.stringify({
+        manifestUrl: mReq.url,
+        headers: mReq.headers || {},
+        startedAt: sess.startedAt || Date.now(),
+        expiredSec: Number(sess.session.expired || 0)
+      }));
+    } catch (_) {}
+  }
+
+  function renewLiveSessionIfNeeded(sess, forceRenew) {
+    if (!liveSessionNeedsRenew(sess, forceRenew)) return Promise.resolve(sess.session);
     if (sess.renewPromise) return sess.renewPromise;
 
     sess.renewPromise = w.CactusDirect.connect().then(function (c) {
@@ -376,6 +393,7 @@
         }
         sess.session = nextSession;
         sess.startedAt = Date.now();
+        syncLiveMetaToNative(sess);
         return nextSession;
       });
     }).then(function (s) {
@@ -423,16 +441,23 @@
       }
 
       if (type === 'live_manifest') {
-        renewLiveSessionIfNeeded(sess, !!failedHost).then(function (liveSess) {
+        var buildManifestPayload = function (liveSess) {
+          var expSec = Number((liveSess && liveSess.expired) || 0);
           if (arg && /^https?:\/\//i.test(arg)) {
             var varReq = typeof liveSess.segmentRequest === 'function'
               ? liveSess.segmentRequest(arg)
               : { url: arg, headers: (liveSess.manifestRequest() && liveSess.manifestRequest().headers) || {} };
-            resolveBridgeReq(reqId, { url: varReq.url, headers: varReq.headers || {} });
-            return;
+            return { url: varReq.url, headers: varReq.headers || {}, expiredSec: expSec };
           }
           var mReq = liveSess.manifestRequest();
-          resolveBridgeReq(reqId, { url: mReq.url, headers: mReq.headers || {} });
+          return { url: mReq.url, headers: mReq.headers || {}, expiredSec: expSec };
+        };
+        if (!liveSessionNeedsRenew(sess, !!failedHost)) {
+          resolveBridgeReq(reqId, buildManifestPayload(sess.session));
+          return;
+        }
+        renewLiveSessionIfNeeded(sess, !!failedHost).then(function (liveSess) {
+          resolveBridgeReq(reqId, buildManifestPayload(liveSess));
         }, function (err) {
           resolveBridgeReq(reqId, { error: String((err && err.message) || err || 'Error manifiesto en vivo') });
         });
@@ -440,9 +465,22 @@
       }
 
       if (type === 'live_segment') {
+        if (!liveSessionNeedsRenew(sess, !!failedHost)) {
+          var fastSegReq = sess.session.segmentRequest(arg);
+          resolveBridgeReq(reqId, {
+            url: fastSegReq.url,
+            headers: fastSegReq.headers || {},
+            expiredSec: Number((sess.session && sess.session.expired) || 0)
+          });
+          return;
+        }
         renewLiveSessionIfNeeded(sess, !!failedHost).then(function (liveSess) {
           var sReq = liveSess.segmentRequest(arg);
-          resolveBridgeReq(reqId, { url: sReq.url, headers: sReq.headers || {} });
+          resolveBridgeReq(reqId, {
+            url: sReq.url,
+            headers: sReq.headers || {},
+            expiredSec: Number((liveSess && liveSess.expired) || 0)
+          });
         }, function (err) {
           resolveBridgeReq(reqId, { error: String((err && err.message) || err || 'Error segmento en vivo') });
         });
@@ -455,20 +493,38 @@
     }
   };
 
+  function applyDuration(state, rawDurSec) {
+    if (!state || !(rawDurSec > 0) || !isFinite(rawDurSec)) return;
+    if (state.mode === 'vod-ts' && state.computedDurSec > 0) return;
+    var comp = Number(state.computedDurSec || 0);
+    if (comp > 60) {
+      var minAccepted = Math.max(30, comp * 0.25);
+      if (rawDurSec < minAccepted) return;
+    }
+    state.durSec = rawDurSec;
+  }
+
   w.__xeExoNativeEvent = function (evName, payload) {
     var state = current;
     if (!state || state.stopped) return;
     payload = payload || {};
 
     if (evName === 'progress') {
-      var pos = Math.max(0, Number(payload.positionMs || 0) / 1000);
+      if (state.seekTimer || Date.now() < (state.ignoreProgressUntil || 0)) return;
+      var pos = Math.max(0, Number(payload.positionMs || 0) / 1000) + (state.offsetSec || 0);
       var dur = Math.max(0, Number(payload.durationMs || 0) / 1000);
+      applyDuration(state, dur);
+      var effDur = Number(state.durSec || state.computedDurSec || 0);
+      if (effDur > 0 && pos > effDur) pos = effDur;
       state.posSec = pos;
-      if (dur > 0) state.durSec = dur;
       state.paused = !payload.isPlaying && state.hasPlayed;
       w.__simulatedCurrentTime = pos;
+      if (payload.isPlaying && state.hasPlayed && state.startedAt && (Date.now() - state.startedAt > 15000)) {
+        state.liveRetries = 0;
+        state.vodRetries = 0;
+      }
       if (typeof w.__xuperUpdateProgress === 'function' && state.mode.indexOf('vod') === 0) {
-        try { w.__xuperUpdateProgress(pos, state.durSec); } catch (_) {}
+        try { w.__xuperUpdateProgress(pos, effDur); } catch (_) {}
       }
       return;
     }
@@ -476,11 +532,15 @@
     if (evName === 'state') {
       var st = payload.state || '';
       var isPl = !!payload.isPlaying;
-      if (typeof payload.positionMs === 'number' && payload.positionMs >= 0) {
-        state.posSec = payload.positionMs / 1000;
-      }
       if (typeof payload.durationMs === 'number' && payload.durationMs > 0) {
-        state.durSec = payload.durationMs / 1000;
+        applyDuration(state, payload.durationMs / 1000);
+      }
+      if (typeof payload.positionMs === 'number' && payload.positionMs >= 0 && !state.seekTimer && Date.now() >= (state.ignoreProgressUntil || 0)) {
+        var stPos = payload.positionMs / 1000 + (state.offsetSec || 0);
+        var stDur = Number(state.durSec || state.computedDurSec || 0);
+        if (stDur > 0 && stPos > stDur) stPos = stDur;
+        state.posSec = stPos;
+        if (state.mode.indexOf('vod') === 0) w.__simulatedCurrentTime = stPos;
       }
       if (st === 'buffering') {
         state.buffering = true;
@@ -499,9 +559,10 @@
         }
         syncPlayPauseDom(state.paused);
       } else if (st === 'ended') {
+        var prematureVodEnd = (state.mode === 'vod-ts' && state.computedDurSec > 300 && state.posSec < 15);
         state.paused = true;
         syncPlayPauseDom(true);
-        if (state.mode.indexOf('vod') === 0 && w.CactusPlaybackActions && typeof w.CactusPlaybackActions.completed === 'function') {
+        if (!prematureVodEnd && state.mode.indexOf('vod') === 0 && w.CactusPlaybackActions && typeof w.CactusPlaybackActions.completed === 'function') {
           try { w.CactusPlaybackActions.completed(); } catch (_) {}
         }
       }
@@ -514,7 +575,9 @@
     if (evName === 'tracks') {
       state.audioTracks = Array.isArray(payload.audio) ? payload.audio : [];
       state.textTracks = Array.isArray(payload.text) ? payload.text : [];
-      autoSelectPreferredAudio(state);
+      if (state.audioPick) setAudioTrack(state.audioPick.index, state.audioPick.lang);
+      else autoSelectPreferredAudio(state);
+      if (state.offsetSec && state.textPick >= 0) setTextTrack(state.textPick);
       if (typeof w.__xeOnExoTracksUpdated === 'function') {
         try { w.__xeOnExoTracksUpdated(state.audioTracks, state.textTracks); } catch (_) {}
       }
@@ -706,6 +769,7 @@
     if (!state || state.stopped || current !== state) return;
     var msg = (payload && payload.message) ? String(payload.message) : 'Error de reproducción nativo';
     var b = bridge();
+    var isCodecOrDrm = /codec|decod|mediacodec|drm|widevine|clearkey|no soportado|sin imagen/i.test(msg);
 
     // 1) Respaldo MP4 directo -> URL Worker
     if (state.mode === 'vod-mp4' && state.fallbackUrl && !state.usedFallback && b) {
@@ -745,6 +809,84 @@
           }));
           return;
         } catch (_) {}
+      }
+    }
+
+    // 2b) Reintento post-inicio en vivo directo si hubo caída temporal de red
+    if (state.mode === 'live-direct' && state.hasPlayed && !isCodecOrDrm && (state.liveRetries || 0) < 2 && b) {
+      state.liveRetries = (state.liveRetries || 0) + 1;
+      notifyStatusText('Reconectando señal…');
+      var recDirectUrl = state.usedFallback && w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function' && w.XuperRelay.relayBase && w.XuperRelay.relayBase()
+        ? w.XuperRelay.streamUrl({ url: state.rawUrl, referer: state.referer || '', origin: state.origin || '', userAgent: state.userAgent || '' })
+        : state.rawUrl;
+      var recDirectHdrs = {};
+      if (state.referer) recDirectHdrs.Referer = state.referer;
+      if (state.origin) recDirectHdrs.Origin = state.origin;
+      if (state.userAgent) recDirectHdrs['User-Agent'] = state.userAgent;
+      setTimeout(function () {
+        if (state.stopped || current !== state) return;
+        try {
+          b.openMedia(JSON.stringify({
+            mode: 'live',
+            url: recDirectUrl,
+            mimeType: state.mimeType || '',
+            drmScheme: state.drmScheme || '',
+            drmLicenseUri: state.drmLicenseUri || '',
+            clearKeys: state.clearKeys || null,
+            headers: attachRelayHeadersIfNeeded(recDirectUrl, recDirectHdrs)
+          }));
+        } catch (_) {}
+      }, 650);
+      return;
+    }
+
+    // 3) Reintento Live Portal con renovación forzada de SLB/digest
+    if (state.mode === 'live-portal' && !isCodecOrDrm && (state.liveRetries || 0) < 2 && b) {
+      var liveBase = proxyBase();
+      if (liveBase) {
+        state.liveRetries = (state.liveRetries || 0) + 1;
+        notifyStatusText('Reconectando señal…');
+        renewLiveSessionIfNeeded(state, true).then(function () {
+          if (state.stopped || current !== state) return;
+          b.openMedia(JSON.stringify({
+            mode: 'live',
+            url: liveBase + '/live/' + state.sid + '/playlist.m3u8',
+            mimeType: 'application/x-mpegURL',
+            headers: {}
+          }));
+        }, function () {
+          if (state.stopped || current !== state) return;
+          var rej1 = state._rejectStart;
+          state._rejectStart = null;
+          state._resolveStart = null;
+          stop();
+          if (rej1) {
+            try { rej1(new Error(msg)); } catch (_) {}
+          } else if (typeof w.__onStreamError === 'function') {
+            try { w.__onStreamError(msg); } catch (_) {}
+          }
+        });
+        return;
+      }
+    }
+
+    // 4) Reintento post-inicio VOD TS con renovación SLB
+    if (state.mode === 'vod-ts' && state.hasPlayed && !isCodecOrDrm && (state.vodRetries || 0) < 2 && b) {
+      var vodBase = proxyBase();
+      if (vodBase) {
+        state.vodRetries = (state.vodRetries || 0) + 1;
+        notifyStatusText('Reanudando reproducción…');
+        renewVodSessionIfNeeded(state, 'retry').then(function () {
+          if (state.stopped || current !== state) return;
+          openVodFrom(state, state.posSec || state.startSec || 0);
+        }, function () {
+          if (state.stopped || current !== state) return;
+          stop();
+          if (typeof w.__onStreamError === 'function') {
+            try { w.__onStreamError(msg); } catch (_) {}
+          }
+        });
+        return;
       }
     }
 
@@ -789,6 +931,12 @@
     var b = bridge();
     if (!b) return null;
     var sid = 'exo_' + (++sidCounter) + '_' + Date.now();
+    var startPosSec = Number((extra && extra.startSec) || 0);
+    var initDurSec = Number((extra && extra.duration) || 0);
+    var compDurSec = Number((extra && extra.computedDurSec) || initDurSec || 0);
+    if (mode.indexOf('vod') === 0) {
+      w.__simulatedCurrentTime = startPosSec;
+    }
     var state = {
       sid: sid,
       mode: mode,
@@ -796,9 +944,10 @@
       hasPlayed: false,
       paused: false,
       buffering: true,
-      posSec: Number((extra && extra.startSec) || 0),
-      durSec: Number((extra && extra.duration) || 0),
-      startSec: Number((extra && extra.startSec) || 0),
+      posSec: startPosSec,
+      durSec: initDurSec,
+      computedDurSec: compDurSec,
+      startSec: startPosSec,
       audioTracks: [],
       textTracks: [],
       cues: [],
@@ -823,7 +972,9 @@
       _inlineOnPlaying: (extra && extra.onPlaying) || null,
       _inlineOnWaiting: (extra && extra.onWaiting) || null,
       _inlineOnError: (extra && extra.onError) || null,
-      usedFallback: false
+      usedFallback: false,
+      liveRetries: 0,
+      vodRetries: 0
     };
     current = state;
     sessions[sid] = state;
@@ -856,45 +1007,101 @@
     if (!base) return Promise.reject(new Error('Servidor local ExoPlayer no iniciado'));
 
     var startSec = Number((info && (info.startTime || info.resume)) || player.startTime || player.resume || 0);
+    var segDurSum = 0;
+    for (var sdi = 0; sdi < player.segments.length; sdi++) {
+      var sd = Number(player.segments[sdi].duration || 0);
+      if (sd > 0 && isFinite(sd)) segDurSum += sd;
+    }
+    var knownDur = Number(player.duration || (info && info.duration) || 0);
+    if (!(knownDur > 0) && segDurSum > 0) knownDur = Math.round(segDurSum);
+
     var state = startSessionBase('vod-ts', {
       player: player,
       segments: player.segments,
       session: player.session,
       item: player.item || (info && info.item) || null,
       startSec: startSec,
-      // El stream TS local no informa duración: se suma la de los segmentos.
-      duration: Number(player.duration || (info && info.duration) || 0) ||
-        player.segments.reduce(function (t, sg) { return t + (Number(sg.duration) > 0 ? Number(sg.duration) : 4); }, 0)
+      duration: knownDur,
+      computedDurSec: knownDur
     });
     if (!state) return Promise.reject(new Error('No se pudo crear sesión ExoPlayer'));
 
+    if (typeof w.__xuperUpdateProgress === 'function' && knownDur > 0) {
+      try { w.__xuperUpdateProgress(startSec, knownDur); } catch (_) {}
+    }
+
     try { if (w.XeTiming) w.XeTiming.log('exo vod-ts: registrando playlist (' + player.segments.length + ' segs)'); } catch (_) {}
-    var m3u8 = buildVodPlaylist(state.sid, base, player.segments);
+    if (w.CactusProgress && typeof w.CactusProgress.loading === 'function') {
+      try { w.CactusProgress.loading(); } catch (_) {}
+    }
+    notifyStatusText('Iniciando vídeo…');
+
+    state.allSegments = player.segments;
+    return new Promise(function (resolve, reject) {
+      state._resolveStart = resolve;
+      state._rejectStart = reject;
+      try {
+        openVodFrom(state, startSec);
+      } catch (e) {
+        stop();
+        reject(e);
+      }
+    });
+  }
+
+  /* El archivo continuo no permite saltar: se vuelve a abrir empezando en el
+     fragmento más cercano al tiempo pedido y se suma ese tiempo a la posición. */
+  function openVodFrom(state, sec) {
     var b = bridge();
+    var base = proxyBase();
+    var all = state.allSegments;
+    if (!b || !base || !all || !all.length) return;
+    var idx = 0;
+    var offset = 0;
+    while (idx < all.length - 1) {
+      var d = Number(all[idx].duration) > 0 ? Number(all[idx].duration) : 4;
+      if (offset + d / 2 > sec) break;
+      offset += d;
+      idx++;
+    }
+    if (state.opened) {
+      var oldSid = state.sid;
+      delete sessions[oldSid];
+      try { if (typeof b.clearSession === 'function') b.clearSession(oldSid); } catch (_) {}
+      state.sid = 'exo_' + (++sidCounter) + '_' + Date.now();
+      sessions[state.sid] = state;
+      state.ignoreProgressUntil = Date.now() + 700;
+    }
+    state.opened = true;
+    state.offsetSec = offset;
+    state.posSec = offset;
+    state.segments = all.slice(idx);
+    var player = state.player;
+    var m3u8 = buildVodPlaylist(state.sid, base, state.segments);
     if (typeof b.registerVodSession === 'function') {
-      var startIdx = findStartSegmentIndex(player.segments, startSec);
       var compactSegs = [];
-      for (var si = 0; si < player.segments.length; si++) {
-        compactSegs.push([Number(player.segments[si].start || 0), Number(player.segments[si].end || 0)]);
+      for (var si = 0; si < state.segments.length; si++) {
+        compactSegs.push([Number(state.segments[si].start || 0), Number(state.segments[si].end || 0)]);
       }
       var seedUrl = '';
       var seedHeaders = {};
       var seedHost = '';
       var seedExp = 0;
       try {
-        if (player.session && typeof player.session.mediaRequest === 'function') {
-          var firstSeg = player.segments[startIdx] || player.segments[0];
-          var sReq = player.session.mediaRequest('bytes=' + firstSeg.start + '-' + firstSeg.end);
+        var session = state.session || player.session;
+        if (session && typeof session.mediaRequest === 'function') {
+          var firstSeg = state.segments[0];
+          var sReq = session.mediaRequest('bytes=' + firstSeg.start + '-' + firstSeg.end);
           seedUrl = (sReq && sReq.url) || '';
           seedHeaders = (sReq && sReq.headers) || {};
-          seedHost = player.session.host || '';
-          seedExp = Number(player.session.expired || 0);
+          seedHost = session.host || '';
+          seedExp = Number(session.expired || 0);
         }
       } catch (_) {}
       try {
         b.registerVodSession(state.sid, JSON.stringify({
           m3u8: m3u8,
-          startIdx: startIdx,
+          startIdx: 0,
           url: seedUrl,
           headers: seedHeaders,
           host: seedHost,
@@ -908,27 +1115,14 @@
     } else {
       b.registerVodPlaylist(state.sid, m3u8);
     }
-    if (w.CactusProgress && typeof w.CactusProgress.loading === 'function') {
-      try { w.CactusProgress.loading(); } catch (_) {}
-    }
-    notifyStatusText('Iniciando vídeo…');
-
-    return new Promise(function (resolve, reject) {
-      state._resolveStart = resolve;
-      state._rejectStart = reject;
-      try {
-        b.openMedia(JSON.stringify({
-          mode: 'vod',
-          url: base + '/vod/' + state.sid + '/stream.ts',
-          mimeType: 'video/mp2t',
-          startPositionMs: Math.max(0, Math.round(startSec * 1000)),
-          headers: {}
-        }));
-      } catch (e) {
-        stop();
-        reject(e);
-      }
-    });
+    b.openMedia(JSON.stringify({
+      mode: 'vod',
+      url: base + '/vod/' + state.sid + '/stream.ts',
+      mimeType: 'video/mp2t',
+      startPositionMs: 0,
+      headers: {}
+    }));
+    if (state.paused) b.pause();
   }
 
   function startVodMp4(opts) {
@@ -1241,6 +1435,17 @@
     if (!current || !b) return;
     var s = Math.max(0, Number(sec) || 0);
     current.posSec = s;
+    if (current.mode === 'vod-ts' && current.allSegments) {
+      var state = current;
+      w.__simulatedCurrentTime = s;
+      if (state.seekTimer) clearTimeout(state.seekTimer);
+      state.seekTimer = setTimeout(function () {
+        state.seekTimer = null;
+        if (state.stopped || current !== state) return;
+        try { openVodFrom(state, state.posSec); } catch (_) {}
+      }, 500);
+      return;
+    }
     try { b.seekTo(Math.round(s * 1000)); } catch (_) {}
   }
 
@@ -1278,6 +1483,7 @@
     w.__xeManualAudioSelected = true;
     var idx = Number(index) || 0;
     var resolvedLang = String(langCode || '');
+    if (current) current.audioPick = { index: idx, lang: resolvedLang };
     if (current && Array.isArray(current.audioTracks) && current.audioTracks.length) {
       for (var ti = 0; ti < current.audioTracks.length; ti++) {
         current.audioTracks[ti].selected = (ti === idx);
@@ -1300,6 +1506,7 @@
     if (!current) return;
     var idx = Number(index);
     current.nativeTextEnabled = idx >= 0;
+    current.textPick = idx;
     if (!current.nativeTextEnabled) current.cues = [];
     var b = bridge();
     if (b && typeof b.selectTextTrack === 'function') {

@@ -254,9 +254,13 @@
                   }
                 }
               } catch(_) {}
+              var segs=inspectIdxg(index,total);
+              var totalDur=0;
+              for(var dsi=0;dsi<segs.length;dsi++){totalDur+=Number(segs[dsi].duration||0);}
               return {
                 container:'ts',
-                segments:inspectIdxg(index,total),
+                segments:segs,
+                duration:Math.round(totalDur),
                 session:session,
                 sessionOpts:sessExtra,
                 encodeFormat:encodeFmt,
@@ -653,7 +657,7 @@
         var rawReqHeaders=(data.session&&typeof data.session.mediaRequest==='function')?(data.session.mediaRequest('bytes=0-').headers||{}):{};
         return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-mp4',kind:'vod',container:'mp4',url:data.url,directUrl:data.directUrl||data.url,transcodeUrl:data.transcodeUrl||'',rawUrl:data.rawUrl||'',rawHeaders:rawReqHeaders,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',res:data.res||'auto',subtitles:data.subtitles}});}};
       }
-      return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-ts',kind:'vod',url:'',item:item,segments:data.segments,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',transcodeH264:!!(data.transcodeH264||item._preferH264),res:data.res||'auto',subtitles:data.subtitles}});}};
+      return {ok:true,json:function(){return Promise.resolve({data:{engine:'cactus-vod-ts',kind:'vod',url:'',item:item,segments:data.segments,duration:data.duration||0,session:data.session,sessionOpts:data.sessionOpts,encodeFormat:data.encodeFormat||'',transcodeH264:!!(data.transcodeH264||item._preferH264),res:data.res||'auto',subtitles:data.subtitles}});}};
     },function(e){return {ok:false,json:function(){return Promise.resolve({error:errText(e).slice(0,240)});}};});
   };
 })(window,document);

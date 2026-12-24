@@ -20,7 +20,9 @@ import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -72,6 +74,75 @@ public final class XeLocalHlsServer {
         }
     }
 
+    private static final class LiveSessionMeta {
+        volatile String manifestUrl;
+        volatile JSONObject lastHeaders;
+        volatile long lastHeadersAt;
+        volatile long startedAt;
+        volatile long expiredSec;
+        final Map<String, Integer> uriToSeq = new LinkedHashMap<>();
+        int nextSeq = 1000;
+
+        LiveSessionMeta(String manifestUrl, JSONObject lastHeaders, long startedAt, long expiredSec) {
+            this.manifestUrl = manifestUrl;
+            this.lastHeaders = lastHeaders;
+            this.lastHeadersAt = lastHeaders != null ? System.currentTimeMillis() : 0L;
+            this.startedAt = startedAt;
+            this.expiredSec = expiredSec;
+        }
+
+        boolean needsRenew() {
+            if (lastHeaders == null) return true;
+            long now = System.currentTimeMillis();
+            if (expiredSec > 0 && (expiredSec * 1000L - now) < SESSION_EXPIRY_MARGIN_MS) return true;
+            return (now - startedAt) > 10L * 60L * 1000L;
+        }
+
+        synchronized int[] assignSequences(List<String> uris) {
+            int n = uris.size();
+            int[] seqs = new int[n];
+            if (n == 0) return seqs;
+
+            int knownIdx = -1;
+            for (int i = 0; i < n; i++) {
+                if (uriToSeq.containsKey(uris.get(i))) {
+                    knownIdx = i;
+                    break;
+                }
+            }
+            if (knownIdx >= 0) {
+                int baseSeq = uriToSeq.get(uris.get(knownIdx));
+                for (int b = knownIdx; b >= 0; b--) {
+                    int prevSeq = baseSeq - (knownIdx - b);
+                    uriToSeq.put(uris.get(b), prevSeq);
+                    seqs[b] = prevSeq;
+                }
+                for (int f = knownIdx + 1; f < n; f++) {
+                    int nextVal = baseSeq + (f - knownIdx);
+                    uriToSeq.put(uris.get(f), nextVal);
+                    seqs[f] = nextVal;
+                    if (nextVal >= nextSeq) nextSeq = nextVal + 1;
+                }
+            } else {
+                for (int i = 0; i < n; i++) {
+                    int fresh = nextSeq++;
+                    uriToSeq.put(uris.get(i), fresh);
+                    seqs[i] = fresh;
+                }
+            }
+            while (uriToSeq.size() > 240) {
+                Iterator<String> it = uriToSeq.keySet().iterator();
+                if (it.hasNext()) {
+                    it.next();
+                    it.remove();
+                } else {
+                    break;
+                }
+            }
+            return seqs;
+        }
+    }
+
     private static final class PrefetchSlot {
         final CountDownLatch latch = new CountDownLatch(1);
         volatile byte[] data;
@@ -82,12 +153,13 @@ public final class XeLocalHlsServer {
     private final XeExoBridge bridge;
     private final Map<String, String> vodPlaylists = new ConcurrentHashMap<>();
     private final Map<String, VodSessionMeta> vodSessions = new ConcurrentHashMap<>();
+    private final Map<String, LiveSessionMeta> liveSessions = new ConcurrentHashMap<>();
     private final Map<String, PrefetchSlot> vodCache = new ConcurrentHashMap<>();
     private final Map<String, PrefetchSlot> liveCache = new ConcurrentHashMap<>();
     private final Map<String, Boolean> activeSessions = new ConcurrentHashMap<>();
     private final Map<String, String> clearKeyResponses = new ConcurrentHashMap<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
-    private final ExecutorService prefetchExecutor = Executors.newFixedThreadPool(3);
+    private final ExecutorService prefetchExecutor = Executors.newFixedThreadPool(4);
 
     private ServerSocket serverSocket;
     private volatile boolean running;
@@ -226,7 +298,40 @@ public final class XeLocalHlsServer {
     }
 
     public void registerLiveSession(String sid) {
-        if (sid != null) activeSessions.put(sid, Boolean.TRUE);
+        if (sid == null) return;
+        activeSessions.put(sid, Boolean.TRUE);
+        liveSessions.putIfAbsent(sid, new LiveSessionMeta("", null, System.currentTimeMillis(), 0L));
+    }
+
+    public void registerLiveSession(String sid, String configJson) {
+        if (sid == null) return;
+        activeSessions.put(sid, Boolean.TRUE);
+        if (configJson == null || configJson.isEmpty()) {
+            registerLiveSession(sid);
+            return;
+        }
+        try {
+            JSONObject cfg = new JSONObject(configJson);
+            String mUrl = cfg.optString("manifestUrl", "");
+            JSONObject hdrs = cfg.optJSONObject("headers");
+            long startedAt = cfg.optLong("startedAt", System.currentTimeMillis());
+            long expiredSec = cfg.optLong("expiredSec", 0L);
+            LiveSessionMeta existing = liveSessions.get(sid);
+            if (existing != null) {
+                if (!mUrl.isEmpty()) existing.manifestUrl = mUrl;
+                if (hdrs != null) {
+                    existing.lastHeaders = hdrs;
+                    existing.lastHeadersAt = System.currentTimeMillis();
+                }
+                existing.startedAt = startedAt;
+                if (expiredSec > 0) existing.expiredSec = expiredSec;
+            } else {
+                liveSessions.put(sid, new LiveSessionMeta(mUrl, hdrs, startedAt, expiredSec));
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Error registerLiveSession config: " + e.getMessage());
+            registerLiveSession(sid);
+        }
     }
 
     public String registerClearKey(String id, String jwkJson) {
@@ -244,6 +349,7 @@ public final class XeLocalHlsServer {
         activeSessions.remove(sid);
         vodPlaylists.remove(sid);
         vodSessions.remove(sid);
+        liveSessions.remove(sid);
         clearCachePrefix(vodCache, sid + ":");
         clearCachePrefix(liveCache, sid + "|");
     }
@@ -252,6 +358,7 @@ public final class XeLocalHlsServer {
         activeSessions.clear();
         vodPlaylists.clear();
         vodSessions.clear();
+        liveSessions.clear();
         vodCache.clear();
         liveCache.clear();
     }
@@ -491,14 +598,15 @@ public final class XeLocalHlsServer {
         }
 
         VodSessionMeta meta = vodSessions.get(sid);
-        if (!headOnly && meta != null && segIdx + 1 < meta.segStarts.length) {
-            scheduleVodPrefetch(sid, segIdx + 1);
+        if (!headOnly && meta != null) {
+            if (segIdx + 1 < meta.segStarts.length) scheduleVodPrefetch(sid, segIdx + 1);
+            if (segIdx + 2 < meta.segStarts.length) scheduleVodPrefetch(sid, segIdx + 2);
         }
 
         String cacheKey = sid + ":" + segIdx;
         String failedHost = "";
         if (!headOnly) {
-            PrefetchSlot slot = (reqRangeStart >= 0) ? vodCache.get(cacheKey) : vodCache.remove(cacheKey);
+            PrefetchSlot slot = vodCache.get(cacheKey);
             if (slot != null) {
                 try {
                     slot.latch.await(22, TimeUnit.SECONDS);
@@ -516,6 +624,7 @@ public final class XeLocalHlsServer {
         }
 
         int lastStatus = 502;
+        boolean clientSentRange = (reqRangeStart >= 0);
 
         for (int attempt = 0; attempt < 3; attempt++) {
             if (!isSessionActive(sid)) {
@@ -571,9 +680,19 @@ public final class XeLocalHlsServer {
                 }
             }
 
+            long effStart = start;
+            long effEnd = end;
+            if (clientSentRange && start >= 0) {
+                effStart = start + reqRangeStart;
+                if (reqRangeEnd >= reqRangeStart) {
+                    long candidateEnd = start + reqRangeEnd;
+                    effEnd = (end >= 0) ? Math.min(end, candidateEnd) : candidateEnd;
+                }
+            }
+
             HttpURLConnection conn = null;
             try {
-                conn = openUpstream(url, headers, headOnly ? "HEAD" : "GET", start, end);
+                conn = openUpstream(url, headers, headOnly ? "HEAD" : "GET", effStart, effEnd);
                 int status = conn.getResponseCode();
                 lastStatus = status;
                 String ct = conn.getContentType();
@@ -581,10 +700,10 @@ public final class XeLocalHlsServer {
 
                 if ((status == 200 || status == 206) && !looksHtml) {
                     long len = getContentLengthSafe(conn);
-                    if (len < 0 && end >= start && start >= 0) {
-                        len = (end - start) + 1;
+                    if (len < 0 && effEnd >= effStart && effStart >= 0) {
+                        len = (effEnd - effStart) + 1;
                     }
-                    streamConnectionResponse(conn, out, "video/mp2t", len, headOnly);
+                    streamConnectionResponse(conn, out, "video/mp2t", len, headOnly, clientSentRange);
                     return;
                 }
 
@@ -605,6 +724,7 @@ public final class XeLocalHlsServer {
             sendText(out, 410, "Gone", "text/plain", "Session stopped");
             return;
         }
+        LiveSessionMeta meta = liveSessions.get(sid);
         String failedHost = "";
         int lastStatus = 502;
         for (int attempt = 0; attempt < 3; attempt++) {
@@ -612,23 +732,51 @@ public final class XeLocalHlsServer {
                 sendText(out, 410, "Gone", "text/plain", "Session stopped");
                 return;
             }
-            JSONObject reqInfo = bridge.requestLiveSync(sid, "manifest", overrideUrl != null ? overrideUrl : "", failedHost);
-            if (reqInfo == null) {
-                sendText(out, 504, "Gateway Timeout", "text/plain", "JS live timeout");
-                return;
-            }
-            String err = reqInfo.optString("error", "");
-            String url = reqInfo.optString("url", "");
-            if (!err.isEmpty() || url.isEmpty()) {
-                if (attempt < 2) {
-                    failedHost = "renew";
-                    continue;
+            String url = "";
+            JSONObject headers = null;
+            boolean hasOverride = overrideUrl != null && !overrideUrl.isEmpty();
+
+            boolean canUseRamMeta = attempt == 0
+                    && failedHost.isEmpty()
+                    && meta != null
+                    && !meta.needsRenew()
+                    && ((hasOverride && overrideUrl.startsWith("http")) || (!hasOverride && meta.manifestUrl != null && !meta.manifestUrl.isEmpty()))
+                    && (System.currentTimeMillis() - meta.lastHeadersAt) < 3500L;
+
+            if (canUseRamMeta) {
+                url = hasOverride ? overrideUrl : meta.manifestUrl;
+                headers = meta.lastHeaders;
+            } else {
+                JSONObject reqInfo = bridge.requestLiveSync(sid, "manifest", overrideUrl != null ? overrideUrl : "", failedHost);
+                if (reqInfo == null) {
+                    if (attempt < 2) {
+                        failedHost = "renew";
+                        continue;
+                    }
+                    sendText(out, 504, "Gateway Timeout", "text/plain", "JS live timeout");
+                    return;
                 }
-                sendText(out, 502, "Bad Gateway", "text/plain", err.isEmpty() ? "Empty live URL" : err);
-                return;
+                String err = reqInfo.optString("error", "");
+                url = reqInfo.optString("url", "");
+                if (!err.isEmpty() || url.isEmpty()) {
+                    if (attempt < 2) {
+                        failedHost = "renew";
+                        continue;
+                    }
+                    sendText(out, 502, "Bad Gateway", "text/plain", err.isEmpty() ? "Empty live URL" : err);
+                    return;
+                }
+                headers = reqInfo.optJSONObject("headers");
+                if (meta != null && headers != null) {
+                    if (!hasOverride) meta.manifestUrl = url;
+                    meta.lastHeaders = headers;
+                    meta.lastHeadersAt = System.currentTimeMillis();
+                    long exp = reqInfo.optLong("expiredSec", 0L);
+                    if (exp > 0) meta.expiredSec = exp;
+                    if (!failedHost.isEmpty()) meta.startedAt = System.currentTimeMillis();
+                }
             }
 
-            JSONObject headers = reqInfo.optJSONObject("headers");
             HttpURLConnection conn = null;
             try {
                 conn = openUpstream(url, headers, "GET", -1L, -1L);
@@ -652,10 +800,12 @@ public final class XeLocalHlsServer {
                     sendText(out, 200, "OK", "application/vnd.apple.mpegurl", headOnly ? "" : rewritten, bytes.length);
                     return;
                 }
-                failedHost = extractHost(url);
+                String h = extractHost(url);
+                failedHost = h.isEmpty() ? "renew" : h;
                 Log.w(TAG, "Live manifest status=" + status + " host=" + failedHost);
             } catch (IOException ioe) {
-                failedHost = extractHost(url);
+                String h = extractHost(url);
+                failedHost = h.isEmpty() ? "renew" : h;
                 Log.w(TAG, "Live manifest IO attempt " + attempt + ": " + ioe.getMessage());
             } finally {
                 if (conn != null) conn.disconnect();
@@ -664,28 +814,61 @@ public final class XeLocalHlsServer {
         sendText(out, lastStatus >= 400 ? lastStatus : 502, "Upstream Error", "text/plain", "Manifest failed");
     }
 
+    private void trimLiveCacheForSession(String sid, List<String> keepTargets) {
+        String prefix = sid + "|";
+        int count = 0;
+        for (String k : liveCache.keySet()) {
+            if (k.startsWith(prefix)) count++;
+        }
+        if (count <= 10) return;
+        for (String k : liveCache.keySet()) {
+            if (!k.startsWith(prefix)) continue;
+            String target = k.substring(prefix.length());
+            boolean keep = false;
+            for (int i = 0; i < keepTargets.size(); i++) {
+                if (target.equals(keepTargets.get(i))) {
+                    keep = true;
+                    break;
+                }
+            }
+            if (!keep) {
+                PrefetchSlot s = liveCache.get(k);
+                if (s == null || s.latch.getCount() == 0) {
+                    liveCache.remove(k);
+                }
+            }
+        }
+    }
+
     private void scheduleLiveEdgePrefetch(final String sid, final List<String> targets) {
         if (!isSessionActive(sid) || targets.isEmpty()) return;
-        int start = Math.max(0, targets.size() - 2);
+        trimLiveCacheForSession(sid, targets);
+        int start = Math.max(0, targets.size() - 3);
         for (int i = start; i < targets.size(); i++) {
             final String targetUrl = targets.get(i);
             final String key = sid + "|" + targetUrl;
             if (liveCache.containsKey(key)) continue;
             final PrefetchSlot slot = new PrefetchSlot();
             if (liveCache.putIfAbsent(key, slot) != null) continue;
-            if (liveCache.size() > 8) {
-                clearCachePrefix(liveCache, sid + "|");
-                liveCache.put(key, slot);
-            }
             prefetchExecutor.execute(() -> {
                 HttpURLConnection conn = null;
                 try {
                     if (!isSessionActive(sid)) return;
-                    JSONObject reqInfo = bridge.requestLiveSync(sid, "segment", targetUrl, "");
-                    if (reqInfo == null) return;
-                    String url = reqInfo.optString("url", "");
-                    if (url.isEmpty()) return;
-                    conn = openUpstream(url, reqInfo.optJSONObject("headers"), "GET", -1L, -1L);
+                    LiveSessionMeta meta = liveSessions.get(sid);
+                    String url = targetUrl;
+                    JSONObject headers = (meta != null && !meta.needsRenew()) ? meta.lastHeaders : null;
+                    if (headers == null) {
+                        JSONObject reqInfo = bridge.requestLiveSync(sid, "segment", targetUrl, "");
+                        if (reqInfo == null) return;
+                        url = reqInfo.optString("url", "");
+                        if (url.isEmpty()) return;
+                        headers = reqInfo.optJSONObject("headers");
+                        if (meta != null && headers != null) {
+                            meta.lastHeaders = headers;
+                            meta.lastHeadersAt = System.currentTimeMillis();
+                        }
+                    }
+                    conn = openUpstream(url, headers, "GET", -1L, -1L);
                     int status = conn.getResponseCode();
                     String ct = conn.getContentType();
                     boolean looksHtml = ct != null && ct.toLowerCase().contains("text/html");
@@ -716,7 +899,7 @@ public final class XeLocalHlsServer {
             return;
         }
         if (!headOnly) {
-            PrefetchSlot cached = (reqRangeStart >= 0) ? liveCache.get(sid + "|" + targetUrl) : liveCache.remove(sid + "|" + targetUrl);
+            PrefetchSlot cached = liveCache.get(sid + "|" + targetUrl);
             if (cached != null) {
                 try {
                     cached.latch.await(10, TimeUnit.SECONDS);
@@ -730,21 +913,53 @@ public final class XeLocalHlsServer {
             }
         }
 
+        LiveSessionMeta meta = liveSessions.get(sid);
         String failedHost = "";
         int lastStatus = 502;
-        for (int attempt = 0; attempt < 2; attempt++) {
-            JSONObject reqInfo = bridge.requestLiveSync(sid, "segment", targetUrl, failedHost);
-            if (reqInfo == null) {
-                sendText(out, 504, "Gateway Timeout", "text/plain", "JS live seg timeout");
+        boolean clientSentRange = (reqRangeStart >= 0);
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (!isSessionActive(sid)) {
+                sendText(out, 410, "Gone", "text/plain", "Session stopped");
                 return;
             }
-            String err = reqInfo.optString("error", "");
-            String url = reqInfo.optString("url", "");
-            if (!err.isEmpty() || url.isEmpty()) {
-                failedHost = "renew";
-                continue;
+            String url = "";
+            JSONObject headers = null;
+            boolean canUseRamMeta = attempt == 0
+                    && failedHost.isEmpty()
+                    && meta != null
+                    && !meta.needsRenew()
+                    && targetUrl.startsWith("http");
+
+            if (canUseRamMeta) {
+                url = targetUrl;
+                headers = meta.lastHeaders;
+            } else {
+                JSONObject reqInfo = bridge.requestLiveSync(sid, "segment", targetUrl, failedHost);
+                if (reqInfo == null) {
+                    if (attempt < 2) {
+                        failedHost = "renew";
+                        continue;
+                    }
+                    sendText(out, 504, "Gateway Timeout", "text/plain", "JS live seg timeout");
+                    return;
+                }
+                String err = reqInfo.optString("error", "");
+                url = reqInfo.optString("url", "");
+                if (!err.isEmpty() || url.isEmpty()) {
+                    failedHost = "renew";
+                    continue;
+                }
+                headers = reqInfo.optJSONObject("headers");
+                if (meta != null && headers != null) {
+                    meta.lastHeaders = headers;
+                    meta.lastHeadersAt = System.currentTimeMillis();
+                    long exp = reqInfo.optLong("expiredSec", 0L);
+                    if (exp > 0) meta.expiredSec = exp;
+                    if (!failedHost.isEmpty()) meta.startedAt = System.currentTimeMillis();
+                }
             }
-            JSONObject headers = reqInfo.optJSONObject("headers");
+
             HttpURLConnection conn = null;
             try {
                 conn = openUpstream(url, headers, headOnly ? "HEAD" : "GET", reqRangeStart, reqRangeEnd);
@@ -754,7 +969,7 @@ public final class XeLocalHlsServer {
                 boolean looksHtml = ct != null && ct.toLowerCase().contains("text/html");
                 if (status >= 200 && status < 300 && !looksHtml) {
                     String respCt = (ct != null && !ct.isEmpty()) ? ct : "video/mp2t";
-                    streamConnectionResponse(conn, out, respCt, getContentLengthSafe(conn), headOnly);
+                    streamConnectionResponse(conn, out, respCt, getContentLengthSafe(conn), headOnly, clientSentRange);
                     return;
                 }
                 String h = extractHost(url);
@@ -771,9 +986,14 @@ public final class XeLocalHlsServer {
 
     private String rewriteM3u8(String sid, String baseUrl, String rawBody, List<String> segTargetsOut) {
         String base = getBaseUrl();
-        String[] lines = rawBody.replace("\r\n", "\n").split("\n");
-        StringBuilder sb = new StringBuilder(rawBody.length() + 512);
-        boolean nextIsVariant = false;
+        String normalized = rawBody.replace("\r\n", "\n").replace("\r", "\n");
+        String[] lines = normalized.split("\n");
+        boolean isMasterOrAdvanced = normalized.contains("#EXT-X-STREAM-INF")
+                || normalized.contains("#EXT-X-MAP:")
+                || normalized.contains("#EXT-X-KEY:")
+                || normalized.contains("#EXT-X-SESSION-KEY:")
+                || normalized.contains("#EXT-X-BYTERANGE:");
+
         URI baseUri;
         try {
             baseUri = URI.create(baseUrl);
@@ -781,6 +1001,69 @@ public final class XeLocalHlsServer {
             return rawBody;
         }
 
+        if (!isMasterOrAdvanced) {
+            double headDur = 4.0;
+            double curDur = 4.0;
+            boolean isLive = true;
+            boolean nextDisc = false;
+            List<String> segUris = new ArrayList<>();
+            List<Double> segDurs = new ArrayList<>();
+            List<Boolean> segDiscs = new ArrayList<>();
+
+            for (String line : lines) {
+                String trimmed = line.trim();
+                if (trimmed.isEmpty()) continue;
+                if (trimmed.startsWith("#EXT-X-TARGETDURATION:")) {
+                    try {
+                        headDur = Math.max(2.0, Double.parseDouble(trimmed.substring("#EXT-X-TARGETDURATION:".length()).trim()));
+                    } catch (Exception ignored) {}
+                } else if (trimmed.startsWith("#EXTINF:")) {
+                    try {
+                        String val = trimmed.substring("#EXTINF:".length());
+                        int comma = val.indexOf(',');
+                        if (comma >= 0) val = val.substring(0, comma);
+                        curDur = Math.max(0.2, Double.parseDouble(val.trim()));
+                    } catch (Exception ignored) {
+                        curDur = headDur;
+                    }
+                } else if ("#EXT-X-ENDLIST".equals(trimmed)) {
+                    isLive = false;
+                } else if ("#EXT-X-DISCONTINUITY".equals(trimmed)) {
+                    nextDisc = true;
+                } else if (!trimmed.startsWith("#")) {
+                    String abs = resolveUri(baseUri, trimmed);
+                    segUris.add(abs);
+                    segDurs.add(curDur);
+                    segDiscs.add(nextDisc);
+                    nextDisc = false;
+                    curDur = headDur;
+                }
+            }
+
+            if (!segUris.isEmpty()) {
+                LiveSessionMeta meta = liveSessions.get(sid);
+                int[] seqs = meta != null ? meta.assignSequences(segUris) : null;
+                int startSeq = (seqs != null && seqs.length > 0) ? seqs[0] : 0;
+                StringBuilder out = new StringBuilder(normalized.length() + 512);
+                out.append("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:")
+                        .append((int) Math.ceil(headDur))
+                        .append("\n#EXT-X-MEDIA-SEQUENCE:")
+                        .append(startSeq)
+                        .append('\n');
+                for (int i = 0; i < segUris.size(); i++) {
+                    String abs = segUris.get(i);
+                    if (segDiscs.get(i)) out.append("#EXT-X-DISCONTINUITY\n");
+                    out.append("#EXTINF:").append(String.format(java.util.Locale.US, "%.3f", segDurs.get(i))).append(",\n");
+                    if (segTargetsOut != null) segTargetsOut.add(abs);
+                    out.append(base).append("/live/").append(sid).append("/seg?u=").append(encodeUrlParam(abs)).append('\n');
+                }
+                if (!isLive) out.append("#EXT-X-ENDLIST\n");
+                return out.toString();
+            }
+        }
+
+        StringBuilder sb = new StringBuilder(rawBody.length() + 512);
+        boolean nextIsVariant = false;
         for (String line : lines) {
             String trimmed = line.trim();
             if (trimmed.isEmpty()) {
@@ -1025,18 +1308,18 @@ public final class XeLocalHlsServer {
         out.flush();
     }
 
-    private static void streamConnectionResponse(HttpURLConnection conn, OutputStream out, String contentType, long contentLength, boolean headOnly) throws IOException {
+    private static void streamConnectionResponse(HttpURLConnection conn, OutputStream out, String contentType, long contentLength, boolean headOnly, boolean clientSentRange) throws IOException {
         int upstreamCode = 200;
         String upstreamRange = null;
         try {
             upstreamCode = conn.getResponseCode();
             upstreamRange = conn.getHeaderField("Content-Range");
         } catch (Exception ignored) {}
-        boolean isPartial = (upstreamCode == 206) || (upstreamRange != null && !upstreamRange.isEmpty());
+        boolean isPartial = clientSentRange && ((upstreamCode == 206) || (upstreamRange != null && !upstreamRange.isEmpty()));
         StringBuilder hdr = new StringBuilder();
         hdr.append(isPartial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
         hdr.append("Content-Type: ").append(contentType).append("\r\n");
-        if (upstreamRange != null && !upstreamRange.isEmpty()) {
+        if (isPartial && upstreamRange != null && !upstreamRange.isEmpty()) {
             hdr.append("Content-Range: ").append(upstreamRange).append("\r\n");
         }
         if (contentLength >= 0) {
