@@ -32,7 +32,7 @@ globe:'<svg viewBox="0 0 33 33" aria-hidden="true"><circle cx="16.5" cy="16.5" r
 },_e=[{label:"TV",page:0,icon:"tv"},{label:"Destacados",page:1,icon:"thumb"},{label:"Películas",page:2,icon:"film"},{label:"Series",page:3,icon:"strip"},{label:"Kids",page:4,icon:"kids"},{label:"Anime",page:5,icon:"anime"},{label:"Explorar",page:6,icon:"compass"},{label:"Buscador de Internet",page:-3,icon:"globe"}],Le=[{id:"history",label:"Mi lista (Historial y Favoritos)"},{id:"playback",label:"Configuración global de reproducción"},{id:"cr",label:"Contenido adulto"},{id:"parent",label:"Configuraciones del Control Parental"},{id:"bridge",label:"Conexión y configuración"}],VOD_RES_KEYS=["auto","1080","720","480"],XE_BOOST_KEYS=["off","low","med","high"],XE_BOOST_LABELS={off:"Normal",low:"Medio",med:"Alto",high:"Máximo"},ke={screen:"welcome",tab:0,channel:0,focus:null,detail:null,detailReturn:null,detailRange:0,detailSeason:0,detailNeedsRebuild:!1,playerReturn:null,playerMode:"live",playerItem:null,playerEpisode:null,playerSeasonIndex:0,episodeBrowserOpen:!1,browserSeason:0,streamError:"",streamMode:"normal",trackIndex:0,channelsOpen:!1,infobar:!0,infoTimer:null,searchQuery:"",searchNumeric:!1,searchSeq:0,searchFocus:null,playback:{screen:1,audio:0,resolution:0,subLang:0,size:0,style:0,subtitle:!0,boost:0},crOn:!1,favs:{}};
 (function(){try{var raw=localStorage.getItem("xuper_global_playback_v1");if(raw){var p=JSON.parse(raw);if(p&&"object"==typeof p){for(var k in ke.playback)if(Object.prototype.hasOwnProperty.call(p,k))ke.playback[k]=p[k];}}window.__xePreferredAudioIdx=Number(ke.playback&&ke.playback.audio)||0;var savedRes=String(localStorage.getItem("xuper_vod_resolution")||"").toLowerCase().trim();if(savedRes){var rIdx=VOD_RES_KEYS.indexOf(savedRes);if(rIdx>=0)ke.playback.resolution=rIdx;}window.__xuperVodRes=VOD_RES_KEYS[ke.playback.resolution]||"auto";var savedBoost=String(localStorage.getItem("xuper_audio_boost")||"").toLowerCase().trim();if(savedBoost&&XE_BOOST_KEYS.indexOf(savedBoost)>=0)ke.playback.boost=XE_BOOST_KEYS.indexOf(savedBoost);ke.crOn=localStorage.getItem("xuper_adult_on")==="1"&&!!localStorage.getItem("xuper_parental_pin");if(!localStorage.getItem("xuper_vod_auto_default_v1")){ke.playback.resolution=0;window.__xuperVodRes="auto";localStorage.setItem("xuper_vod_resolution","auto");localStorage.setItem("xuper_vod_auto_default_v1","1");}}catch(_){window.__xuperVodRes="auto";window.__xePreferredAudioIdx=0;}})();
 function saveGlobalPlaybackPrefs(){window.__xePreferredAudioIdx=Number(ke.playback&&ke.playback.audio)||0;try{localStorage.setItem("xuper_global_playback_v1",JSON.stringify(ke.playback));localStorage.setItem("xuper_vod_resolution",VOD_RES_KEYS[ke.playback.resolution]||"auto");localStorage.setItem("xuper_audio_boost",XE_BOOST_KEYS[ke.playback.boost||0]||"off");}catch(_){}}
-var xeVideoBoostMap={},xeBoostSilenceTimer=null,XE_BOOST_VOLUME={low:1.25,med:1.55,high:1.85};
+var xeVideoBoostMap={},xeBoostSilenceTimer=null,XE_BOOST_VOLUME={low:1.5,med:2,high:3},xeBoostVolumeTimer=null;
 /* Se anotan los eventos de cada video para poder pasarlos a un video nuevo al apagar el potenciador. */
 (function(){
   var P=window.HTMLMediaElement&&window.HTMLMediaElement.prototype,E=window.EventTarget&&window.EventTarget.prototype;
@@ -191,8 +191,7 @@ function xeStartBoostSilenceWatchdog(graph){var pe=graph&&graph.el;
     }catch(_){}
     if(peak>0.00005){
       graph.audioVerified=true;
-      if(graph.source&&graph.analyser){try{graph.source.disconnect(graph.analyser);}catch(_){}}
-      xeClearBoostSilenceWatchdog();
+            xeClearBoostSilenceWatchdog();
       return;
     }
     zeroChecks++;
@@ -206,6 +205,54 @@ function xeStartBoostSilenceWatchdog(graph){var pe=graph&&graph.el;
     }
   },450);
 }
+/* Red de seguridad para golpes repentinos: deja intacto todo hasta 0.9 y redondea los picos sin llegar a recortar */
+function xeCreateBoostLimiter(ctx){
+  if(typeof ctx.createWaveShaper!=="function"||typeof Float32Array==="undefined")return null;
+  try{
+    var n=4097,curve=new Float32Array(n),knee=0.9,room=0.09;
+    for(var i=0;i<n;i++){
+      var x=i*2/(n-1)-1,a=Math.abs(x);
+      var y=a<=knee?a:knee+room*(1-Math.exp(-(a-knee)/room));
+      curve[i]=x<0?-y:y;
+    }
+    var node=ctx.createWaveShaper();
+    node.curve=curve;
+    return node;
+  }catch(_){return null;}
+}
+function xeStopBoostVolume(){
+  if(xeBoostVolumeTimer){clearInterval(xeBoostVolumeTimer);xeBoostVolumeTimer=null;}
+}
+/* Volumen puro, sin compresor: se multiplica el sonido original hasta el nivel elegido,
+   pero nunca más de lo que permiten sus picos (así no se recorta ni cambia el timbre). */
+function xeStartBoostVolume(g){
+  xeStopBoostVolume();
+  var level=XE_BOOST_VOLUME[g.level]||1;
+  if(!g.analyser||typeof g.analyser.getFloatTimeDomainData!=="function"||typeof Float32Array==="undefined"){
+    xeSetBoostGain(g,level,0.03);
+    return;
+  }
+  var buf=new Float32Array(2048);
+  xeBoostVolumeTimer=setInterval(function(){
+    var v0=g.el;
+    if(!v0||!v0.isConnected||!g.active){xeStopBoostVolume();return;}
+    if(v0.paused||v0.muted)return;
+    var media=String(v0.currentSrc||v0.src||"")+"|"+xeBoostItemKey();
+    if(media!==g.peakMedia){g.peakMedia=media;g.peak=0;}
+    var now=0;
+    try{
+      g.analyser.getFloatTimeDomainData(buf);
+      for(var i=0;i<buf.length;i++){var v=Math.abs(buf[i]);if(v>now)now=v;}
+    }catch(_){return;}
+    /* el pico recordado baja muy despacio (unos 0,2 dB por segundo) para que el volumen no "bombee" */
+    g.peak=Math.max(now,(g.peak||0)*0.999);
+    if(g.peak<=0.001)return;
+    var target=Math.max(1,Math.min(level,0.9/g.peak));
+    if(Math.abs(target-g.volume)<0.01)return;
+    /* baja enseguida ante un pico, sube de a poco */
+    xeSetBoostGain(g,target,target<g.volume?0.01:0.5);
+  },40);
+}
 function xeSetBoostGain(g,value,seconds){
   var p=g.gain.gain;
   g.volume=value;
@@ -215,26 +262,29 @@ function xeSetBoostGain(g,value,seconds){
   }
   p.value=value;
 }
-/* boosting=false: la fuente va directo a la salida, sin nada en el medio.
-   boosting=true: ganancia lineal pura (src -> gain -> destination), sin compresor ni limitador. */
+/* boosting=false: la fuente va directo a la salida. boosting=true: volumen (src -> gain) sin compresor. */
 function xeWireBoostGraph(g,boosting){
   var src=g.source,out=g.context.destination;
   try{src.disconnect(out);}catch(_){}
   try{src.disconnect(g.gain);}catch(_){}
   if(g.analyser)try{src.disconnect(g.analyser);}catch(_){}
   try{g.gain.disconnect();}catch(_){}
+  if(g.limiter)try{g.limiter.disconnect();}catch(_){}
   if(!boosting){
+    xeStopBoostVolume();
     src.connect(out);
     return;
   }
   src.connect(g.gain);
-  g.gain.connect(out);
-  /* el analizador solo escucha al principio para verificar CORS y luego se desconecta */
-  if(g.analyser&&!g.audioVerified)src.connect(g.analyser);
+  if(g.limiter){g.gain.connect(g.limiter);g.limiter.connect(out);}
+  else g.gain.connect(out);
+  /* el analizador escucha el sonido original; no forma parte de la salida */
+  if(g.analyser)src.connect(g.analyser);
 }
 function xeApplyAudioBoost(levelKey,userInitiated){var pe=xeBoostEl();
   var norm=xeNormalizeBoostKey(levelKey);
   xeClearBoostSilenceWatchdog();
+  xeStopBoostVolume();
   if(xeBoostHasExoNative()){
     return !!window.XeExoPlayer.setAudioBoost(norm);
   }
@@ -269,13 +319,14 @@ function xeApplyAudioBoost(levelKey,userInitiated){var pe=xeBoostEl();
     var createdNow=false;
     if(!g||!g.context||g.context.state==="closed"){
       var ctx;
-      /* "balanced" usa un búfer estable para evitar cortes en TV y equipos lentos */
-      try{ctx=new Ctx({latencyHint:"balanced"});}catch(_){ctx=new Ctx();}
+      /* "playback" usa un búfer más grande: evita cortes y chasquidos en TV y equipos lentos */
+      try{ctx=new Ctx({latencyHint:"playback"});}catch(_){ctx=new Ctx();}
       var srcNode=ctx.createMediaElementSource(pe);
       var gainNode=ctx.createGain();
       var analyser=typeof ctx.createAnalyser==="function"?ctx.createAnalyser():null;
-      if(analyser)analyser.fftSize=512;
-      g={context:ctx,source:srcNode,gain:gainNode,analyser:analyser,level:norm,active:false,audioVerified:false};
+      if(analyser)analyser.fftSize=2048;
+      var limiter=xeCreateBoostLimiter(ctx);
+      g={context:ctx,source:srcNode,gain:gainNode,limiter:limiter,analyser:analyser,level:norm,active:false,audioVerified:false};
       g.el=pe;pe.__xeAudioGraph=g;
       createdNow=true;
     }
@@ -289,7 +340,7 @@ function xeApplyAudioBoost(levelKey,userInitiated){var pe=xeBoostEl();
     }
     g.level=norm;
     g.active=true;
-    xeSetBoostGain(g,XE_BOOST_VOLUME[norm]||1,0.025);
+    xeStartBoostVolume(g);
     if(createdNow&&window.XeAutoSubs&&typeof window.XeAutoSubs.isRunning==="function"&&window.XeAutoSubs.isRunning(pe)&&typeof window.XeAutoSubs.rebind==="function"){
       window.XeAutoSubs.rebind(pe);
     }
