@@ -249,6 +249,18 @@
     }
   }
 
+  function stripRangeHeaderObj(hdrs) {
+    var out = {};
+    if (hdrs && typeof hdrs === 'object') {
+      for (var k in hdrs) {
+        if (Object.prototype.hasOwnProperty.call(hdrs, k) && String(k).toLowerCase() !== 'range') {
+          out[k] = hdrs[k];
+        }
+      }
+    }
+    return out;
+  }
+
   function resolveBridgeReq(reqId, obj) {
     var b = bridge();
     if (!b || typeof b.resolveRequest !== 'function') return;
@@ -386,7 +398,7 @@
           var req = activeSession.mediaRequest('bytes=' + seg.start + '-' + seg.end);
           resolveBridgeReq(reqId, {
             url: req.url,
-            headers: req.headers || {},
+            headers: stripRangeHeaderObj(req.headers),
             start: seg.start,
             end: seg.end,
             host: activeSession.host || ''
@@ -968,7 +980,7 @@
           var firstSeg = player.segments[startIdx] || player.segments[0];
           var sReq = player.session.mediaRequest('bytes=' + firstSeg.start + '-' + firstSeg.end);
           seedUrl = (sReq && sReq.url) || '';
-          seedHeaders = (sReq && sReq.headers) || {};
+          seedHeaders = stripRangeHeaderObj(sReq && sReq.headers);
           seedHost = player.session.host || '';
           seedExp = Number(player.session.expired || 0);
         }
