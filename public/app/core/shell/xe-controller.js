@@ -33,55 +33,6 @@ globe:'<svg viewBox="0 0 33 33" aria-hidden="true"><circle cx="16.5" cy="16.5" r
 (function(){try{var raw=localStorage.getItem("xuper_global_playback_v1");if(raw){var p=JSON.parse(raw);if(p&&"object"==typeof p){for(var k in ke.playback)if(Object.prototype.hasOwnProperty.call(p,k))ke.playback[k]=p[k];}}window.__xePreferredAudioIdx=Number(ke.playback&&ke.playback.audio)||0;var savedRes=String(localStorage.getItem("xuper_vod_resolution")||"").toLowerCase().trim();if(savedRes){var rIdx=VOD_RES_KEYS.indexOf(savedRes);if(rIdx>=0)ke.playback.resolution=rIdx;}window.__xuperVodRes=VOD_RES_KEYS[ke.playback.resolution]||"auto";var savedBoost=String(localStorage.getItem("xuper_audio_boost")||"").toLowerCase().trim();if(savedBoost&&XE_BOOST_KEYS.indexOf(savedBoost)>=0)ke.playback.boost=XE_BOOST_KEYS.indexOf(savedBoost);ke.crOn=localStorage.getItem("xuper_adult_on")==="1"&&!!localStorage.getItem("xuper_parental_pin");if(!localStorage.getItem("xuper_vod_auto_default_v1")){ke.playback.resolution=0;window.__xuperVodRes="auto";localStorage.setItem("xuper_vod_resolution","auto");localStorage.setItem("xuper_vod_auto_default_v1","1");}}catch(_){window.__xuperVodRes="auto";window.__xePreferredAudioIdx=0;}})();
 function saveGlobalPlaybackPrefs(){window.__xePreferredAudioIdx=Number(ke.playback&&ke.playback.audio)||0;try{localStorage.setItem("xuper_global_playback_v1",JSON.stringify(ke.playback));localStorage.setItem("xuper_vod_resolution",VOD_RES_KEYS[ke.playback.resolution]||"auto");localStorage.setItem("xuper_audio_boost",XE_BOOST_KEYS[ke.playback.boost||0]||"off");}catch(_){}}
 var xeVideoBoostMap={},xeBoostSilenceTimer=null,XE_BOOST_VOLUME={low:1.5,med:2,high:3},xeBoostVolumeTimer=null;
-/* Se anotan los eventos de cada video para poder pasarlos a un video nuevo al apagar el potenciador. */
-(function(){
-  var P=window.HTMLMediaElement&&window.HTMLMediaElement.prototype,E=window.EventTarget&&window.EventTarget.prototype;
-  if(!P||!E||P.__xeTracked)return;
-  P.__xeTracked=!0;
-  P.addEventListener=function(t,f,o){(this.__xeListeners||(this.__xeListeners=[])).push([t,f,o]);return E.addEventListener.call(this,t,f,o);};
-  P.removeEventListener=function(t,f,o){var l=this.__xeListeners||[],i;for(i=l.length-1;i>=0;i--)if(l[i][0]===t&&l[i][1]===f){l.splice(i,1);break;}return E.removeEventListener.call(this,t,f,o);};
-})();
-/* En "Normal" el potenciador tiene que quedar apagado del todo. Un <video> que pasó por WebAudio no se
-   puede desconectar: se reemplaza por uno nuevo y se vuelve a abrir lo que se estaba viendo. */
-function xeRemoveBoostGraph(old){
-  var g=old&&old.__xeAudioGraph;
-  if(!g||!old.parentNode)return;
-  var time=Number(old.currentTime)||0,paused=!!old.paused,muted=!!old.muted,volume=old.volume;
-  var src=old.getAttribute("src")||"",usesHls=!!(old._hls||old._hlsInstance),usesShaka=!!old._shakaInstance;
-  var hadMedia=!!(src||usesHls||usesShaka||old.currentSrc);
-  var fresh=old.cloneNode(!1),k;
-  fresh.removeAttribute("src");
-  for(k in old)if(0===k.indexOf("on")&&"function"===typeof old[k])fresh[k]=old[k];
-  (old.__xeListeners||[]).forEach(function(l){fresh.addEventListener(l[0],l[1],l[2]);});
-  old.__xeAudioGraph=null;
-  for(k in old)if(0===k.indexOf("on")&&"function"===typeof old[k])old[k]=null;
-  try{window.XuperRelay&&window.XuperRelay.destroyHls&&window.XuperRelay.destroyHls(old);}catch(_){}
-  try{old._shakaInstance&&old._shakaInstance.destroy&&old._shakaInstance.destroy();}catch(_){}
-  try{old.pause();old.removeAttribute("src");old.load();}catch(_){}
-  try{g.context.close();}catch(_){}
-  old.parentNode.replaceChild(fresh,old);
-  if(pe===old)pe=fresh;
-  if(dt===old)dt=fresh;
-  try{fresh.muted=muted;fresh.volume=volume;}catch(_){}
-  if(!hadMedia)return;
-  setTimeout(function(){
-    var vod="vod"===ke.playerMode&&fresh===pe;
-    var play=function(){try{var pr=fresh.play();pr&&pr.catch&&pr.catch(function(){});}catch(_){}};
-    if(src&&!usesHls&&!usesShaka&&0!==src.indexOf("blob:")){
-      if(vod&&time>0)fresh.addEventListener("loadedmetadata",function once(){fresh.removeEventListener("loadedmetadata",once);try{fresh.currentTime=time;}catch(_){}});
-      fresh.src=src;
-      if(!paused)play();
-    }else if(fresh===dt&&"home"===ke.screen){
-      var last=window.__xeLastInline;
-      if(last)startInlineLiveStream(last[0],last[1],livePreviewReqId,!muted);
-    }else if(vod){
-      window.__simulatedCurrentTime=time;
-      $a();
-    }else if(Ya){
-      pn(Ya);
-    }
-  },0);
-}
 function xeBoostEl(){return "home"===ke.screen&&dt?dt:pe}
 /* TV: boton de potenciador en el reproductor chico */
 function xeSyncMiniBoost(){var b=document.querySelector("#screen-home .live-boost-btn");if(!b)return;var k=xeGetEffectiveAudioBoost();b.textContent="off"===k?"\uD83D\uDD0A":"\uD83D\uDD0A "+(XE_BOOST_LABELS[k]||"");b.classList.toggle("is-on","off"!==k)}
@@ -297,7 +248,6 @@ function xeApplyAudioBoost(levelKey,userInitiated){var pe=xeBoostEl();
         g.level="off";
         g.active=false;
       }catch(_){}
-      xeRemoveBoostGraph(pe);
     }
     return true;
   }
@@ -1754,7 +1704,6 @@ function xeTryNextLiveSource(ch,mode,failedUrl,errMsg){
   return true;
 }
 function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
-  window.__xeLastInline=[url,ch];
   if(!dt||reqId!==livePreviewReqId||"home"!==ke.screen||0!==ke.tab)return;
   var wantUnmuted=("muted"===window.__xeInlineAudioPref)?!1:("unmuted"===window.__xeInlineAudioPref?!0:(xeIsTv()?!0:!!unmutedPreferred));
   window.__xeInlineAudioRequested=wantUnmuted;
