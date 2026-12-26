@@ -21,6 +21,12 @@
   }
 
   function available() {
+    var mode = 'auto';
+    try { mode = String((w.localStorage && w.localStorage.getItem('xuper_exo_mode')) || 'auto').toLowerCase(); } catch (_) {}
+    // 'web' = el usuario forzó el reproductor web. 'auto' (por defecto) = dentro del APK se usa ExoPlayer
+    // (puente window.XeAndroidExo) y fuera del APK (navegador, PWA, Tizen, webOS) no hay puente -> web.
+    // Si ExoPlayer falla con un contenido, VOD/series caen solos al reproductor web (xe-vod-engine).
+    if (mode === 'web') return false;
     var b = bridge();
     if (!b || typeof b.openMedia !== 'function') return false;
     if (typeof b.isAvailable === 'function') {
