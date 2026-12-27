@@ -1650,10 +1650,10 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
   xeDestroyShaka(videoEl);
   try{window.XuperRelay&&window.XuperRelay.destroyHls&&window.XuperRelay.destroyHls(videoEl);}catch(_){}
   var relayBase=(window.XuperRelay&&typeof window.XuperRelay.relayBase==="function")?window.XuperRelay.relayBase():"";
-  /* Shaka siempre carga la URL original; el relay se aplica petición por petición para no romper las rutas relativas del MPD. */
+  /* Shaka siempre carga la URL original; el relay se aplica petición por petición solo si hace falta (headers, mixed-content o tras fallo directo). */
   var inner=xeUnwrapRelayUrl(rawUrl);
   if(inner)rawUrl=inner;
-  var viaRelay=!!(relayBase&&(inner||opts.forceRelay||xeShouldForceRelay(rawUrl,ch)));
+  var viaRelay=!!(relayBase&&(opts.forceRelay||xeShouldForceRelay(rawUrl,ch)));
   var sp=new window.shaka.Player();
   videoEl._shakaInstance=sp;
   videoEl._shakaFatal=false;
@@ -1708,7 +1708,7 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
     if(opts.isCancelled&&opts.isCancelled())return;
     var code=(errObj&&errObj.code)||0;
     var cat=(errObj&&errObj.category)||0;
-    if((cat===1||code===1001||code===1002||code===1003||code===0)&&relayBase){
+    if((cat===1||code===1001||code===1002||code===1003||code===0)&&relayBase&&!opts._relayRetried){
       var next=null;
       if(!viaRelay){
         if(window.XuperRelay&&window.XuperRelay.markStreamHostBlocked)window.XuperRelay.markStreamHostBlocked(rawUrl);
@@ -1721,6 +1721,7 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
         var o2={},k2;
         for(k2 in opts)o2[k2]=opts[k2];
         o2.forceRelay=true;
+        o2._relayRetried=true;
         xeStartShakaStream(videoEl,next,ch,o2);
         return;
       }
@@ -1731,6 +1732,8 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
       msg="Este canal usa un códec (HEVC) no compatible con este navegador";
     }else if(scheme==="widevine"&&(cat===6||(code>=6000&&code<7000))){
       msg="Este canal requiere DRM Widevine no compatible en este navegador";
+    }else if(code===1001||code===1002||code===1003){
+      msg="La señal DASH no respondió (bloqueo de red/ISP o CORS)";
     }else if(cat===6||(code>=6000&&code<7000)){
       msg="No se pudo validar la clave DRM del canal";
     }else if(code){
@@ -1917,7 +1920,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   var isDash=xeIsDashUrl(url,ch,"");
   var checkInlineUrl=xeUnwrapRelayUrl(url)||url;
   var isHls=!isDash&&(-1!==checkInlineUrl.indexOf(".m3u8")||!!(ch&&ch.isHls));
-  if(window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&typeof window.XeExoPlayer.startInlineLive==="function"&&window.__xeSkipExoReq!==reqId){
+  if(window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&typeof window.XeExoPlayer.startInlineLive==="function"){
     var exoFail=function(m){if(!inlinePlayed){window.__xeSkipExoReq=reqId;startInlineLiveStream(url,ch,reqId,unmutedPreferred);}else failInlineOrNext(m);};
     var uExo=(typeof window.__xeInlineWantUnmuted==="function")?window.__xeInlineWantUnmuted():wantUnmuted;
     window.__xeInlineAudioRequested=!!uExo;
@@ -1955,7 +1958,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
       }
     }).catch(function(err){
       var em=String((err&&err.message)||"Señal no disponible");
-      if(reqId!==livePreviewReqId||inlinePlayed||window.__xeSkipExoReq===reqId||/cancelad/i.test(em))return;
+      if(reqId!==livePreviewReqId||inlinePlayed||/cancelad/i.test(em))return;
       exoFail(em);
     });
     syncInlineLiveControls();
