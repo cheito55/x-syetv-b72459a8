@@ -634,6 +634,15 @@
     var out = [];
     var seen = Object.create(null);
 
+    function copyMediaFields(from, to) {
+      var fields = ['isDash', 'isHls', 'drmScheme', 'drmLicenseUri', 'clearKeys'];
+      for (var f = 0; f < fields.length; f++) {
+        var k = fields[f];
+        if ((to[k] === undefined || to[k] === null || to[k] === '') &&
+            from[k] !== undefined && from[k] !== null && from[k] !== '') to[k] = from[k];
+      }
+    }
+
     function pushSource(src, fallbackItem) {
       if (!src || typeof src !== 'object') return;
       var sUrl = String(src.url || src.streamUrl || '');
@@ -642,8 +651,11 @@
       var dedup = src.isXuperPortal
         ? ('xuper:' + String(src.channelCode || (fallbackItem && fallbackItem.channelCode) || key || code))
         : (sUrl || sEmbed || sAgenda);
-      if (!dedup || seen[dedup]) return;
-      seen[dedup] = true;
+      if (!dedup) return;
+      if (seen[dedup]) {
+        copyMediaFields(src, seen[dedup]); /* la repetida puede traer los datos DASH/DRM que faltan */
+        return;
+      }
       var copy = {};
       for (var p in src) {
         if (Object.prototype.hasOwnProperty.call(src, p)) copy[p] = src[p];
@@ -651,6 +663,7 @@
       if (!copy.country && fallbackItem && fallbackItem.country) copy.country = fallbackItem.country;
       if (!copy.language && fallbackItem && fallbackItem.language) copy.language = fallbackItem.language;
       if (!copy.language) copy.language = 'es';
+      seen[dedup] = copy;
       out.push(copy);
     }
 
@@ -676,7 +689,7 @@
       if (Array.isArray(it.sources) && it.sources.length) {
         for (var si = 0; si < it.sources.length; si++) pushSource(it.sources[si], it);
       } else if (it.streamUrl || it.url || it.embedUrl || it.agendaUrl) {
-        pushSource({
+        var direct = {
           index: out.length,
           id: String(it.channelCode || key || 'src') + '-' + (out.length + 1),
           label: it.providerLabel || it.provider || (it.isYoutube ? 'YouTube Live' : 'Señal Directa'),
@@ -693,7 +706,9 @@
           referer: it.referer || '',
           origin: it.origin || '',
           userAgent: it.userAgent || ''
-        }, it);
+        };
+        copyMediaFields(it, direct);
+        pushSource(direct, it);
       }
     }
 
