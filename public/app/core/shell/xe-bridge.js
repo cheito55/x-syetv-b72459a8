@@ -1159,6 +1159,14 @@
         }
       }
     } catch (_) {}
+    // FlowToken: si la URL ya trae /tok_ (o envuelve una con tok_), no desenvolver a la enc original.
+    if (/\/tok_/i.test(u)) {
+      try {
+        var decTok = decodeURIComponent(u);
+        if (/\/tok_/i.test(decTok)) return decTok.indexOf('/stream?') === -1 ? u : decTok;
+      } catch (_) {}
+      return u;
+    }
     var mUnwrap = /^https:\/\/[^\/]+\.workers\.dev\/(?:stream\?url=)?(.+)$/i.exec(u);
     if (mUnwrap) {
       try {
