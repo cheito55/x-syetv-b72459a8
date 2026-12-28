@@ -1286,8 +1286,30 @@
       .replace(/[^a-z0-9]+/g, ' ').replace(/\b(hd|fhd|sd|tv|en vivo|live)\b/g, ' ').replace(/\s+/g, ' ').trim();
   }
   function pelisClearKeysFrom(item) {
+    if (!item) return null;
+    /* v137: el Worker serializa las claves PelisJuanita como
+       drmLicenseUri='?kid=<kid>&key=<key2>' (no como campos key/key2 sueltos).
+       Sin este parseo, clearKeys quedaba null y el DASH cifrado nunca arrancaba. */
     var kid = String(item.key || item.keyId || item.kid || '').replace(/-/g, '').toLowerCase();
     var kval = String(item.key2 || item.keyValue || item.k || '').replace(/-/g, '').toLowerCase();
+    if (!(/^[0-9a-f]{32}$/.test(kid) && /^[0-9a-f]{32}$/.test(kval))) {
+      var lic = String(item.drmLicenseUri || item.licenseUri || '');
+      var mk = /[?&]kid=([0-9a-fA-F-]{32,36})/.exec(lic);
+      var mv = /[?&]key=([0-9a-fA-F-]{32,36})/.exec(lic);
+      if (mk && mv) {
+        kid = mk[1].replace(/-/g, '').toLowerCase();
+        kval = mv[1].replace(/-/g, '').toLowerCase();
+      }
+    }
+    if (item.clearKeys && typeof item.clearKeys === 'object') {
+      for (var ck in item.clearKeys) {
+        if (Object.prototype.hasOwnProperty.call(item.clearKeys, ck)) {
+          var ckk = String(ck).replace(/-/g, '').toLowerCase();
+          var ckv = String(item.clearKeys[ck]).replace(/-/g, '').toLowerCase();
+          if (/^[0-9a-f]{32}$/.test(ckk) && /^[0-9a-f]{32}$/.test(ckv)) { var co = {}; co[ckk] = ckv; return co; }
+        }
+      }
+    }
     if (/^[0-9a-f]{32}$/.test(kid) && /^[0-9a-f]{32}$/.test(kval)) { var o = {}; o[kid] = kval; return o; }
     return null;
   }
@@ -1357,9 +1379,20 @@
         embed: String(chosen.embed || chosen.embedUrl || ''),
         key: chosen.key || chosen.keyId || chosen.kid || '',
         key2: chosen.key2 || chosen.keyValue || chosen.k || '',
+        /* v137: preservar drmLicenseUri/clearKeys de la fuente del Worker */
+        drmLicenseUri: chosen.drmLicenseUri || chosen.licenseUri || '',
+        drmScheme: chosen.drmScheme || '',
+        clearKeys: (chosen.clearKeys && typeof chosen.clearKeys === 'object') ? chosen.clearKeys : null,
         nombre: chosen.nombre || chosen.name || chosen.label || ''
       };
-      if (item0.dash || item0.m3u8 || item0.embed) return pelisResolveFromItem(item0);
+      /* v137: el formato Worker trae la URL en chosen.url; ademas, si la fuente
+         elegida NO es DASH PelisJuanita/cvattv, no forzar esta ruta: devolver null
+         para que siga el flujo normal (Worker/Exo/Shaka) en vez de colgar. */
+      var chosenUrl = item0.dash || item0.m3u8 || item0.embed;
+      var isPelisDash = /cvattv\.com\.ar/i.test(chosenUrl) || /\.mpd(?:$|[?#])/i.test(chosenUrl);
+      if (chosenUrl && isPelisDash) return pelisResolveFromItem(item0);
+      if (chosenUrl && item0.embed) return pelisResolveFromItem(item0);
+      if (chosenUrl && /\.m3u8/i.test(chosenUrl) && /pelisjuanita/i.test(String(chosen.providerLabel || chosen.provider || chosen.label || ''))) return pelisResolveFromItem(item0);
     }
     return pelisFindChannel(params, meta).then(function (c) { return c ? pelisResolveFromItem(c) : null; });
   }
@@ -1425,6 +1458,13 @@
     var clearKeys = (resolvedMeta && resolvedMeta.clearKeys !== undefined)
       ? resolvedMeta.clearKeys
       : ((resolvedMeta && (resolvedMeta.drmScheme === '' || (resolvedMeta.isHls && !resolvedMeta.isDash))) ? null : ((params && params.clearKeys) || meta.clearKeys || null));
+    /* v137: si clearKeys vino null pero hay drmLicenseUri tipo ?kid=..&key=.. (Worker), derivarlo */
+    if (!clearKeys && licenseUri && scheme === 'clearkey') {
+      clearKeys = pelisClearKeysFrom({ drmLicenseUri: licenseUri });
+    }
+    if (!clearKeys && resolvedMeta && resolvedMeta.drmLicenseUri && scheme === 'clearkey') {
+      clearKeys = pelisClearKeysFrom(resolvedMeta);
+    }
     var referer = (resolvedMeta && resolvedMeta.referer !== undefined)
       ? resolvedMeta.referer
       : ((params && params.referer) || meta.referer || '');
