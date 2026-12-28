@@ -1580,6 +1580,10 @@ function xeBuildRelayUrl(rawUrl,ch){
 }
 function xeShouldForceRelay(url,ch){
   if(!url||!window.XuperRelay||typeof window.XuperRelay.relayBase!=="function"||!window.XuperRelay.relayBase())return false;
+  /* v133: una URL tok_ de cvattv esta atada a la IP que la tokenizo (tu TV en Argentina).
+     Proxiarla por el Worker/relay la invalida (403). cvattv manda CORS *, asi que va directo. */
+  if(/\/tok_/i.test(String(url))&&/cvattv\.com\.ar/i.test(String(url)))return false;
+  if(ch&&ch.flowTokenized&&/cvattv\.com\.ar/i.test(String(url)))return false;
   if(url.indexOf(window.XuperRelay.relayBase()+"/stream?")===0)return false;
   if(/^https:\/\/[^\/]+\.workers\.dev\/(https?:\/\/.+)$/i.test(url))return true;
   if(ch&&(ch.referer||ch.origin||ch.userAgent))return true;
