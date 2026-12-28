@@ -1194,25 +1194,39 @@
   // === v131: FlowToken DIRECTO desde la TV (IP argentina, sin Worker/Render) ===
   var FLOW_DIRECT_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36';
   var flowDirectTokenCache = {};
+  /* v139: el XHR siempre sigue redirects y nunca expone el header Location
+     cross-origin, asi que la tokenizacion vieja nunca veia la URL tok_.
+     Ahora se usa fetch() siguiendo redirects y se lee response.url (la URL
+     final ya tokenizada). En navegadores TV viejos sin fetch se degrada a
+     devolver la URL normalizada sin tokenizar. */
   function flowFetchNoFollow(url) {
     return new Promise(function (resolve) {
-      try {
-        var xhr = new XMLHttpRequest();
-        xhr.timeout = 6000;
-        xhr.open('GET', url, true);
-        xhr.setRequestHeader('User-Agent', FLOW_DIRECT_UA);
-        xhr.setRequestHeader('Accept', '*/*');
-        xhr.onreadystatechange = function () {
-          if (xhr.readyState === 4) {
-            var loc = '';
-            try { loc = xhr.getResponseHeader('Location') || ''; } catch (_) {}
-            resolve({ status: xhr.status || 0, location: loc, finalUrl: xhr.responseURL || url });
+      var done = false;
+      function finish(v) { if (!done) { done = true; resolve(v); } }
+      var fetchFn = (typeof fetch === 'function') ? fetch : null;
+      if (fetchFn) {
+        var ctrl = null;
+        var timer = null;
+        try {
+          if (typeof AbortController !== 'undefined') {
+            ctrl = new AbortController();
+            timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000);
           }
-        };
-        xhr.onerror = function () { resolve({ status: 0, location: '', finalUrl: url }); };
-        xhr.ontimeout = function () { resolve({ status: 0, location: '', finalUrl: url }); };
-        xhr.send(null);
-      } catch (_) { resolve({ status: 0, location: '', finalUrl: url }); }
+        } catch (_) {}
+        var opts = { method: 'GET', credentials: 'omit', redirect: 'follow' };
+        if (ctrl) opts.signal = ctrl.signal;
+        fetchFn(url, opts).then(function (r) {
+          if (timer) clearTimeout(timer);
+          var loc = '';
+          try { loc = r.headers.get('location') || ''; } catch (_) {}
+          finish({ status: r.status || 0, location: loc, finalUrl: r.url || url });
+        }).catch(function () {
+          if (timer) clearTimeout(timer);
+          finish({ status: 0, location: '', finalUrl: url });
+        });
+        return;
+      }
+      finish({ status: 0, location: '', finalUrl: url });
     });
   }
   function flowTokenizeDirect(rawUrl) {
@@ -1631,13 +1645,11 @@
       } else if (isWorkerLiveChannel(params, earlyMeta) || (earlyDirect && /cvattv\.com\.ar/i.test(earlyDirect))) {
         /* v134: primero directo en repo (canales_json.php + tok_ desde tu IP).
            Solo si eso falla, se consulta el Worker como respaldo. */
-        return pelisResolveDirect(params, earlyMeta || chosenSrc || topMetaSrc).then(function (pr) {
-          if (pr && pr.url) {
-            var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
-            if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }
-            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, pBuilt);
-            return deliverDirectLiveResult(pBuilt, params, earlyMeta || chosenSrc, callback);
-          }
+        /* v138: se extrae el respaldo Worker a una funcion para reutilizarlo tambien
+           cuando pelisResolveDirect RECHAZA (canales_json.php devuelve HTML de
+           Cloudflare, error de red o timeout). Antes el .catch cortaba con
+           "Canal no disponible" sin intentar el Worker. */
+        var pelisWorkerFallback = function () {
           if (!(w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function')) {
             return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
           }
@@ -1655,8 +1667,20 @@
             if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, built2);
             return deliverDirectLiveResult(built2, params, earlyMeta || rData2, callback);
           }, params.forceRefresh === true, hasExplicitSrcIdx ? Number(reqSrcIdx) : undefined, reqAgendaUrl2, reqSrcId);
+        };
+        return pelisResolveDirect(params, earlyMeta || chosenSrc || topMetaSrc).then(function (pr) {
+          if (pr && pr.url) {
+            var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
+            if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }
+            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, pBuilt);
+            return deliverDirectLiveResult(pBuilt, params, earlyMeta || chosenSrc, callback);
+          }
+          return pelisWorkerFallback();
         }).catch(function () {
-          return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
+          /* v138: antes cortaba aca sin respaldo. Ahora intenta el Worker. */
+          try { return pelisWorkerFallback(); } catch (_) {
+            return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
+          }
         });
       } else if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
         var workerTargetCode = (earlyMeta && isWorkerLiveChannel({}, earlyMeta) && earlyMeta.channelCode) || params.channelCode;
