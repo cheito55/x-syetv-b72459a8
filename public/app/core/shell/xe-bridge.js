@@ -1242,6 +1242,97 @@
     }
     return step();
   }
+  // === v134: APIs PelisJuanita DIRECTO en el repo (sin consultar el Worker) ===
+  // Igual que la web de PelisJuanita: el navegador pide canales_json.php (CORS *),
+  // tokeniza el DASH de cvattv desde SU propia IP y reproduce directo.
+  // El Worker queda solo como respaldo si el directo falla.
+  var PELIS_CANALES_URL = 'https://pelisjuanita.com/tv/app/canales_json.php';
+  var pelisCanalesCache = null;
+  var pelisCanalesTs = 0;
+  var pelisCanalesPromise = null;
+  function pelisFetchJson(url) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.timeout = 12000;
+        xhr.setRequestHeader('Accept', 'application/json, text/plain, */*');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
+            } else { reject(new Error('HTTP ' + xhr.status)); }
+          }
+        };
+        xhr.onerror = function () { reject(new Error('red')); };
+        xhr.ontimeout = function () { reject(new Error('timeout')); };
+        xhr.send(null);
+      } catch (e) { reject(e); }
+    });
+  }
+  function pelisLoadCanales(force) {
+    var now = Date.now();
+    if (!force && pelisCanalesCache && (now - pelisCanalesTs) < 5 * 60 * 1000) return Promise.resolve(pelisCanalesCache);
+    if (pelisCanalesPromise && !force) return pelisCanalesPromise;
+    pelisCanalesPromise = pelisFetchJson(PELIS_CANALES_URL).then(function (data) {
+      var list = Array.isArray(data) ? data : (data && (data.canales || data.data)) || [];
+      pelisCanalesCache = list; pelisCanalesTs = Date.now(); pelisCanalesPromise = null;
+      return list;
+    }).catch(function (e) { pelisCanalesPromise = null; throw e; });
+    return pelisCanalesPromise;
+  }
+  function pelisNormKey(x) {
+    return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ').replace(/\b(hd|fhd|sd|tv|en vivo|live)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function pelisClearKeysFrom(item) {
+    var kid = String(item.key || item.keyId || item.kid || '').replace(/-/g, '').toLowerCase();
+    var kval = String(item.key2 || item.keyValue || item.k || '').replace(/-/g, '').toLowerCase();
+    if (/^[0-9a-f]{32}$/.test(kid) && /^[0-9a-f]{32}$/.test(kval)) { var o = {}; o[kid] = kval; return o; }
+    return null;
+  }
+  function pelisFindChannel(params, meta) {
+    var wantName = pelisNormKey((params && params.name) || (meta && meta.name) || '');
+    var wantSlug = String((params && (params.slug || params.channelSlug)) || (meta && (meta.slug || meta.channelSlug)) || '').toLowerCase();
+    var wantCode = String((params && params.channelCode) || (meta && meta.channelCode) || '').toLowerCase();
+    return pelisLoadCanales(false).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i] || {};
+        if (wantSlug && String(c.slug || '').toLowerCase() === wantSlug) return c;
+        if (wantCode && (String(c.slug || '').toLowerCase() === wantCode || String(c.codigo || '').toLowerCase() === wantCode || String(c.id || '').toLowerCase() === wantCode)) return c;
+      }
+      if (wantName) {
+        for (var j = 0; j < list.length; j++) {
+          var cj = list[j] || {};
+          var n = pelisNormKey(cj.nombre || cj.name || '');
+          if (n && (n === wantName || wantName.indexOf(n) !== -1 || n.indexOf(wantName) !== -1)) return cj;
+        }
+      }
+      return null;
+    });
+  }
+  // Resuelve un canal PelisJuanita 100% en el navegador: catalogo -> dash/m3u8 -> tok_ -> ClearKey
+  function pelisResolveDirect(params, meta) {
+    return pelisFindChannel(params, meta).then(function (c) {
+      if (!c) return null;
+      var dash = String(c.dash || c.mpd || c.urlDash || '');
+      var hls = String(c.m3u8 || c.hls || c.url || '');
+      if (dash && /\.mpd/i.test(dash)) {
+        var norm = flowNormalizeDashUrl(dash);
+        return flowTokenizeDirect(norm).then(function (ft) {
+          if (ft && ft.flowTokenized && ft.url) {
+            return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
+          }
+          return { url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
+        });
+      }
+      if (hls && /\.m3u8/i.test(hls)) {
+        return { url: hls, proxyPath: hls, directUrl: hls, isDash: false, isHls: true, drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' };
+      }
+      return null;
+    });
+  }
+
   function flowResolvePlayUrl(data, metaPortal, params) {
     var raw = unwrapWorkerAndRelayUrl((data && data.url) || '');
     var direct = (data && data.directUrl) || '';
@@ -1285,7 +1376,7 @@
     if (/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(u) && /\/embed\/live_stream\?channel=/i.test(u)) return true;
     if ((params && params.pelisPageUrl) || (chosenSrc && chosenSrc.pelisPageUrl) || /pelisjuanita\.com\/tv\//i.test(u)) return true;
     if (!hasExplicitSrcIdx && ((earlyMeta && earlyMeta.pelisPageUrl) || (topMetaSrc && topMetaSrc.pelisPageUrl))) return true;
-    if (/cvattv\.com\.ar/i.test(u) || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(u)) return true;
+    if (/cvattv\.com\.ar/i.test(u) || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(u)) return false; /* v134: directo en repo */
     if (chosenSrc && (chosenSrc.kind === 'dash' || chosenSrc.isDash || chosenSrc.drmScheme)) return true;
     if (!hasExplicitSrcIdx && ((params && (params.drmScheme || params.isDash)) || (earlyMeta && (earlyMeta.drmScheme || earlyMeta.isDash)) || (topMetaSrc && (topMetaSrc.kind === 'dash' || topMetaSrc.isDash || topMetaSrc.drmScheme)))) return true;
     if (/^http:\/\//i.test(u)) return true;
@@ -1466,6 +1557,36 @@
           w.XePlayerSources.updateFromResolved(earlyMeta || params, earlyBuilt);
         }
         return deliverDirectLiveResult(earlyBuilt, params, earlyMeta || chosenSrc, callback);
+      } else if (isWorkerLiveChannel(params, earlyMeta) || (earlyDirect && /cvattv\.com\.ar/i.test(earlyDirect))) {
+        /* v134: primero directo en repo (canales_json.php + tok_ desde tu IP).
+           Solo si eso falla, se consulta el Worker como respaldo. */
+        return pelisResolveDirect(params, earlyMeta || chosenSrc || topMetaSrc).then(function (pr) {
+          if (pr && pr.url) {
+            var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
+            if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }
+            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, pBuilt);
+            return deliverDirectLiveResult(pBuilt, params, earlyMeta || chosenSrc, callback);
+          }
+          if (!(w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function')) {
+            return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
+          }
+          var workerTargetCode2 = (earlyMeta && isWorkerLiveChannel({}, earlyMeta) && earlyMeta.channelCode) || params.channelCode;
+          var reqAgendaUrl2 = (chosenSrc && chosenSrc.agendaUrl) || (!hasExplicitSrcIdx && topMetaSrc && topMetaSrc.agendaUrl) || (params && params.agendaUrl) || (earlyMeta && earlyMeta.agendaUrl) || '';
+          return w.XeArgentinaLive.resolve(workerTargetCode2, function (rErr2, rData2) {
+            if (rErr2 || !rData2 || !(rData2.proxyPath || rData2.url)) {
+              return callback(rErr2 || new Error('Canal no disponible'), { returnValue: false, errorText: String((rErr2 && rErr2.message) || 'Canal no disponible') });
+            }
+            var built2 = buildDirectLiveResponse(rData2.proxyPath || rData2.url, params, rData2);
+            var merged2 = metaSrcs.length ? metaSrcs.slice() : (Array.isArray(rData2.sources) ? rData2.sources.slice() : []);
+            if (merged2.length) built2.sources = merged2;
+            if (rData2.activeSourceIndex !== undefined) built2.activeSourceIndex = rData2.activeSourceIndex;
+            else if (hasExplicitSrcIdx) built2.activeSourceIndex = Number(reqSrcIdx);
+            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, built2);
+            return deliverDirectLiveResult(built2, params, earlyMeta || rData2, callback);
+          }, params.forceRefresh === true, hasExplicitSrcIdx ? Number(reqSrcIdx) : undefined, reqAgendaUrl2, reqSrcId);
+        }).catch(function () {
+          return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
+        });
       } else if (isWorkerLiveChannel(params, earlyMeta) && w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
         var workerTargetCode = (earlyMeta && isWorkerLiveChannel({}, earlyMeta) && earlyMeta.channelCode) || params.channelCode;
         var reqAgendaUrl1 = (chosenSrc && chosenSrc.agendaUrl) || (!hasExplicitSrcIdx && topMetaSrc && topMetaSrc.agendaUrl) || (params && params.agendaUrl) || (earlyMeta && earlyMeta.agendaUrl) || '';
