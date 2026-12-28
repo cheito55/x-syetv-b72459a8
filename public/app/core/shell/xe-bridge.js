@@ -1178,6 +1178,90 @@
     return u;
   }
 
+  // === FlowToken DIRECTO desde la TV (sin pasar por Worker ni Render) ===
+  // Replica FlowTokenManager de la APK PelisJuanita, pero corriendo en el cliente:
+  // si estas en Argentina, la CDN de cvattv ve TU IP, redirige a /tok_... y el
+  // token queda atado a tu conexion. En navegador web (CORS) el fetch puede fallar;
+  // ahi se cae al flujo del Worker/relay como respaldo.
+  var FLOW_DIRECT_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36';
+  var flowDirectTokenCache = {};
+  function flowIsCvattvDash(u) {
+    try { return /cvattv\.com\.ar$/i.test(new URL(String(u || '')).hostname); } catch (_) { return false; }
+  }
+  function flowHasTok(u) { return /\/tok_/i.test(String(u || '')); }
+  function flowNormalizeDashUrl(u) {
+    var t = String(u || '').trim();
+    if (!t) return t;
+    if (!/^https?:\/\//i.test(t)) t = 'https://cdn.cvattv.com.ar/live/' + t.replace(/^\/+/, '');
+    if (t.indexOf('SA_Live_dash_cenc') === -1) {
+      t = t.replace('SA_Live_dash_enc_C', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc_U', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc', 'SA_Live_dash_cenc');
+    }
+    return t;
+  }
+  function flowFetchNoFollow(url) {
+    return new Promise(function (resolve) {
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.setRequestHeader('User-Agent', FLOW_DIRECT_UA);
+        xhr.setRequestHeader('Accept', '*/*');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            var loc = '';
+            try { loc = xhr.getResponseHeader('Location') || ''; } catch (_) {}
+            resolve({ status: xhr.status || 0, location: loc, finalUrl: xhr.responseURL || url });
+          }
+        };
+        xhr.onerror = function () { resolve({ status: 0, location: '', finalUrl: url }); };
+        xhr.send(null);
+      } catch (_) { resolve({ status: 0, location: '', finalUrl: url }); }
+    });
+  }
+  function flowTokenizeDirect(rawUrl) {
+    var start = flowNormalizeDashUrl(rawUrl);
+    var hit = flowDirectTokenCache[start];
+    if (hit && hit.url && flowHasTok(hit.url) && (Date.now() - hit.ts) < 4 * 60 * 1000) {
+      return Promise.resolve({ url: hit.url, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true });
+    }
+    var current = start;
+    var hops = 0;
+    function step() {
+      if (flowHasTok(current)) {
+        flowDirectTokenCache[start] = { url: current, ts: Date.now() };
+        return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true });
+      }
+      if (hops++ >= 15) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: false });
+      return flowFetchNoFollow(current).then(function (r) {
+        if (r.status >= 300 && r.status < 400 && r.location) {
+          try { current = new URL(r.location, current).toString(); } catch (_) { return { url: current, origin: '', referer: '', flowTokenized: false }; }
+          return step();
+        }
+        if (r.finalUrl && flowHasTok(r.finalUrl)) current = r.finalUrl;
+        return { url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: flowHasTok(current) };
+      });
+    }
+    return step();
+  }
+  // Si la respuesta del Worker ya trae tok_, se usa tal cual. Si trae la URL enc/cenc
+  // sin tokenizar (o va por /stream), se tokeniza aca directo desde la TV.
+  function flowResolvePlayUrl(data, metaPortal, params) {
+    var raw = unwrapWorkerAndRelayUrl((data && data.url) || '');
+    var direct = (data && data.directUrl) || '';
+    var cand = flowHasTok(raw) ? raw : (flowHasTok(direct) ? direct : (raw || direct));
+    var isDash = !!((data && data.isDash) || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cand));
+    if (!isDash || !flowIsCvattvDash(cand)) {
+      return Promise.resolve({ url: (data && data.url) || cand, origin: (data && data.origin) || '', referer: (data && data.referer) || '', flowTokenized: !!(data && data.flowTokenized) });
+    }
+    if (flowHasTok(cand)) {
+      return Promise.resolve({ url: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.py', referer: (data && data.referer) || 'https://portal.app.flow.com.py/', flowTokenized: true });
+    }
+    return flowTokenizeDirect(cand).then(function (ft) {
+      if (ft && ft.flowTokenized && ft.url) return ft;
+      // Sin tok_ desde la TV (CORS/red): respaldo = lo que mando el Worker (/stream o directo)
+      return { url: (data && data.url) || cand, origin: (data && data.origin) || '', referer: (data && data.referer) || '', flowTokenized: false };
+    });
+  }
+
   function buildDirectLiveResponse(directStream, params, resolvedMeta) {
     var meta = resolvedMeta || findLocalDirectChannel(params) || {};
     var scheme = (resolvedMeta && resolvedMeta.drmScheme !== undefined)
@@ -2704,6 +2788,14 @@
                   var dSniff = unwrapWorkerAndRelayUrl(directUrl);
                   var dIsHls = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(dSniff) || !!(data.isHls);
                   var dIsDash = !dIsHls && (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(dSniff) || !!(data.isDash));
+                  // Tokenizacion directa desde la TV (IP argentina) para DASH cvattv sin tok_.
+                  flowResolvePlayUrl(data, metaPortal, params).then(function (fr) {
+                    if (fr && fr.url) directUrl = fr.url;
+                    if (fr && fr.origin && !data.origin) data.origin = fr.origin;
+                    if (fr && fr.referer && !data.referer) data.referer = fr.referer;
+                  }).catch(function () {}).finally(function () { flowStartDirect(); });
+                  return; // flowStartDirect continua abajo con directUrl ya resuelta
+                  function flowStartDirect() {
                   if (!(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
                     w.XeExoPlayer.startLiveDirect({
                       url: directUrl,
@@ -2735,6 +2827,7 @@
                   return callback(null, { returnValue: true, url: directUrl, proxyPath: directUrl, isHls: dIsHls || !dIsDash, isDash: dIsDash });
                 }
                 callback(new Error(json && json.error || 'No se pudo sintonizar el canal'), { returnValue: false });
+                  }
               });
             });
           }
