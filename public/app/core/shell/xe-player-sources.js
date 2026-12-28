@@ -614,9 +614,26 @@
     toggleDrawer(anchorEl || d.querySelector("#screen-home .live-sources-btn"));
   }
 
+  function syncResolvedChannelMeta(ch, res) {
+    if (!ch || !res) return;
+    ch.drmScheme = res.drmScheme !== undefined ? (res.drmScheme || "") : "";
+    ch.drmLicenseUri = res.drmLicenseUri !== undefined ? (res.drmLicenseUri || "") : "";
+    ch.clearKeys = res.clearKeys || null;
+    ch.referer = res.referer !== undefined ? (res.referer || "") : "";
+    ch.origin = res.origin !== undefined ? (res.origin || "") : "";
+    ch.userAgent = res.userAgent !== undefined ? (res.userAgent || "") : "";
+    ch.isDash = Boolean(res.isDash);
+    ch.isHls = Boolean(res.isHls);
+    ch.directUrl = res.directUrl !== undefined ? (res.directUrl || "") : "";
+    ch.flowTokenized = Boolean(res.flowTokenized);
+    if (res.embedUrl !== undefined) ch.embedUrl = res.embedUrl || "";
+    if (res.isYoutube !== undefined) ch.isYoutube = Boolean(res.isYoutube);
+  }
+
   function applyResolvedPlayback(res, targetCh) {
     if (!res) return;
     var ch = targetCh || activeChannel || w.__xuperCurrentLiveChannel || {};
+    syncResolvedChannelMeta(ch, res);
     var playUrl = res.proxyPath || res.url || res.embedUrl || "";
     if (!playUrl) return;
     var reloadFlag = Boolean(res.forceReload || ch._forceReload);
@@ -676,7 +693,20 @@
     activeChannel._forceReload = true;
     renderDrawer();
     scheduleDecorateCountryBadges();
-    if (chosen && !chosen.isXuperPortal && (chosen.embedUrl || chosen.url || chosen.streamUrl)) {
+    var chosenUrl = chosen ? String(chosen.url || chosen.streamUrl || chosen.embedUrl || "") : "";
+    var needsWorkerResolve = Boolean(
+      chosen && (
+        chosen.pelisPageUrl ||
+        /cvattv\.com\.ar/i.test(chosenUrl) ||
+        chosen.kind === "dash" ||
+        chosen.isDash ||
+        chosen.drmScheme ||
+        /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(chosenUrl) ||
+        /^http:\/\//i.test(chosenUrl) ||
+        /\/embed\/live_stream\?channel=/i.test(chosenUrl)
+      )
+    );
+    if (chosen && !chosen.isXuperPortal && !needsWorkerResolve && chosenUrl) {
       applyResolvedPlayback({
         url: chosen.url || chosen.streamUrl || chosen.embedUrl,
         proxyPath: chosen.url || chosen.streamUrl || chosen.embedUrl,
@@ -702,6 +732,7 @@
       liveAddressList: (chosen && chosen.liveAddressList) || activeChannel.liveAddressList,
       sources: activeSources,
       sourceIndex: idx,
+      sourceId: (chosen && chosen.id) || "",
       agendaUrl: reqAgendaUrl,
       forcePortal: Boolean(chosen && chosen.isXuperPortal),
       forceRefresh: Boolean(chosen && chosen.health === "failed")
@@ -751,7 +782,7 @@
         renderDrawer();
         applyResolvedPlayback(res, activeChannel);
         closeDrawer(true);
-      }, Boolean(chosen && chosen.health === "failed"), idx, reqAgendaUrl);
+      }, Boolean(chosen && chosen.health === "failed"), idx, reqAgendaUrl, chosen ? chosen.id : "");
     }
   }
 

@@ -120,9 +120,10 @@
     });
   }
   function registerAgendaChannel(ch){if(ch&&ch.channelCode)agendaChannels[String(ch.channelCode)]=ch;}
-  function resolve(code,cb,forceRefresh,sourceIndex,explicitAgendaUrl){
+  function resolve(code,cb,forceRefresh,sourceIndex,explicitAgendaUrl,explicitSourceId){
     var c=String(code||"").replace(/^\s+|\s+$/g,"");
     var sIdx=(sourceIndex!==undefined&&sourceIndex!==null&&sourceIndex!=="")?Number(sourceIndex):-1;
+    var sId=explicitSourceId?String(explicitSourceId).replace(/^\s+|\s+$/g,""):"";
     var regCh=c?agendaChannels[c]:null;
     var agIdx=(sIdx>=0&&regCh&&Array.isArray(regCh.sources)&&regCh.sources[sIdx])?sIdx:0;
     var agUrl=explicitAgendaUrl||(regCh&&Array.isArray(regCh.sources)&&regCh.sources[agIdx]&&regCh.sources[agIdx].agendaUrl)||(regCh&&regCh.agendaUrl)||"";
@@ -134,10 +135,10 @@
       },forceRefresh);
     }
     if(!c)return cb(new Error("Código inválido"),null);
-    var ck=c+"::"+(sIdx>=0?sIdx:"auto");
+    var ck=c+"::"+(sId||(sIdx>=0?sIdx:"auto"));
     if(!forceRefresh&&resolveCache[ck]&&(Date.now()-resolveCache[ck].ts)<90000)return cb(null,resolveCache[ck].data);
     var base=relayBase();if(!base)return cb(new Error("Sin relay configurado"),null);
-    httpJson("GET",base+"/live/resolve?code="+encodeURIComponent(c)+(sIdx>=0?"&sourceIndex="+encodeURIComponent(String(sIdx)):"")+(forceRefresh?"&refresh=1":""),null,function(err,data){
+    httpJson("GET",base+"/live/resolve?code="+encodeURIComponent(c)+(sIdx>=0?"&sourceIndex="+encodeURIComponent(String(sIdx)):"")+(sId?"&sourceId="+encodeURIComponent(sId):"")+(forceRefresh?"&refresh=1":""),null,function(err,data){
       if(err||!data||!data.ok)return cb(err||new Error((data&&data.error)||"Canal no disponible"),null);
       resolveCache[ck]={ts:Date.now(),data:data};cb(null,data);
     });
