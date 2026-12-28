@@ -1198,6 +1198,7 @@
     return new Promise(function (resolve) {
       try {
         var xhr = new XMLHttpRequest();
+        xhr.timeout = 6000;
         xhr.open('GET', url, true);
         xhr.setRequestHeader('User-Agent', FLOW_DIRECT_UA);
         xhr.setRequestHeader('Accept', '*/*');
@@ -1209,6 +1210,7 @@
           }
         };
         xhr.onerror = function () { resolve({ status: 0, location: '', finalUrl: url }); };
+        xhr.ontimeout = function () { resolve({ status: 0, location: '', finalUrl: url }); };
         xhr.send(null);
       } catch (_) { resolve({ status: 0, location: '', finalUrl: url }); }
     });
@@ -1221,12 +1223,14 @@
     }
     var current = start;
     var hops = 0;
+    var deadline = Date.now() + 6000;
     function step() {
+      if (Date.now() > deadline) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: flowHasTok(current) });
       if (flowHasTok(current)) {
         flowDirectTokenCache[start] = { url: current, ts: Date.now() };
         return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true });
       }
-      if (hops++ >= 15) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: false });
+      if (hops++ >= 6) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: flowHasTok(current) });
       return flowFetchNoFollow(current).then(function (r) {
         if (r.status >= 300 && r.status < 400 && r.location) {
           try { current = new URL(r.location, current).toString(); } catch (_) { return { url: current, origin: '', referer: '', flowTokenized: false }; }
