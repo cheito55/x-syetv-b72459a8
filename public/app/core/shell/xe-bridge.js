@@ -1191,6 +1191,53 @@
     }
     return t;
   }
+  // === v131: FlowToken DIRECTO desde la TV (IP argentina, sin Worker/Render) ===
+  var FLOW_DIRECT_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36';
+  var flowDirectTokenCache = {};
+  function flowFetchNoFollow(url) {
+    return new Promise(function (resolve) {
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', url, true);
+        xhr.setRequestHeader('User-Agent', FLOW_DIRECT_UA);
+        xhr.setRequestHeader('Accept', '*/*');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            var loc = '';
+            try { loc = xhr.getResponseHeader('Location') || ''; } catch (_) {}
+            resolve({ status: xhr.status || 0, location: loc, finalUrl: xhr.responseURL || url });
+          }
+        };
+        xhr.onerror = function () { resolve({ status: 0, location: '', finalUrl: url }); };
+        xhr.send(null);
+      } catch (_) { resolve({ status: 0, location: '', finalUrl: url }); }
+    });
+  }
+  function flowTokenizeDirect(rawUrl) {
+    var start = flowNormalizeDashUrl(rawUrl);
+    var hit = flowDirectTokenCache[start];
+    if (hit && hit.url && flowHasTok(hit.url) && (Date.now() - hit.ts) < 4 * 60 * 1000) {
+      return Promise.resolve({ url: hit.url, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true });
+    }
+    var current = start;
+    var hops = 0;
+    function step() {
+      if (flowHasTok(current)) {
+        flowDirectTokenCache[start] = { url: current, ts: Date.now() };
+        return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true });
+      }
+      if (hops++ >= 15) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: false });
+      return flowFetchNoFollow(current).then(function (r) {
+        if (r.status >= 300 && r.status < 400 && r.location) {
+          try { current = new URL(r.location, current).toString(); } catch (_) { return { url: current, origin: '', referer: '', flowTokenized: false }; }
+          return step();
+        }
+        if (r.finalUrl && flowHasTok(r.finalUrl)) current = r.finalUrl;
+        return { url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: flowHasTok(current) };
+      });
+    }
+    return step();
+  }
   function flowResolvePlayUrl(data, metaPortal, params) {
     var raw = unwrapWorkerAndRelayUrl((data && data.url) || '');
     var direct = (data && data.directUrl) || '';
@@ -1203,12 +1250,26 @@
       return Promise.resolve({ url: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.py', referer: (data && data.referer) || 'https://portal.app.flow.com.py/', flowTokenized: true });
     }
     var normalized = flowNormalizeDashUrl(cand);
-    var outUrl = ((data && data.url) && /^https:\/\/[^\/]+\.workers\.dev\//i.test(String(data.url))) ? data.url : normalized;
-    return Promise.resolve({
-      url: outUrl,
-      origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
-      referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
-      flowTokenized: false
+    // v131: tokenizar DIRECTO desde la TV (IP argentina) siguiendo el redirect
+    // hasta /tok_..., como hace la APK. Si falla por CORS en navegador web,
+    // se respalda con la URL que mando el Worker.
+    return flowTokenizeDirect(normalized).then(function (ft) {
+      if (ft && ft.flowTokenized && ft.url) return ft;
+      var outUrl = ((data && data.url) && /^https:\/\/[^\/]+\.workers\.dev\//i.test(String(data.url))) ? data.url : normalized;
+      return {
+        url: outUrl,
+        origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
+        referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
+        flowTokenized: false
+      };
+    }).catch(function () {
+      var outUrl2 = ((data && data.url) && /^https:\/\/[^\/]+\.workers\.dev\//i.test(String(data.url))) ? data.url : normalized;
+      return {
+        url: outUrl2,
+        origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
+        referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
+        flowTokenized: false
+      };
     });
   }
   function needsWorkerChannelResolve(directUrl, params, chosenSrc, topMetaSrc, earlyMeta, hasExplicitSrcIdx) {
