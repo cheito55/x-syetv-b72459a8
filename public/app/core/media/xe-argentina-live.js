@@ -144,12 +144,96 @@
     });
   }
   function reportHealth(streamUrl,ok){var base=relayBase();if(base&&streamUrl)httpJson("POST",base+"/live/report-health",{url:streamUrl,ok:Boolean(ok)},function(){});}
+  /* v135: agenda DIRECTA en el repo (sin Worker). PelisJuanita + FutbolVicio
+     en el navegador; el Worker /live/sports-events queda solo como respaldo.
+     Formato de salida = el que ya espera xe-player-sources:
+     {id,title,startTs,durationMin,sport,competition,streams:[{label,provider,url,lang,langLabel,quality}]} */
+  function directJson(url,cb){
+    try{
+      var x=new XMLHttpRequest();x.open("GET",url,true);x.timeout=12000;
+      x.setRequestHeader("Accept","application/json, text/plain, */*");
+      x.onreadystatechange=function(){if(x.readyState===4){if(x.status>=200&&x.status<300){try{cb(null,JSON.parse(x.responseText))}catch(e){cb(e,null)}}else cb(new Error("HTTP "+x.status),null)}};
+      x.onerror=function(){cb(new Error("red"),null)};x.ontimeout=function(){cb(new Error("timeout"),null)};
+      x.send(null);
+    }catch(e){cb(e,null)}
+  }
+  function agendaTs(fecha,hora){
+    var f=String(fecha||"").split("-"),h=String(hora||"00:00").split(":");
+    if(f.length!==3)return 0;
+    return new Date(Number(f[0]),Number(f[1])-1,Number(f[2]),Number(h[0]||0),Number(h[1]||0),Number((h[2]||"0").split(".")[0]||0)).getTime();
+  }
+  function agendaFromPelis(data){
+    var out=[],rows=(data&&Array.isArray(data.data))?data.data:[];
+    for(var i=0;i<rows.length;i++){
+      var a=(rows[i]&&rows[i].attributes)||rows[i]||{};
+      var title=String(a.diary_description||"").replace(/\s+/g," ").trim();
+      var ts=agendaTs(a.date_diary,a.diary_hour); if(!title||!ts)continue;
+      var streams=[],seen={};
+      function addStream(label,url,provider){
+        if(!url||seen[url])return; seen[url]=1;
+        streams.push({label:String(label||provider||"Se\u00f1al"),provider:String(provider||"pelisjuanita"),url:String(url),lang:"es",langLabel:"",quality:"HD"});
+      }
+      var embeds=(a.embeds&&a.embeds.data)||[];
+      for(var j=0;j<embeds.length;j++){var ea=(embeds[j]&&embeds[j].attributes)||{};var ifr=String(ea.embed_iframe||"");
+        if(ifr)addStream(ea.embed_name,ifr.indexOf("http")===0?ifr:("https://pelisjuanita.com"+(ifr.indexOf("/")===0?ifr:"/"+ifr)),"pelisjuanita");}
+      var chans=(a.channels&&a.channels.data)||[];
+      for(var k=0;k<chans.length;k++){var ca=(chans[k]&&chans[k].attributes)||{};
+        addStream(ca.channel_name||ca.name,ca.channel_url||ca.url||ca.stream_url||ca.m3u8||ca.dash,"pelisjuanita");}
+      if(!streams.length)continue;
+      var sport="otros",low=title.toLowerCase();
+      if(/f\u00fatbol|laliga|liga|premier|champions|libertadores|sudamericana|copa|vs\.?/.test(low))sport="futbol";
+      else if(/nba|b\u00e1squet|basket|euroliga/.test(low))sport="basquet";
+      else if(/tenis|atp|wta/.test(low))sport="tenis";
+      else if(/f1|f\u00f3rmula|motogp|nascar|rally/.test(low))sport="motor";
+      out.push({id:"pelis-"+(a.id||rows[i].id||(ts+"-"+i)),title:title,startTs:ts,durationMin:120,sport:sport,competition:"",streams:streams});
+    }
+    return out;
+  }
+  function agendaFromFutbolVicio(data){
+    var out=[],rows=(data&&Array.isArray(data.eventos))?data.eventos:[];
+    for(var i=0;i<rows.length;i++){
+      var ev=rows[i]||{}; var title=String(ev.titulo||"").replace(/\s+/g," ").trim();
+      var ts=agendaTs(ev.fecha,ev.hora); if(!title||!ts)continue;
+      var streams=[],seen={},opts=Array.isArray(ev.opciones)?ev.opciones:[];
+      for(var j=0;j<opts.length;j++){var o=opts[j]||{}; if(!o.id)continue;
+        var u="https://futbolvicio.xyz/api/stream/"+encodeURIComponent(String(o.id));
+        if(seen[u])continue; seen[u]=1;
+        streams.push({label:String(o.nombre||o.canal||"Se\u00f1al"),provider:"futbolvicio",url:u,lang:"es",langLabel:"",quality:"HD"});}
+      if(!streams.length)continue;
+      out.push({id:"fv-"+ts+"-"+i,title:title,startTs:ts,durationMin:120,sport:"futbol",competition:String(ev.torneo||""),streams:streams});
+    }
+    return out;
+  }
+  function agendaMergeDirect(pelis,fv){
+    var byKey={},out=[];
+    function keyOf(e){return String(e.startTs)+":"+String(e.title||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();}
+    function pushAll(list){for(var i=0;i<list.length;i++){var e=list[i],k=keyOf(e);
+      if(byKey[k]){var ex=byKey[k],seen={};ex.streams.forEach(function(st){seen[st.url]=1});
+        e.streams.forEach(function(st){if(!seen[st.url]){ex.streams.push(st);seen[st.url]=1}});}
+      else{byKey[k]=e;out.push(e);}}}
+    pushAll(pelis||[]);pushAll(fv||[]);
+    out.sort(function(a,b){return a.startTs-b.startTs});
+    return out;
+  }
+  function loadSportsEventsDirect(cb){
+    var pending=2,pelis=[],fv=[],doneErr=null;
+    function fin(){ if(--pending>0)return;
+      var merged=agendaMergeDirect(pelis,fv);
+      if(merged.length){sportsEventsCache=merged;sportsLoadedTs=Date.now();cb(null,merged.slice());}
+      else cb(doneErr||new Error("Agenda directa sin eventos"),[]);
+    }
+    directJson("https://pelisjuanita.com/tv/agenda/api-agenda.php",function(e1,d1){ if(e1)doneErr=e1; else {try{pelis=agendaFromPelis(d1)}catch(_){}} fin(); });
+    directJson("https://futbolvicio.xyz/api/agenda",function(e2,d2){ if(e2)doneErr=doneErr||e2; else {try{fv=agendaFromFutbolVicio(d2)}catch(_){}} fin(); });
+  }
   function loadSportsEvents(cb,forceRefresh){
     if(!forceRefresh&&sportsEventsCache.length&&(Date.now()-sportsLoadedTs)<SPORTS_TTL_MS)return cb(null,sportsEventsCache.slice());
-    var base=relayBase();if(!base)return cb(new Error("Sin relay configurado"),[]);
-    httpJson("GET",base+"/live/sports-events"+(forceRefresh?"?refresh=1":""),null,function(err,data){
-      if(err||!data||!data.ok||!Array.isArray(data.events))return cb(err||new Error("Agenda no disponible"),[]);
-      sportsEventsCache=data.events;sportsLoadedTs=Date.now();cb(null,sportsEventsCache.slice());
+    loadSportsEventsDirect(function(dErr,dEvents){
+      if(!dErr&&dEvents&&dEvents.length)return cb(null,dEvents.slice());
+      var base=relayBase();if(!base)return cb(dErr||new Error("Agenda no disponible"),sportsEventsCache.slice());
+      httpJson("GET",base+"/live/sports-events"+(forceRefresh?"?refresh=1":""),null,function(err,data){
+        if(err||!data||!data.ok||!Array.isArray(data.events))return cb(err||dErr||new Error("Agenda no disponible"),sportsEventsCache.slice());
+        sportsEventsCache=data.events;sportsLoadedTs=Date.now();cb(null,sportsEventsCache.slice());
+      });
     });
   }
   w.XeArgentinaLive={
