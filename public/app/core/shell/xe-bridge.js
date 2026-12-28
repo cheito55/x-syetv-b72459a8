@@ -1295,6 +1295,7 @@
     var wantName = pelisNormKey((params && params.name) || (meta && meta.name) || '');
     var wantSlug = String((params && (params.slug || params.channelSlug)) || (meta && (meta.slug || meta.channelSlug)) || '').toLowerCase();
     var wantCode = String((params && params.channelCode) || (meta && meta.channelCode) || '').toLowerCase();
+    if (!wantSlug && wantCode) wantSlug = wantCode.replace(/^(arg|dep|ch|yt)-/i, '');
     return pelisLoadCanales(false).then(function (list) {
       for (var i = 0; i < list.length; i++) {
         var c = list[i] || {};
@@ -1312,25 +1313,55 @@
     });
   }
   // Resuelve un canal PelisJuanita 100% en el navegador: catalogo -> dash/m3u8 -> tok_ -> ClearKey
+  function pelisResolveFromItem(c) {
+    if (!c) return Promise.resolve(null);
+    var dash = String(c.dash || c.mpd || c.urlDash || '').trim();
+    var hls = String(c.m3u8 || c.hls || c.url || '').trim();
+    if (dash && /\.mpd/i.test(dash)) {
+      var norm = flowNormalizeDashUrl(dash);
+      return flowTokenizeDirect(norm).then(function (ft) {
+        if (ft && ft.flowTokenized && ft.url) {
+          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
+        }
+        return { url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
+      });
+    }
+    if (hls && /\.m3u8/i.test(hls)) {
+      return Promise.resolve({ url: hls, proxyPath: hls, directUrl: hls, isDash: false, isHls: true, drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' });
+    }
+    var emb = String(c.embed || c.embedUrl || '').trim();
+    if (emb) {
+      if (emb.indexOf('//') === 0) emb = 'https:' + emb;
+      return Promise.resolve({ url: emb, proxyPath: emb, directUrl: emb, embedUrl: emb, isDash: false, isHls: false, isYoutube: /youtube/i.test(emb), drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' });
+    }
+    return Promise.resolve(null);
+  }
   function pelisResolveDirect(params, meta) {
-    return pelisFindChannel(params, meta).then(function (c) {
-      if (!c) return null;
-      var dash = String(c.dash || c.mpd || c.urlDash || '');
-      var hls = String(c.m3u8 || c.hls || c.url || '');
-      if (dash && /\.mpd/i.test(dash)) {
-        var norm = flowNormalizeDashUrl(dash);
-        return flowTokenizeDirect(norm).then(function (ft) {
-          if (ft && ft.flowTokenized && ft.url) {
-            return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
-          }
-          return { url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
-        });
+    // v136: si la fuente elegida ya trae dash/key/key2 (listado), resolver SIN buscar por nombre.
+    var chosen = null;
+    try {
+      var idx = (params && params.sourceIndex !== undefined && params.sourceIndex !== null && params.sourceIndex !== '') ? Number(params.sourceIndex) : -1;
+      var pools = [meta, params];
+      for (var pi = 0; pi < pools.length && !chosen; pi++) {
+        var pool = pools[pi] || {};
+        var arr = Array.isArray(pool.sources) ? pool.sources : [];
+        if (idx >= 0 && arr[idx]) chosen = arr[idx];
+        else if (arr.length && idx < 0) chosen = arr[0];
+        if (!chosen && pool && (pool.dash || pool.mpd || pool.streamUrl || pool.url)) chosen = pool;
       }
-      if (hls && /\.m3u8/i.test(hls)) {
-        return { url: hls, proxyPath: hls, directUrl: hls, isDash: false, isHls: true, drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' };
-      }
-      return null;
-    });
+    } catch (_) {}
+    if (chosen) {
+      var item0 = {
+        dash: String(chosen.dash || chosen.mpd || chosen.urlDash || chosen.url || chosen.streamUrl || '').trim(),
+        m3u8: String(chosen.m3u8 || chosen.hls || ''),
+        embed: String(chosen.embed || chosen.embedUrl || ''),
+        key: chosen.key || chosen.keyId || chosen.kid || '',
+        key2: chosen.key2 || chosen.keyValue || chosen.k || '',
+        nombre: chosen.nombre || chosen.name || chosen.label || ''
+      };
+      if (item0.dash || item0.m3u8 || item0.embed) return pelisResolveFromItem(item0);
+    }
+    return pelisFindChannel(params, meta).then(function (c) { return c ? pelisResolveFromItem(c) : null; });
   }
 
   function flowResolvePlayUrl(data, metaPortal, params) {
