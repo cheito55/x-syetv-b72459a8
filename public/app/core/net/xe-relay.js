@@ -349,6 +349,8 @@
   // Sign the manifest URL instead; the Worker rewrites its child resources.
   function streamUrl(req, device) {
     if (!req || !req.url) return "";
+    /* v133: tok_ de cvattv atado a la IP de la TV; nunca envolver en /stream */
+    if (/\/tok_/i.test(String(req.url)) && /cvattv\.com\.ar/i.test(String(req.url))) return req.url;
     var base = relayBase(), p = parseHostAndPath(req.url);
     if (!base || !p || isLocalOrRelay(req.url)) return req.url;
     return appendProxyHeaderParams(base + "/stream?url=" + encodeURIComponent(req.url), req);
