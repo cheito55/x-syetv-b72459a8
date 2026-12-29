@@ -100,6 +100,27 @@
     return host.querySelector("iframe." + CLASS);
   }
 
+
+  function syncFrameBounds(frame, videoEl) {
+    if (!frame || !videoEl || !videoEl.parentNode) return;
+    try {
+      var cs = w.getComputedStyle ? w.getComputedStyle(videoEl) : null;
+      if (cs && cs.position && cs.position !== "static") {
+        var props = ["position", "top", "right", "bottom", "left", "width", "height", "zIndex", "margin", "transform"];
+        for (var i = 0; i < props.length; i++) { var prop = props[i]; if (cs[prop] && cs[prop] !== "auto") frame.style[prop] = cs[prop]; }
+      } else {
+        frame.style.position = "absolute"; frame.style.top = "0"; frame.style.right = "0"; frame.style.bottom = "0"; frame.style.left = "0";
+        frame.style.width = "100%"; frame.style.height = "100%";
+      }
+      frame.style.border = "0"; frame.style.display = "block"; frame.style.maxWidth = "none"; frame.style.maxHeight = "none";
+    } catch (_) { frame.style.position = "absolute"; frame.style.inset = "0"; frame.style.width = "100%"; frame.style.height = "100%"; frame.style.border = "0"; }
+  }
+  function syncAllFrameBounds() {
+    var frames = d.querySelectorAll("iframe." + CLASS);
+    for (var i = 0; i < frames.length; i++) syncFrameBounds(frames[i], frames[i]._xeAfterVideo);
+  }
+  if (w.addEventListener) w.addEventListener("resize", syncAllFrameBounds, false);
+
   /* Muestra el canal de YouTube dentro de `host`, justo después de `after` (el <video> de la app). */
   function show(host, after, ch, opts) {
     if (!host) return false;
@@ -115,7 +136,7 @@
     activeCh = ch || null;
     activeOnRefresh = (opts && typeof opts.onNeedRefresh === "function") ? opts.onNeedRefresh : null;
     if (isYt) bindMessageListener();
-    if (fr && !forceReload && fr.getAttribute("data-src") === src) { fr.style.display = ""; return true; }
+    if (fr && !forceReload && fr.getAttribute("data-src") === src) { fr._xeAfterVideo = after || fr._xeAfterVideo || null; syncFrameBounds(fr, fr._xeAfterVideo); fr.style.display = ""; return true; }
     if (fr && fr.parentNode) fr.parentNode.removeChild(fr);
     fr = d.createElement("iframe");
     fr.className = CLASS + (isYt ? "" : " xe-agenda-frame");
@@ -131,6 +152,8 @@
     }
     /* la página usa referrer "no-referrer"; YouTube y embeds externos exigen referer */
     fr.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+    fr._xeAfterVideo = after || null;
+    syncFrameBounds(fr, fr._xeAfterVideo);
     if (isYt) {
       var listenId = ++ytListenId;
       fr.onload = function () {

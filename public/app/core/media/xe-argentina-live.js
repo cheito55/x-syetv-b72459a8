@@ -4,7 +4,7 @@
   var LIVE_LIST_TTL_MS = 600000, SPORTS_TTL_MS = 300000;
   var unifiedList = [], categoryList = [], resolveCache = {}, waiters = [];
   var loaded = false, loadedTs = 0, loading = false, lastFailTs = 0;
-  var sportsEventsCache = [], sportsLoadedTs = 0, sportsResolveCache = {}, agendaChannels = {};
+  var sportsEventsCache = [], sportsLoadedTs = 0, sportsResolveCache = {}, agendaChannels = {}, sourceOptionsCache = {};
 
   function relayBase(){try{if(w.XuperRelay&&typeof w.XuperRelay.relayBase==="function")return String(w.XuperRelay.relayBase()||"").replace(/\/+$/,"");if(w.XuperConfig&&w.XuperConfig.RELAY_URL)return String(w.XuperConfig.RELAY_URL||"").replace(/\/+$/,"")}catch(_){}return "";}
   function badgeUrl(label){var b=relayBase();return b?(b+"/img?badge="+encodeURIComponent(String(label||"TV"))):"";}
@@ -106,6 +106,17 @@
     var pos=byCode===undefined?byKey:(byKey===undefined?byCode:Math.min(byCode,byKey));
     return pos===undefined?null:unifiedList[pos];
   }
+  function loadSourceOptions(code,cb,forceRefresh){
+    var c=String(code||"").replace(/^\s+|\s+$/g,"");
+    if(!c)return cb(new Error("Código inválido"),[]);
+    var now=Date.now(),cached=sourceOptionsCache[c];
+    if(!forceRefresh&&cached&&(now-cached.ts)<300000)return cb(null,cached.sources.slice());
+    var base=relayBase();if(!base)return cb(new Error("Sin relay configurado"),[]);
+    httpJson("GET",base+"/live/resolve?code="+encodeURIComponent(c)+"&sourcesOnly=1"+(forceRefresh?"&refresh=1":""),null,function(err,data){
+      if(err||!data||!data.ok||!Array.isArray(data.sources))return cb(err||new Error((data&&data.error)||"Fuentes no disponibles"),[]);
+      sourceOptionsCache[c]={ts:Date.now(),sources:data.sources};cb(null,data.sources.slice());
+    });
+  }
   function resolveAgenda(agendaUrl,cb,forceRefresh){
     var target=String(agendaUrl||"").replace(/^\s+|\s+$/g,"");
     if(!target)return cb(new Error("Señal inválida"),null);
@@ -113,7 +124,7 @@
     var base=relayBase();if(!base)return cb(new Error("Sin relay configurado"),null);
     httpJson("GET",base+"/live/sports-resolve?url="+encodeURIComponent(target)+(forceRefresh?"&refresh=1":""),null,function(err,data){
       if(!err&&data&&data.externalOnly&&data.kind==="iframe"&&data.embedUrl){
-        return cb(null,{ok:true,returnValue:true,isYoutube:true,embedUrl:data.embedUrl,proxyPath:data.embedUrl,url:data.embedUrl,sources:[]});
+        return cb(null,{ok:true,returnValue:true,isYoutube:false,kind:"embed",embedUrl:data.embedUrl,proxyPath:data.embedUrl,url:data.embedUrl,sources:[]});
       }
       if(err||!data||!data.ok||!(data.proxyPath||data.url))return cb(err||new Error((data&&data.error)||"Señal aún no disponible"),null);
       sportsResolveCache[target]={ts:Date.now(),data:data};cb(null,data);
@@ -185,6 +196,16 @@
     }
     return u;
   }
+  function inferAgendaStreamKind(raw,explicit){
+    var k=String(explicit||"").toLowerCase();
+    if(k==="youtube"||k==="hls"||k==="dash"||k==="file"||k==="embed"||k==="page")return k;
+    var u=String(raw||"");
+    if(/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(u)||/ytplayer\.html/i.test(u))return "youtube";
+    if(/\.m3u8(?:$|[?#])/i.test(u))return "hls";
+    if(/\.mpd(?:$|[?#])/i.test(u))return "dash";
+    if(/\.(?:mp4|m4v|webm)(?:$|[?#])/i.test(u))return "file";
+    return "embed";
+  }
   function agendaFromPelis(data){
     var out=[],rows=(data&&Array.isArray(data.data))?data.data:[];
     for(var i=0;i<rows.length;i++){
@@ -194,7 +215,7 @@
       var streams=[],seen={};
       function addStream(label,url,provider){
         if(!url||seen[url])return; seen[url]=1;
-        streams.push({label:String(label||provider||"Se\u00f1al"),provider:String(provider||"pelisjuanita"),url:String(url),lang:"es",langLabel:"",quality:"HD"});
+        streams.push({label:String(label||provider||"Se\u00f1al"),provider:String(provider||"pelisjuanita"),url:String(url),kind:inferAgendaStreamKind(url),lang:"es",langLabel:"",quality:"HD"});
       }
       var embeds=(a.embeds&&a.embeds.data)||[];
       for(var j=0;j<embeds.length;j++){var ea=(embeds[j]&&embeds[j].attributes)||{};var ifr=String(ea.embed_iframe||"");
@@ -221,7 +242,7 @@
       for(var j=0;j<opts.length;j++){var o=opts[j]||{}; if(!o.id)continue;
         var u="https://futbolvicio.xyz/api/stream/"+encodeURIComponent(String(o.id));
         if(seen[u])continue; seen[u]=1;
-        streams.push({label:String(o.nombre||o.canal||"Se\u00f1al"),provider:"futbolvicio",url:u,lang:"es",langLabel:"",quality:"HD"});}
+        streams.push({label:String(o.nombre||o.canal||"Se\u00f1al"),provider:"futbolvicio",url:u,kind:"embed",lang:"es",langLabel:"",quality:"HD"});}
       if(!streams.length)continue;
       out.push({id:"fv-"+ts+"-"+i,title:title,startTs:ts,durationMin:120,sport:"futbol",competition:String(ev.torneo||""),streams:streams});
     }
@@ -279,7 +300,7 @@
     getCategories:function(){return categoryList.slice();},
     getByCode:function(code){return findByCodeOrName(code,"");},
     findByCodeOrName:findByCodeOrName,canonicalKey:canonicalKey,
-    resolve:resolve,resolveAgenda:resolveAgenda,registerAgendaChannel:registerAgendaChannel,
+    resolve:resolve,resolveAgenda:resolveAgenda,loadSourceOptions:loadSourceOptions,registerAgendaChannel:registerAgendaChannel,
     reportHealth:reportHealth,loadSportsEvents:loadSportsEvents,
     fallbackLogo:function(chOrName){return(chOrName&&typeof chOrName==="object")?(chOrName.fallbackLogo||badgeUrl(chOrName.name||"TV")):badgeUrl(chOrName);},
     isSupportedChannelCode:function(code){var s=String(code||"");return s.indexOf("ch-")===0||s.indexOf("arg-")===0||s.indexOf("dep-")===0||s.indexOf("yt-")===0||s.indexOf("evt-")===0;}
