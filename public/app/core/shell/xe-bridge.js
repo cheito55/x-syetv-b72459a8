@@ -699,7 +699,7 @@
           agendaUrl: it.agendaUrl || '',
           isAgendaStream: Boolean(it.isAgendaStream || it.agendaUrl),
           quality: it.uhd ? '1080p' : 'HD',
-          kind: it.embedUrl ? 'youtube' : 'hls',
+          kind: it.kind || (it.embedUrl ? ((it.isYoutube || /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(it.embedUrl)) ? 'youtube' : 'embed') : 'hls'),
           health: 'healthy',
           country: it.country || 'LATAM',
           language: it.language || 'es',
@@ -732,8 +732,8 @@
       var bh = b.health === 'failed' ? 0 : 1;
       if (ah !== bh) return bh - ah;
       if (a.isAgendaStream && b.isAgendaStream) return (Number(a.index) || 0) - (Number(b.index) || 0);
-      var ap = (a.kind === 'youtube' || a.embedUrl) ? 2 : (a.isXuperPortal ? 1 : 0);
-      var bp = (b.kind === 'youtube' || b.embedUrl) ? 2 : (b.isXuperPortal ? 1 : 0);
+      var ap = a.kind === 'youtube' ? 2 : ((a.kind === 'embed' && !a.isXuperPortal) ? 1 : (a.isXuperPortal ? 1 : 0));
+      var bp = b.kind === 'youtube' ? 2 : ((b.kind === 'embed' && !b.isXuperPortal) ? 1 : (b.isXuperPortal ? 1 : 0));
       if (ap !== bp) return bp - ap;
       var al = (a.language || 'es') === 'es' ? 1 : 0;
       var bl = (b.language || 'es') === 'es' ? 1 : 0;
@@ -824,6 +824,7 @@
       if (/\b(el tres|canal 3|lt83)\b/.test(s)) return 'eltresrosario';
       if (/\bsomos\b/.test(s)) return 'somosrosario';
     }
+    if (/^(?:el\s*tres(?:\s*tv)?|canal\s*3\s*rosario)$/.test(rawLow) || s === 'el tres') return 'eltresrosario';
     if (/^(?:el\s*trece|eltrece|canal\s*13)$/.test(s) || /\beltrece\b|\bel trece\b/.test(rawLow)) return 'eltrece';
     if (/^(?:telefe|canal\s*11)$/.test(s)) return 'telefe';
     if (/^(?:america(?:\s*2)?|america\s*tv)$/.test(s)) return 'americatv';
@@ -1061,7 +1062,7 @@
             url: ch.streamUrl || ch.url || '',
             embedUrl: ch.embedUrl || '',
             quality: ch.uhd ? '1080p' : 'HD',
-            kind: ch.embedUrl ? 'youtube' : 'hls',
+            kind: ch.kind || (ch.embedUrl ? ((ch.isYoutube || /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(ch.embedUrl)) ? 'youtube' : 'embed') : 'hls'),
             health: 'healthy',
             country: entry.country,
             language: entry.language
@@ -1104,7 +1105,7 @@
           url: ch.streamUrl || ch.url || '',
           embedUrl: ch.embedUrl || '',
           quality: ch.uhd ? '1080p' : 'HD',
-          kind: ch.embedUrl ? 'youtube' : 'hls',
+          kind: ch.kind || (ch.embedUrl ? ((ch.isYoutube || /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(ch.embedUrl)) ? 'youtube' : 'embed') : 'hls'),
           health: 'healthy',
           country: ch.country || info.country,
           language: ch.language || info.language
@@ -1112,12 +1113,14 @@
       }
       entry.sources = dedupSourcesList(entry.sources);
       entry.sourceCount = entry.sources.length;
-      if (ch.embedUrl && !entry.embedUrl) {
+      var chIsRealYt = Boolean(ch.isYoutube || ch.kind === 'youtube' || (ch.embedUrl && /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(ch.embedUrl) && !/\/embed\/live_stream\?channel=/i.test(ch.embedUrl)));
+      if (ch.embedUrl && chIsRealYt && !entry.embedUrl) {
         entry.embedUrl = ch.embedUrl;
         entry.isYoutube = true;
       }
-      if (entry.sources.length && entry.sources[0] && (entry.sources[0].kind === 'youtube' || entry.sources[0].embedUrl) && entry.sources[0].embedUrl) {
-        entry.embedUrl = entry.sources[0].embedUrl;
+      var topS0 = entry.sources.length && entry.sources[0];
+      if (topS0 && topS0.kind === 'youtube' && topS0.embedUrl) {
+        entry.embedUrl = topS0.embedUrl;
         entry.isYoutube = true;
       }
     }
@@ -1186,10 +1189,16 @@
     var t = String(u || '').trim();
     if (!t) return t;
     if (!/^https?:\/\//i.test(t)) t = 'https://cdn.cvattv.com.ar/live/' + t.replace(/^\/+/, '');
-    if (t.indexOf('SA_Live_dash_cenc') === -1) {
-      t = t.replace('SA_Live_dash_enc_C', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc_U', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc', 'SA_Live_dash_cenc');
-    }
     return t;
+  }
+  function flowAlternateDashUrl(u) {
+    var t = flowNormalizeDashUrl(u);
+    if (!t || !/cvattv\.com\.ar/i.test(t)) return '';
+    if (/SA_Live_dash_enc_C/i.test(t)) return t.replace(/SA_Live_dash_enc_C/i, 'SA_Live_dash_cenc');
+    if (/SA_Live_dash_enc_U/i.test(t)) return t.replace(/SA_Live_dash_enc_U/i, 'SA_Live_dash_cenc');
+    if (/SA_Live_dash_enc/i.test(t)) return t.replace(/SA_Live_dash_enc/i, 'SA_Live_dash_cenc');
+    if (/SA_Live_dash_cenc/i.test(t)) return t.replace(/SA_Live_dash_cenc/i, 'SA_Live_dash_enc_C');
+    return '';
   }
   // === v131: FlowToken DIRECTO desde la TV (IP argentina, sin Worker/Render) ===
   var FLOW_DIRECT_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36';
@@ -1354,9 +1363,17 @@
     return pelisCanalesPromise;
   }
   function pelisNormKey(x) {
-    return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, ' ').replace(/\b(hd|fhd|sd|tv|en vivo|live)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(x || '').replace(/\u24bc/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ').replace(/\b(hd|fhd|uhd|4k|sd|tv|en vivo|live|panregional|sur|latin america|latinoamerica|24 7|g)\b/g, ' ').replace(/\s+/g, ' ').trim();
   }
+  var PELIS_SLUG_ALIASES = {
+    eltresrosario: ['eltres', 'el-tres', 'el-tres-rosario'],
+    eltres: ['eltres', 'el-tres', 'el-tres-rosario'],
+    tvpublica: ['tv-publica', 'tvp', 'canal-7'],
+    elgourmet: ['el-gourmet', 'el-gourmet-panregional'],
+    santafecanal: ['rts-santa-fe', 'santa-fe-canal', '5r-tv'],
+    pakapaka: ['pakapaka', 'paka-paka']
+  };
   function pelisClearKeysFrom(item) {
     if (!item) return null;
     /* v137: el Worker serializa las claves PelisJuanita como
@@ -1390,11 +1407,26 @@
     var wantSlug = String((params && (params.slug || params.channelSlug)) || (meta && (meta.slug || meta.channelSlug)) || '').toLowerCase();
     var wantCode = String((params && params.channelCode) || (meta && meta.channelCode) || '').toLowerCase();
     if (!wantSlug && wantCode) wantSlug = wantCode.replace(/^(arg|dep|ch|yt)-/i, '');
+    var wantKey = canonicalLiveKey((params && params.name) || (meta && meta.name) || '');
+    var slugCandidates = [];
+    if (wantSlug) slugCandidates.push(wantSlug, wantSlug.replace(/-/g, ''));
+    if (wantKey && PELIS_SLUG_ALIASES[wantKey]) {
+      for (var ai = 0; ai < PELIS_SLUG_ALIASES[wantKey].length; ai++) {
+        var al = PELIS_SLUG_ALIASES[wantKey][ai];
+        slugCandidates.push(al, al.replace(/-/g, ''));
+      }
+    }
     return pelisLoadCanales(false).then(function (list) {
       for (var i = 0; i < list.length; i++) {
         var c = list[i] || {};
-        if (wantSlug && String(c.slug || '').toLowerCase() === wantSlug) return c;
-        if (wantCode && (String(c.slug || '').toLowerCase() === wantCode || String(c.codigo || '').toLowerCase() === wantCode || String(c.id || '').toLowerCase() === wantCode)) return c;
+        var cSlug = String(c.slug || '').toLowerCase();
+        var cSlugFlat = cSlug.replace(/-/g, '');
+        if (cSlug && slugCandidates.length) {
+          for (var si = 0; si < slugCandidates.length; si++) {
+            if (cSlug === slugCandidates[si] || cSlugFlat === slugCandidates[si]) return c;
+          }
+        }
+        if (wantCode && (cSlug === wantCode || String(c.codigo || '').toLowerCase() === wantCode || String(c.id || '').toLowerCase() === wantCode)) return c;
       }
       if (wantName) {
         for (var j = 0; j < list.length; j++) {
@@ -1418,35 +1450,64 @@
   }
   // Resuelve un canal PelisJuanita: en APK con ExoPlayer pasa directo (Java sigue tok_ sin CORS);
   // en WebApp (Shaka) intenta tokenizar desde el navegador y sino devuelve norm para probar directo / fallback.
+  function pelisFixProtoUrl(u) {
+    var s = String(u || '').trim();
+    if (!s) return '';
+    if (s.indexOf('//') === 0) s = 'https:' + s;
+    return s.replace(/^http:\/\/((?:www\.)?pelisjuanita\.com\/)/i, 'https://$1');
+  }
+  function pelisLooksHtmlEmbedUrl(u) {
+    var s = String(u || '').trim();
+    if (!s) return false;
+    if (/\.m3u8(?:$|[?#])/i.test(s) || /\.mpd(?:$|[?#])/i.test(s)) return false;
+    return /\.(?:php|html?)(?:$|[?#])/i.test(s) || /pelisjuanita\.com\/|pinkfruti\.sbs\/|bestleague\.day\/|tvf90\.com\/|tv-90\.com\/|msvhub\.sbs\/|mdstrm\.com\/embed/i.test(s);
+  }
+  function pelisIsExtractableEmbed(u) {
+    return /(?:pelisjuanita\.com\/|pinkfruti\.sbs\/|bestleague\.day\/|tvf90\.com\/|tv-90\.com\/|msvhub\.sbs\/|youtube\.com\/embed\/live_stream\?channel=)/i.test(String(u || ''));
+  }
   function pelisResolveFromItem(c, opts) {
     if (!c) return Promise.resolve(null);
-    var dash = String(c.dash || c.mpd || c.urlDash || '').trim();
-    var hls = String(c.m3u8 || c.hls || c.url || '').trim();
-    if (dash && /\.mpd/i.test(dash)) {
+    opts = opts || {};
+    var dash = pelisFixProtoUrl(c.dash || c.mpd || c.urlDash || '');
+    var rawHls = pelisFixProtoUrl(c.m3u8 || c.hls || c.url || '');
+    var emb = pelisFixProtoUrl(c.embed || c.embedUrl || '');
+    if (rawHls && pelisLooksHtmlEmbedUrl(rawHls)) {
+      if (!emb) emb = rawHls;
+      rawHls = '';
+    }
+    var hls = (rawHls && (/\.m3u8/i.test(rawHls) || (/^https?:\/\//i.test(rawHls) && !/\.mpd(?:$|[?#])/i.test(rawHls) && !pelisLooksHtmlEmbedUrl(rawHls)))) ? rawHls : '';
+    var hasValidDash = Boolean(dash && (/\.mpd/i.test(dash) || /cvattv\.com\.ar/i.test(dash)));
+    var preferDash = opts.preferKind === 'dash';
+    var preferHls = opts.preferKind === 'hls';
+    if (hls && (!hasValidDash || preferHls || !preferDash)) {
+      return Promise.resolve({ url: hls, proxyPath: hls, directUrl: hls, isDash: false, isHls: true, drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' });
+    }
+    if (hasValidDash && !preferHls) {
       var norm = flowNormalizeDashUrl(dash);
+      var altDash = flowAlternateDashUrl(norm);
       var ckMap = pelisClearKeysFrom(c);
-      if (opts && opts.skipTokenize) {
-        return Promise.resolve({ url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' });
+      if (opts.skipTokenize) {
+        return Promise.resolve({ url: norm, proxyPath: norm, directUrl: norm, fallbackDashUrl: altDash, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' });
       }
       return flowTokenizeDirect(norm).then(function (ft) {
         if (ft && ft.flowTokenized && ft.url) {
-          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
+          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, fallbackDashUrl: altDash, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
         }
-        return { url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
+        return { url: norm, proxyPath: norm, directUrl: norm, fallbackDashUrl: altDash, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
       });
     }
-    if (hls && /\.m3u8/i.test(hls)) {
-      return Promise.resolve({ url: hls, proxyPath: hls, directUrl: hls, isDash: false, isHls: true, drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' });
-    }
-    var emb = String(c.embed || c.embedUrl || '').trim();
     if (emb) {
-      if (emb.indexOf('//') === 0) emb = 'https:' + emb;
-      return Promise.resolve({ url: emb, proxyPath: emb, directUrl: emb, embedUrl: emb, isDash: false, isHls: false, isYoutube: /youtube/i.test(emb), drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' });
+      if (pelisIsExtractableEmbed(emb)) {
+        /* Dejar que el Worker extraiga ytplayer.html / pinkfruti / bestleague / tvf90 / golden.php */
+        return Promise.resolve(null);
+      }
+      var isYtEmb = /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(emb);
+      return Promise.resolve({ url: emb, proxyPath: emb, directUrl: emb, embedUrl: emb, kind: isYtEmb ? 'youtube' : 'embed', isDash: false, isHls: false, isYoutube: isYtEmb, drmScheme: '', drmLicenseUri: '', clearKeys: null, referer: '', origin: '', userAgent: '', flowTokenized: false, name: c.nombre || c.name || '' });
     }
     return Promise.resolve(null);
   }
   function pelisResolveDirect(params, meta) {
-    var skipTokenize = false; /* v145 web-only: nunca saltear tokenizacion web por ExoPlayer */
+    var skipTokenize = !!(w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && !w.__xeWebOnlyLive);
     var hasIdx = (params && params.sourceIndex !== undefined && params.sourceIndex !== null && params.sourceIndex !== '');
     var chosen = null;
     try {
@@ -1461,6 +1522,9 @@
       }
     } catch (_) {}
     if (chosen) {
+      if (chosen.agendaUrl || chosen.kind === 'youtube' || chosen.kind === 'embed' || chosen.isXuperPortal) {
+        return Promise.resolve(null);
+      }
       var item0 = {
         dash: String(chosen.dash || chosen.mpd || chosen.urlDash || chosen.url || chosen.streamUrl || '').trim(),
         m3u8: String(chosen.m3u8 || chosen.hls || ''),
@@ -1474,14 +1538,20 @@
       };
       var chosenUrl = item0.dash || item0.m3u8 || item0.embed;
       var isPelisDash = /cvattv\.com\.ar/i.test(chosenUrl) || /\.mpd(?:$|[?#])/i.test(chosenUrl);
-      if (chosenUrl && isPelisDash) return pelisResolveFromItem(item0, { skipTokenize: skipTokenize });
-      if (chosenUrl && item0.embed && !chosen.agendaUrl && chosen.kind !== 'youtube') return pelisResolveFromItem(item0, { skipTokenize: skipTokenize });
+      if (chosenUrl && isPelisDash) return pelisResolveFromItem(item0, { skipTokenize: skipTokenize, preferKind: 'dash' });
+      if (chosenUrl && item0.embed && !chosen.agendaUrl) return pelisResolveFromItem(item0, { skipTokenize: skipTokenize });
       if (chosenUrl && /\.m3u8/i.test(chosenUrl) && /pelisjuanita/i.test(String(chosen.providerLabel || chosen.provider || chosen.label || ''))) {
-        return pelisResolveFromItem({ m3u8: chosenUrl, nombre: item0.nombre }, { skipTokenize: skipTokenize });
+        return pelisResolveFromItem({ m3u8: chosenUrl, nombre: item0.nombre }, { skipTokenize: skipTokenize, preferKind: 'hls' });
       }
-      // Si la fuente elegida explícitamente o en failover NO es DASH Pelis/cvattv (ej. YouTube, Portal, agenda, HLS abierto),
+      if (!chosenUrl && /pelisjuanita/i.test(String(chosen.provider || chosen.providerLabel || chosen.label || ''))) {
+        var prefK = (chosen.kind === 'dash' || chosen.isDash || chosen.drmScheme === 'clearkey') ? 'dash' : ((chosen.kind === 'hls' || chosen.isHls) ? 'hls' : '');
+        return pelisFindChannel(params, meta).then(function (c) {
+          return c ? pelisResolveFromItem(c, { skipTokenize: skipTokenize, preferKind: prefK }) : null;
+        });
+      }
+      // Si la fuente elegida explícitamente o en failover NO es PelisJuanita (ej. YouTube, Portal, agenda, HLS externo),
       // devolver null para que la resuelva XeArgentinaLive / el flujo normal sin secuestrarla por nombre.
-      if (hasIdx || (params && params._isFailoverRetry) || chosen.agendaUrl || chosen.kind === 'youtube' || chosen.isXuperPortal) {
+      if (hasIdx || (params && params._isFailoverRetry)) {
         return Promise.resolve(null);
       }
     }
@@ -1528,7 +1598,9 @@
     if (params && params.forceRefresh === true) return true;
     if ((params && params.agendaUrl) || (chosenSrc && chosenSrc.agendaUrl) || (!hasExplicitSrcIdx && ((earlyMeta && earlyMeta.agendaUrl) || (topMetaSrc && topMetaSrc.agendaUrl)))) return true;
     if (/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(u) && /\/embed\/live_stream\?channel=/i.test(u)) return true;
-    if ((params && params.pelisPageUrl) || (chosenSrc && chosenSrc.pelisPageUrl) || /pelisjuanita\.com\/tv\//i.test(u)) return true;
+    if (chosenSrc && (chosenSrc.kind === 'embed' || chosenSrc.kind === 'page')) return true;
+    if (!hasExplicitSrcIdx && topMetaSrc && (topMetaSrc.kind === 'embed' || topMetaSrc.kind === 'page')) return true;
+    if ((params && params.pelisPageUrl) || (chosenSrc && chosenSrc.pelisPageUrl) || /pelisjuanita\.com\/|pinkfruti\.sbs|bestleague\.day|tvf90\.com|tv-90\.com|msvhub\.sbs/i.test(u)) return true;
     if (!hasExplicitSrcIdx && ((earlyMeta && earlyMeta.pelisPageUrl) || (topMetaSrc && topMetaSrc.pelisPageUrl))) return true;
     if (/cvattv\.com\.ar/i.test(u) || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(u)) return false; /* v134: directo en repo */
     if (chosenSrc && (chosenSrc.kind === 'dash' || chosenSrc.isDash || chosenSrc.drmScheme)) return true;
@@ -1565,25 +1637,31 @@
       ? resolvedMeta.userAgent
       : ((params && params.userAgent) || meta.userAgent || '');
     var embedUrl = (resolvedMeta && resolvedMeta.embedUrl) || (params && params.embedUrl) || '';
-    var isYoutube = Boolean((resolvedMeta && (resolvedMeta.isYoutube || resolvedMeta.kind === 'youtube')) || (params && params.isYoutube) || (embedUrl && /youtube\.com\/embed/i.test(embedUrl)));
+    var resKind = String((resolvedMeta && resolvedMeta.kind) || '').toLowerCase();
+    var isYoutube = Boolean((resolvedMeta && (resolvedMeta.isYoutube || resKind === 'youtube')) || (params && params.isYoutube) || (embedUrl && /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(embedUrl) && !/\/embed\/live_stream\?channel=/i.test(embedUrl)));
+    var isEmbedFrame = !isYoutube && (resKind === 'embed' || resKind === 'page');
     var cleanUrl = String(directStream || embedUrl || '');
     var mUnwrap = /^https:\/\/[^\/]+\.workers\.dev\/(https?:\/\/.+)$/i.exec(cleanUrl);
     if (mUnwrap) cleanUrl = mUnwrap[1];
     var sniffUrl = unwrapWorkerAndRelayUrl(cleanUrl);
-    var isHlsHint = !isYoutube && (/\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(sniffUrl));
-    var isDashHint = !isYoutube && /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(sniffUrl);
+    var isHlsHint = !isYoutube && !isEmbedFrame && (/\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(sniffUrl));
+    var isDashHint = !isYoutube && !isEmbedFrame && /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(sniffUrl);
     var metaWantsHls = !!(resolvedMeta && resolvedMeta.isHls === true);
-    var isDash = !isYoutube && ((resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
+    var isDash = !isYoutube && !isEmbedFrame && ((resolvedMeta && typeof resolvedMeta.isDash === 'boolean')
       ? resolvedMeta.isDash
       : (!isHlsHint && !metaWantsHls && (isDashHint || Boolean(scheme))));
-    var isHls = !isYoutube && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(sniffUrl)));
+    var isHls = !isYoutube && !isEmbedFrame && !isDash && (isHlsHint || (resolvedMeta && typeof resolvedMeta.isHls === 'boolean' ? resolvedMeta.isHls : !/\.(?:mp4|ts)(?:$|[?#])/i.test(sniffUrl)));
     return {
       returnValue: true,
       url: cleanUrl,
       proxyPath: cleanUrl,
       directUrl: (resolvedMeta && resolvedMeta.directUrl) || '',
+      fallbackDashUrl: (resolvedMeta && resolvedMeta.fallbackDashUrl) || '',
       flowTokenized: Boolean(resolvedMeta && resolvedMeta.flowTokenized),
-      embedUrl: embedUrl,
+      kind: resKind || (isYoutube ? 'youtube' : (isDash ? 'dash' : (isHls ? 'hls' : (isEmbedFrame ? 'embed' : '')))),
+      frameBlocked: Boolean(resolvedMeta && resolvedMeta.frameBlocked),
+      corsAllowed: Boolean(resolvedMeta && resolvedMeta.corsAllowed),
+      embedUrl: embedUrl || (isEmbedFrame ? cleanUrl : ''),
       isYoutube: isYoutube,
       isHls: isHls,
       isDash: isDash,
@@ -1603,7 +1681,8 @@
       ? unwrappedPlayUrl
       : ((directRes.directUrl && flowIsCvattvDash(directRes.directUrl)) ? directRes.directUrl : playUrl);
     var normClearKeys = directRes.clearKeys || pelisClearKeysFrom({ clearKeys: directRes.clearKeys, drmLicenseUri: directRes.drmLicenseUri });
-    if (false && !directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && exoTargetUrl) { /* v145 web-only live */
+    var isFrameResult = Boolean(directRes.isYoutube || directRes.kind === 'embed' || directRes.kind === 'page');
+    if (!w.__xeWebOnlyLive && !isFrameResult && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && exoTargetUrl) {
       w.XeExoPlayer.startLiveDirect({
         url: exoTargetUrl,
         title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
@@ -1635,7 +1714,7 @@
         userAgent: directRes.userAgent
       });
     }
-    if (!directRes.isYoutube && w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available() && !directRes.isDash && !directRes.drmScheme) {
+    if (!isFrameResult && w.CactusAVPlay && w.CactusAVPlay.available && w.CactusAVPlay.available() && !directRes.isDash && !directRes.drmScheme) {
       var avUrl = playUrl;
       if ((directRes.referer || directRes.origin || directRes.userAgent) && w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function') {
         var relayBase = (typeof w.XuperRelay.relayBase === 'function') ? w.XuperRelay.relayBase() : '';
@@ -1730,7 +1809,7 @@
            cuando pelisResolveDirect RECHAZA (canales_json.php devuelve HTML de
            Cloudflare, error de red o timeout). Antes el .catch cortaba con
            "Canal no disponible" sin intentar el Worker. */
-        var isNativeExo = false; /* v145 web-only live: Shaka web siempre */
+        var isNativeExo = !!(w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && !w.__xeWebOnlyLive);
         var deliverPelisDirect = function (pr) {
           var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
           if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }

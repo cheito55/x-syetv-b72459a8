@@ -625,6 +625,9 @@
     ch.isDash = Boolean(res.isDash);
     ch.isHls = Boolean(res.isHls);
     ch.directUrl = res.directUrl !== undefined ? (res.directUrl || "") : "";
+    ch.fallbackDashUrl = res.fallbackDashUrl !== undefined ? (res.fallbackDashUrl || "") : "";
+    if (res.kind !== undefined) ch.kind = res.kind || "";
+    if (res.frameBlocked !== undefined) ch.frameBlocked = Boolean(res.frameBlocked);
     ch.flowTokenized = Boolean(res.flowTokenized);
     if (res.embedUrl !== undefined) ch.embedUrl = res.embedUrl || "";
     if (res.isYoutube !== undefined) ch.isYoutube = Boolean(res.isYoutube);
@@ -640,7 +643,14 @@
     if (!isFullscreenPlayerActive()) {
       var liveMain = d.querySelector("#screen-home .live-main");
       var liveVideo = liveMain && liveMain.querySelector("video.live-preview-video");
-      if (res.isYoutube && w.XeYouTube && typeof w.XeYouTube.show === "function" && liveMain && liveVideo) {
+      var wantsEmbedFrame = Boolean(res.isYoutube || ((res.kind === "embed" || res.kind === "page") && !res.isHls && !res.isDash));
+      if (wantsEmbedFrame && w.XeYouTube && typeof w.XeYouTube.show === "function" && liveMain && liveVideo) {
+        if (res.frameBlocked) {
+          liveMain.classList.remove("is-preview-loading", "is-preview-playing");
+          var stBlk = liveMain.querySelector(".live-preview-status");
+          if (stBlk) stBlk.textContent = "Esta señal solo permite reproducción en pelisjuanita.com o APK";
+          return;
+        }
         if (typeof w.__xePauseInlineLive === "function") w.__xePauseInlineLive(true);
         var ytCh = {
           name: ch.name || "YouTube Live",
@@ -662,7 +672,8 @@
     }
     var stage = d.getElementById("player-stage") || d.getElementById("screen-player");
     var pVideo = d.getElementById("player-video");
-    if (res.isYoutube && w.XeYouTube && typeof w.XeYouTube.show === "function") {
+    var wantsEmbedFull = Boolean(res.isYoutube || ((res.kind === "embed" || res.kind === "page") && !res.isHls && !res.isDash));
+    if (wantsEmbedFull && w.XeYouTube && typeof w.XeYouTube.show === "function") {
       w.XeYouTube.show(stage, pVideo, {
         name: ch.name || "YouTube Live",
         embedUrl: res.embedUrl || playUrl,
@@ -698,9 +709,12 @@
       chosen && (
         chosen.pelisPageUrl ||
         /cvattv\.com\.ar/i.test(chosenUrl) ||
+        chosen.kind === "embed" ||
+        chosen.kind === "page" ||
         chosen.kind === "dash" ||
         chosen.isDash ||
         chosen.drmScheme ||
+        /pelisjuanita\.com\/|pinkfruti\.sbs|bestleague\.day|tvf90\.com|tv-90\.com|msvhub\.sbs/i.test(chosenUrl) ||
         /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(chosenUrl) ||
         /^http:\/\//i.test(chosenUrl) ||
         /\/embed\/live_stream\?channel=/i.test(chosenUrl)
@@ -711,7 +725,8 @@
         url: chosen.url || chosen.streamUrl || chosen.embedUrl,
         proxyPath: chosen.url || chosen.streamUrl || chosen.embedUrl,
         embedUrl: chosen.embedUrl || "",
-        isYoutube: chosen.kind === "youtube" || Boolean(chosen.embedUrl),
+        kind: chosen.kind || "",
+        isYoutube: chosen.kind === "youtube",
         forceReload: true,
         isDash: Boolean(chosen.isDash),
         isHls: Boolean(chosen.isHls),
