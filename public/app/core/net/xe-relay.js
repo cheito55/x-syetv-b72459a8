@@ -71,6 +71,7 @@
   function isStreamHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
     if (!h) return false;
+    if (h === "cvattv.com.ar" || /\.cvattv\.com\.ar$/i.test(h)) return false;
     if (_blockedStreamHosts[h]) return true;
     var map = readBlockedStore("xuper.stream_blocked_hosts");
     if (map && map[h] && (Date.now() - Number(map[h])) < BLOCK_TTL_MS) {
@@ -82,6 +83,7 @@
   function markStreamHostBlocked(rawUrl) {
     var h = extractHost(rawUrl);
     if (!h) return;
+    if (h === "cvattv.com.ar" || /\.cvattv\.com\.ar$/i.test(h)) return;
     _blockedStreamHosts[h] = true;
     var map = readBlockedStore("xuper.stream_blocked_hosts") || {};
     var now = Date.now(), cleaned = {}, k;
