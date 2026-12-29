@@ -26,6 +26,10 @@
     return /(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(String(url || ""));
   }
 
+  function needsUnsandboxedFrame(url) {
+    return /(?:tvf90\.com|tv-90\.com|msvhub\.sbs|pinkfruti\.sbs|bestleague\.day|mdstrm\.com|streamtp|pelisjuanita\.com)/i.test(String(url || ""));
+  }
+
   function triggerRefresh(reason) {
     if (!activeHost || !activeCh) return;
     var key = String((activeCh.channelCode || activeCh.embedUrl || activeCh.name || "yt"));
@@ -69,6 +73,8 @@
   function embedSrc(ch) {
     var url = String((ch && ch.embedUrl) || "");
     if (!url) return "";
+    if (url.indexOf("//") === 0) url = "https:" + url;
+    url = url.replace(/^http:\/\/((?:www\.)?pelisjuanita\.com\/)/i, "https://$1");
     /* Solo YouTube entiende controls/enablejsapi/origin; otros visores incrustados (Agenda Deportiva) van tal cual. */
     if (!isYoutubeUrl(url)) return url;
     /* En TV no hay puntero: se ocultan los controles de YouTube (se maneja con el mando de la app). */
@@ -119,8 +125,8 @@
     fr.setAttribute("allowfullscreen", "");
     fr.setAttribute("tabindex", "-1");
     fr.setAttribute("frameborder", "0");
-    if (!isYt) {
-      /* Bloquea pop-ups/pop-unders publicitarios en embeds de Agenda Deportiva sin impedir el reproductor interno. */
+    if (!isYt && !needsUnsandboxedFrame(src)) {
+      /* Bloquea pop-ups/pop-unders publicitarios en embeds externos sin romper reproductores anti-sandbox. */
       fr.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-presentation");
     }
     /* la página usa referrer "no-referrer"; YouTube y embeds externos exigen referer */

@@ -21,7 +21,7 @@
   function canonicalKey(rawName){
     var rl=stripAcc(rawName).replace(/\|.*$/,"").replace(/\[[^\]]*\]/g,"").replace(/\([^)]*\)/g,"").trim();
     var s=rl.replace(/\b(hd|fhd|uhd|4k|sd|tv|en vivo|live|oficial|latino|panregional|argentina|ar)\b/g," ").replace(/\s+/g," ").trim();
-    if(/\brosario\b/.test(rl)){if(/\btelefe\b/.test(s))return"teleferosario";if(/\b(el tres|canal 3|lt83)\b/.test(s))return"eltresrosario";if(/\bsomos\b/.test(s))return"somosrosario";}
+    if(/\brosario\b/.test(rl)){if(/\btelefe\b/.test(s))return"teleferosario";if(/\b(el tres|canal 3|lt83)\b/.test(s))return"eltresrosario";if(/\bsomos\b/.test(s))return"somosrosario";}if(/^(?:el\s*tres(?:\s*tv)?|canal\s*3\s*rosario)$/.test(rl)||s==="el tres")return"eltresrosario";
     if(/^(?:el\s*trece|eltrece|canal\s*13)$/.test(s)||/\beltrece\b|\bel trece\b/.test(rl))return"eltrece";
     if(/^(?:telefe|canal\s*11)$/.test(s))return"telefe";
     if(/^(?:america(?:\s*2)?|america\s*tv)$/.test(s))return"americatv";
@@ -157,17 +157,40 @@
       x.send(null);
     }catch(e){cb(e,null)}
   }
-  function agendaTs(fecha,hora){
+  function agendaTs(fecha,hora,tz){
     var f=String(fecha||"").split("-"),h=String(hora||"00:00").split(":");
     if(f.length!==3)return 0;
+    if(tz){
+      var p=function(v){var n=Number(v)||0;return(n<10?"0":"")+n;};
+      var iso=f[0]+"-"+p(f[1])+"-"+p(f[2])+"T"+p(h[0])+":"+p(h[1])+":"+p((h[2]||"0").split(".")[0])+tz;
+      var parsed=Date.parse(iso);
+      if(!isNaN(parsed)&&parsed>0)return parsed;
+    }
     return new Date(Number(f[0]),Number(f[1])-1,Number(f[2]),Number(h[0]||0),Number(h[1]||0),Number((h[2]||"0").split(".")[0]||0)).getTime();
+  }
+  function decodePelisEmbedUrl(raw){
+    var u=String(raw||"").replace(/^\s+|\s+$/g,"");
+    if(!u)return "";
+    if(u.indexOf("/embed/")===0)u="https://pelisjuanita.com/tv"+u;
+    else if(u.indexOf("/")===0)u="https://pelisjuanita.com"+u;
+    else if(u.indexOf("http")!==0)u="https://pelisjuanita.com/tv/"+u;
+    var mr=/[?&]r=([^&#]+)/i.exec(u);
+    if(mr&&typeof atob==="function"){
+      try{
+        var b=mr[1].replace(/-/g,"+").replace(/_/g,"/");
+        while(b.length%4)b+="=";
+        var d=atob(b).replace(/^\s+|\s+$/g,"");
+        if(/^https?:\/\//i.test(d))return d;
+      }catch(_){}
+    }
+    return u;
   }
   function agendaFromPelis(data){
     var out=[],rows=(data&&Array.isArray(data.data))?data.data:[];
     for(var i=0;i<rows.length;i++){
       var a=(rows[i]&&rows[i].attributes)||rows[i]||{};
       var title=String(a.diary_description||"").replace(/\s+/g," ").trim();
-      var ts=agendaTs(a.date_diary,a.diary_hour); if(!title||!ts)continue;
+      var ts=agendaTs(a.date_diary,a.diary_hour,"-05:00"); if(!title||!ts)continue;
       var streams=[],seen={};
       function addStream(label,url,provider){
         if(!url||seen[url])return; seen[url]=1;
@@ -175,7 +198,7 @@
       }
       var embeds=(a.embeds&&a.embeds.data)||[];
       for(var j=0;j<embeds.length;j++){var ea=(embeds[j]&&embeds[j].attributes)||{};var ifr=String(ea.embed_iframe||"");
-        if(ifr)addStream(ea.embed_name,ifr.indexOf("http")===0?ifr:("https://pelisjuanita.com"+(ifr.indexOf("/")===0?ifr:"/"+ifr)),"pelisjuanita");}
+        if(ifr)addStream(ea.embed_name,decodePelisEmbedUrl(ifr),"pelisjuanita");}
       var chans=(a.channels&&a.channels.data)||[];
       for(var k=0;k<chans.length;k++){var ca=(chans[k]&&chans[k].attributes)||{};
         addStream(ca.channel_name||ca.name,ca.channel_url||ca.url||ca.stream_url||ca.m3u8||ca.dash,"pelisjuanita");}
@@ -227,9 +250,22 @@
   }
   function loadSportsEvents(cb,forceRefresh){
     if(!forceRefresh&&sportsEventsCache.length&&(Date.now()-sportsLoadedTs)<SPORTS_TTL_MS)return cb(null,sportsEventsCache.slice());
+    var base=relayBase();
+    var isWebOrigin=!!(w.location&&/^https?:$/i.test(String(w.location.protocol||"")));
+    if(base&&isWebOrigin){
+      return httpJson("GET",base+"/live/sports-events"+(forceRefresh?"?refresh=1":""),null,function(err,data){
+        if(!err&&data&&data.ok&&Array.isArray(data.events)&&data.events.length){
+          sportsEventsCache=data.events;sportsLoadedTs=Date.now();return cb(null,sportsEventsCache.slice());
+        }
+        loadSportsEventsDirect(function(dErr,dEvents){
+          if(!dErr&&dEvents&&dEvents.length)return cb(null,dEvents.slice());
+          cb(err||dErr||new Error("Agenda no disponible"),sportsEventsCache.slice());
+        });
+      });
+    }
     loadSportsEventsDirect(function(dErr,dEvents){
       if(!dErr&&dEvents&&dEvents.length)return cb(null,dEvents.slice());
-      var base=relayBase();if(!base)return cb(dErr||new Error("Agenda no disponible"),sportsEventsCache.slice());
+      if(!base)return cb(dErr||new Error("Agenda no disponible"),sportsEventsCache.slice());
       httpJson("GET",base+"/live/sports-events"+(forceRefresh?"?refresh=1":""),null,function(err,data){
         if(err||!data||!data.ok||!Array.isArray(data.events))return cb(err||dErr||new Error("Agenda no disponible"),sportsEventsCache.slice());
         sportsEventsCache=data.events;sportsLoadedTs=Date.now();cb(null,sportsEventsCache.slice());
