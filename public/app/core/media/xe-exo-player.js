@@ -801,7 +801,11 @@
     }
 
     // 2) Respaldo Live directo / inline -> XuperRelay (si el CDN bloquea IP directa)
-    if ((state.mode === 'live-direct' || state.mode === 'inline-live') && !state.usedFallback && b &&
+    /* v141: una URL tok_ de cvattv esta atada a la IP que la tokenizo (la TV).
+       Reintentar via relay cambia la IP -> 403 seguro. En ese caso se salta
+       directo al fallback web (paso 4 mas abajo) en vez de proxiar. */
+    var xeTokCvattv = /\/tok_/i.test(String(state.rawUrl || '')) && /cvattv\.com\.ar/i.test(String(state.rawUrl || ''));
+    if (!xeTokCvattv && (state.mode === 'live-direct' || state.mode === 'inline-live') && !state.usedFallback && b &&
         w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function' &&
         typeof w.XuperRelay.relayBase === 'function' && w.XuperRelay.relayBase()) {
       var relayUrl = w.XuperRelay.streamUrl({
