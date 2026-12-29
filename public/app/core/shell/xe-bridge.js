@@ -1212,7 +1212,7 @@
         try {
           if (typeof AbortController !== 'undefined') {
             ctrl = new AbortController();
-            timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000);
+            timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 3000);
           }
         } catch (_) {}
         function doFetch(mode, isRetry) {
@@ -1228,7 +1228,7 @@
                Location y r.url. Reintentar siguiendo y leyendo r.url. */
             if (!isRetry && (rtype === 'opaqueredirect' || (!loc && r.status === 0))) {
               try { if (timer) clearTimeout(timer); } catch (_) {}
-              timer = setTimeout(function () { try { ctrl && ctrl.abort(); } catch (_) {} }, 6000);
+              timer = setTimeout(function () { try { ctrl && ctrl.abort(); } catch (_) {} }, 3000);
               doFetch('follow', true);
               return;
             }
@@ -1253,7 +1253,7 @@
     }
     var current = start;
     var hops = 0;
-    var deadline = Date.now() + 6000;
+    var deadline = Date.now() + 3500;
     function step() {
       if (Date.now() > deadline) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: flowHasTok(current) });
       if (flowHasTok(current)) {
@@ -1285,7 +1285,7 @@
       try {
         var xhr = new XMLHttpRequest();
         xhr.open('GET', url, true);
-        xhr.timeout = 12000;
+        xhr.timeout = 6500;
         xhr.setRequestHeader('Accept', 'application/json, text/plain, */*');
         xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
@@ -1358,24 +1358,39 @@
         for (var j = 0; j < list.length; j++) {
           var cj = list[j] || {};
           var n = pelisNormKey(cj.nombre || cj.name || '');
-          if (n && (n === wantName || wantName.indexOf(n) !== -1 || n.indexOf(wantName) !== -1)) return cj;
+          if (n && n === wantName) return cj;
+        }
+        var wantDigits = wantName.replace(/[^0-9]/g, '');
+        for (var k = 0; k < list.length; k++) {
+          var ck = list[k] || {};
+          var nk = pelisNormKey(ck.nombre || ck.name || '');
+          if (!nk) continue;
+          if (nk.replace(/[^0-9]/g, '') !== wantDigits) continue;
+          if ((wantName.indexOf(nk) !== -1 || nk.indexOf(wantName) !== -1) && Math.abs(nk.length - wantName.length) <= 6) {
+            return ck;
+          }
         }
       }
       return null;
     });
   }
-  // Resuelve un canal PelisJuanita 100% en el navegador: catalogo -> dash/m3u8 -> tok_ -> ClearKey
-  function pelisResolveFromItem(c) {
+  // Resuelve un canal PelisJuanita: en APK con ExoPlayer pasa directo (Java sigue tok_ sin CORS);
+  // en WebApp (Shaka) intenta tokenizar desde el navegador y sino devuelve norm para probar directo / fallback.
+  function pelisResolveFromItem(c, opts) {
     if (!c) return Promise.resolve(null);
     var dash = String(c.dash || c.mpd || c.urlDash || '').trim();
     var hls = String(c.m3u8 || c.hls || c.url || '').trim();
     if (dash && /\.mpd/i.test(dash)) {
       var norm = flowNormalizeDashUrl(dash);
+      var ckMap = pelisClearKeysFrom(c);
+      if (opts && opts.skipTokenize) {
+        return Promise.resolve({ url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' });
+      }
       return flowTokenizeDirect(norm).then(function (ft) {
         if (ft && ft.flowTokenized && ft.url) {
-          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
+          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
         }
-        return { url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: pelisClearKeysFrom(c), referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
+        return { url: norm, proxyPath: norm, directUrl: norm, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
       });
     }
     if (hls && /\.m3u8/i.test(hls)) {
@@ -1389,10 +1404,11 @@
     return Promise.resolve(null);
   }
   function pelisResolveDirect(params, meta) {
-    // v136: si la fuente elegida ya trae dash/key/key2 (listado), resolver SIN buscar por nombre.
+    var skipTokenize = !!(w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available());
+    var hasIdx = (params && params.sourceIndex !== undefined && params.sourceIndex !== null && params.sourceIndex !== '');
     var chosen = null;
     try {
-      var idx = (params && params.sourceIndex !== undefined && params.sourceIndex !== null && params.sourceIndex !== '') ? Number(params.sourceIndex) : -1;
+      var idx = hasIdx ? Number(params.sourceIndex) : -1;
       var pools = [meta, params];
       for (var pi = 0; pi < pools.length && !chosen; pi++) {
         var pool = pools[pi] || {};
@@ -1409,22 +1425,25 @@
         embed: String(chosen.embed || chosen.embedUrl || ''),
         key: chosen.key || chosen.keyId || chosen.kid || '',
         key2: chosen.key2 || chosen.keyValue || chosen.k || '',
-        /* v137: preservar drmLicenseUri/clearKeys de la fuente del Worker */
         drmLicenseUri: chosen.drmLicenseUri || chosen.licenseUri || '',
         drmScheme: chosen.drmScheme || '',
         clearKeys: (chosen.clearKeys && typeof chosen.clearKeys === 'object') ? chosen.clearKeys : null,
         nombre: chosen.nombre || chosen.name || chosen.label || ''
       };
-      /* v137: el formato Worker trae la URL en chosen.url; ademas, si la fuente
-         elegida NO es DASH PelisJuanita/cvattv, no forzar esta ruta: devolver null
-         para que siga el flujo normal (Worker/Exo/Shaka) en vez de colgar. */
       var chosenUrl = item0.dash || item0.m3u8 || item0.embed;
       var isPelisDash = /cvattv\.com\.ar/i.test(chosenUrl) || /\.mpd(?:$|[?#])/i.test(chosenUrl);
-      if (chosenUrl && isPelisDash) return pelisResolveFromItem(item0);
-      if (chosenUrl && item0.embed) return pelisResolveFromItem(item0);
-      if (chosenUrl && /\.m3u8/i.test(chosenUrl) && /pelisjuanita/i.test(String(chosen.providerLabel || chosen.provider || chosen.label || ''))) return pelisResolveFromItem(item0);
+      if (chosenUrl && isPelisDash) return pelisResolveFromItem(item0, { skipTokenize: skipTokenize });
+      if (chosenUrl && item0.embed && !chosen.agendaUrl && chosen.kind !== 'youtube') return pelisResolveFromItem(item0, { skipTokenize: skipTokenize });
+      if (chosenUrl && /\.m3u8/i.test(chosenUrl) && /pelisjuanita/i.test(String(chosen.providerLabel || chosen.provider || chosen.label || ''))) {
+        return pelisResolveFromItem({ m3u8: chosenUrl, nombre: item0.nombre }, { skipTokenize: skipTokenize });
+      }
+      // Si la fuente elegida explícitamente o en failover NO es DASH Pelis/cvattv (ej. YouTube, Portal, agenda, HLS abierto),
+      // devolver null para que la resuelva XeArgentinaLive / el flujo normal sin secuestrarla por nombre.
+      if (hasIdx || (params && params._isFailoverRetry) || chosen.agendaUrl || chosen.kind === 'youtube' || chosen.isXuperPortal) {
+        return Promise.resolve(null);
+      }
     }
-    return pelisFindChannel(params, meta).then(function (c) { return c ? pelisResolveFromItem(c) : null; });
+    return pelisFindChannel(params, meta).then(function (c) { return c ? pelisResolveFromItem(c, { skipTokenize: skipTokenize }) : null; });
   }
 
   function flowResolvePlayUrl(data, metaPortal, params) {
@@ -1433,28 +1452,34 @@
     var cand = flowHasTok(raw) ? raw : (flowHasTok(direct) ? direct : (raw || direct));
     var isDash = !!((data && data.isDash) || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cand));
     if (!isDash || !flowIsCvattvDash(cand)) {
-      return Promise.resolve({ url: (data && data.url) || cand, origin: (data && data.origin) || '', referer: (data && data.referer) || '', flowTokenized: !!(data && data.flowTokenized) });
+      return Promise.resolve({ url: (data && data.url) || cand, directUrl: direct || cand, origin: (data && data.origin) || '', referer: (data && data.referer) || '', flowTokenized: !!(data && data.flowTokenized) });
     }
     if (flowHasTok(cand)) {
-      return Promise.resolve({ url: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.py', referer: (data && data.referer) || 'https://portal.app.flow.com.py/', flowTokenized: true });
+      return Promise.resolve({ url: cand, directUrl: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.py', referer: (data && data.referer) || 'https://portal.app.flow.com.py/', flowTokenized: true });
     }
     var normalized = flowNormalizeDashUrl(cand);
-    // v131: tokenizar DIRECTO desde la TV (IP argentina) siguiendo el redirect
-    // hasta /tok_..., como hace la APK. Si falla por CORS en navegador web,
-    // se respalda con la URL que mando el Worker.
+    if (w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+      return Promise.resolve({
+        url: normalized,
+        directUrl: normalized,
+        origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
+        referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
+        flowTokenized: false
+      });
+    }
     return flowTokenizeDirect(normalized).then(function (ft) {
       if (ft && ft.flowTokenized && ft.url) return ft;
-      var outUrl = ((data && data.url) && /^https:\/\/[^\/]+\.workers\.dev\//i.test(String(data.url))) ? data.url : normalized;
       return {
-        url: outUrl,
+        url: normalized,
+        directUrl: normalized,
         origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
         referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
         flowTokenized: false
       };
     }).catch(function () {
-      var outUrl2 = ((data && data.url) && /^https:\/\/[^\/]+\.workers\.dev\//i.test(String(data.url))) ? data.url : normalized;
       return {
-        url: outUrl2,
+        url: normalized,
+        directUrl: normalized,
         origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
         referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
         flowTokenized: false
@@ -1538,24 +1563,20 @@
 
   function deliverDirectLiveResult(directRes, params, meta, callback) {
     var playUrl = directRes.proxyPath || directRes.url || '';
-    /* v141: los DASH ClearKey de cvattv (PelisJuanita) van SIEMPRE al
-       reproductor web (Shaka). El host nativo ExoPlayer del APK no esta en
-       este repo y no se puede verificar que aplique el ClearKey recibido
-       por el puente; ademas cualquier reintento via relay cambia la IP y
-       el token tok_ (atado a la IP de la TV) muere con 403. Shaka ya tiene
-       drm.clearKeys probado en xe-controller.js. */
-    var xeIsCvattvClearKey = !!directRes && !!directRes.isDash &&
-      String(directRes.drmScheme || '').toLowerCase() === 'clearkey' &&
-      /cvattv\.com\.ar/i.test(String(playUrl || directRes.directUrl || ''));
-    if (!xeIsCvattvClearKey && !directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && playUrl) {
+    var unwrappedPlayUrl = unwrapWorkerAndRelayUrl(playUrl);
+    var exoTargetUrl = (unwrappedPlayUrl && flowIsCvattvDash(unwrappedPlayUrl))
+      ? unwrappedPlayUrl
+      : ((directRes.directUrl && flowIsCvattvDash(directRes.directUrl)) ? directRes.directUrl : playUrl);
+    var normClearKeys = directRes.clearKeys || pelisClearKeysFrom({ clearKeys: directRes.clearKeys, drmLicenseUri: directRes.drmLicenseUri });
+    if (!directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && exoTargetUrl) {
       w.XeExoPlayer.startLiveDirect({
-        url: playUrl,
+        url: exoTargetUrl,
         title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
         isHls: !!directRes.isHls,
         isDash: !!directRes.isDash,
         drmScheme: directRes.drmScheme || '',
         drmLicenseUri: directRes.drmLicenseUri || '',
-        clearKeys: directRes.clearKeys || null,
+        clearKeys: normClearKeys || null,
         referer: directRes.referer || '',
         origin: directRes.origin || '',
         userAgent: directRes.userAgent || ''
@@ -1573,7 +1594,7 @@
         isDash: directRes.isDash,
         drmScheme: directRes.drmScheme,
         drmLicenseUri: directRes.drmLicenseUri,
-        clearKeys: directRes.clearKeys,
+        clearKeys: normClearKeys || null,
         referer: directRes.referer,
         origin: directRes.origin,
         userAgent: directRes.userAgent
@@ -1674,19 +1695,42 @@
            cuando pelisResolveDirect RECHAZA (canales_json.php devuelve HTML de
            Cloudflare, error de red o timeout). Antes el .catch cortaba con
            "Canal no disponible" sin intentar el Worker. */
-        var pelisWorkerFallback = function () {
+        var isNativeExo = !!(w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available());
+        var deliverPelisDirect = function (pr) {
+          var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
+          if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }
+          if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, pBuilt);
+          return deliverDirectLiveResult(pBuilt, params, earlyMeta || chosenSrc, callback);
+        };
+        var pelisWorkerFallback = function (directFallbackItem) {
           if (!(w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function')) {
+            if (directFallbackItem && directFallbackItem.url) return deliverPelisDirect(directFallbackItem);
             return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
           }
           var workerTargetCode2 = (earlyMeta && isWorkerLiveChannel({}, earlyMeta) && earlyMeta.channelCode) || params.channelCode;
           var reqAgendaUrl2 = (chosenSrc && chosenSrc.agendaUrl) || (!hasExplicitSrcIdx && topMetaSrc && topMetaSrc.agendaUrl) || (params && params.agendaUrl) || (earlyMeta && earlyMeta.agendaUrl) || '';
           return w.XeArgentinaLive.resolve(workerTargetCode2, function (rErr2, rData2) {
             if (rErr2 || !rData2 || !(rData2.proxyPath || rData2.url)) {
+              if (directFallbackItem && directFallbackItem.url) return deliverPelisDirect(directFallbackItem);
               return callback(rErr2 || new Error('Canal no disponible'), { returnValue: false, errorText: String((rErr2 && rErr2.message) || 'Canal no disponible') });
             }
-            var built2 = buildDirectLiveResponse(rData2.proxyPath || rData2.url, params, rData2);
-            var merged2 = metaSrcs.length ? metaSrcs.slice() : (Array.isArray(rData2.sources) ? rData2.sources.slice() : []);
-            if (merged2.length) built2.sources = merged2;
+            var rawWorkerPlay = rData2.proxyPath || rData2.url;
+            // En navegador web, si el Worker devolvio /stream?url=https://cdn.cvattv... sin tok_,
+            // pasar la URL directa limpia para que Shaka intente directo primero en Argentina.
+            if (!isNativeExo && rData2.directUrl && flowIsCvattvDash(rData2.directUrl) && !rData2.flowTokenized && /\/stream\?/i.test(String(rawWorkerPlay))) {
+              rawWorkerPlay = rData2.directUrl;
+            }
+            var built2 = buildDirectLiveResponse(rawWorkerPlay, params, rData2);
+            var merged2 = Array.isArray(rData2.sources) && rData2.sources.length
+              ? rData2.sources.slice()
+              : (metaSrcs.length ? metaSrcs.slice() : []);
+            if (merged2.length) {
+              built2.sources = merged2;
+              if (earlyMeta && !reqAgendaUrl2) {
+                earlyMeta.sources = merged2.slice();
+                earlyMeta.sourceCount = merged2.length;
+              }
+            }
             if (rData2.activeSourceIndex !== undefined) built2.activeSourceIndex = rData2.activeSourceIndex;
             else if (hasExplicitSrcIdx) built2.activeSourceIndex = Number(reqSrcIdx);
             if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, built2);
@@ -1695,15 +1739,19 @@
         };
         return pelisResolveDirect(params, earlyMeta || chosenSrc || topMetaSrc).then(function (pr) {
           if (pr && pr.url) {
-            var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
-            if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }
-            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, pBuilt);
-            return deliverDirectLiveResult(pBuilt, params, earlyMeta || chosenSrc, callback);
+            // En WebApp (navegador), si cvattv no se pudo tokenizar por CORS, consultar el Worker
+            // para priorizar Web HLS (sensa.com.ar), YouTube o Portal, conservando pr como respaldo.
+            if (!isNativeExo && !hasExplicitSrcIdx && !(params && params._isFailoverRetry) &&
+                pr.isDash && flowIsCvattvDash(pr.url) && !pr.flowTokenized &&
+                isWorkerLiveChannel(params, earlyMeta) &&
+                w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
+              return pelisWorkerFallback(pr);
+            }
+            return deliverPelisDirect(pr);
           }
-          return pelisWorkerFallback();
+          return pelisWorkerFallback(null);
         }).catch(function () {
-          /* v138: antes cortaba aca sin respaldo. Ahora intenta el Worker. */
-          try { return pelisWorkerFallback(); } catch (_) {
+          try { return pelisWorkerFallback(null); } catch (_) {
             return callback(new Error('Canal no disponible'), { returnValue: false, errorText: 'Canal no disponible' });
           }
         });
@@ -3096,13 +3144,15 @@
                       }).catch(function(err){ console.error('[AVPlay live]', err); });
                       return callback(null, { returnValue: true, url: '__cactus_live__', proxyPath: '__cactus_live__', isHls: true });
                     }
-                    return callback(null, { returnValue: true, url: directUrl, proxyPath: directUrl, directUrl: (data && data.directUrl) || '', isHls: dIsHls || !dIsDash, isDash: dIsDash, drmScheme: dScheme, drmLicenseUri: dLic, clearKeys: dKeys, referer: dRef, origin: dOrg, userAgent: dUa });
-                  };
-                  flowResolvePlayUrl(data, metaPortal, params).then(function (fr) {
-                    if (fr && fr.url) directUrl = fr.url;
-                    if (fr && fr.origin && !data.origin) data.origin = fr.origin;
-                    if (fr && fr.referer && !data.referer) data.referer = fr.referer;
-                  }).catch(function () {}).finally(flowStartDirect);
+                      return callback(null, { returnValue: true, url: directUrl, proxyPath: directUrl, directUrl: (data && data.directUrl) || '', flowTokenized: !!(data && data.flowTokenized), isHls: dIsHls || !dIsDash, isDash: dIsDash, drmScheme: dScheme, drmLicenseUri: dLic, clearKeys: dKeys, referer: dRef, origin: dOrg, userAgent: dUa });
+                    };
+                    flowResolvePlayUrl(data, metaPortal, params).then(function (fr) {
+                      if (fr && fr.url) directUrl = fr.url;
+                      if (fr && fr.directUrl && !data.directUrl) data.directUrl = fr.directUrl;
+                      if (fr && fr.flowTokenized) data.flowTokenized = true;
+                      if (fr && fr.origin && !data.origin) data.origin = fr.origin;
+                      if (fr && fr.referer && !data.referer) data.referer = fr.referer;
+                    }).catch(function () {}).finally(flowStartDirect);
                   return;
                 }
                 callback(new Error(json && json.error || 'No se pudo sintonizar el canal'), { returnValue: false });
