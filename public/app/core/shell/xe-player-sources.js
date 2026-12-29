@@ -10,6 +10,8 @@
   var activeChannel = null;
   var activeSources = [];
   var activeSourceIndex = 0;
+  var activeSourceChannelKey = "";
+  var sourceOptionsSeq = 0;
   var countryRegistry = {};
   var langRegistry = {};
   var lookupMisses = {};
@@ -453,6 +455,32 @@
     }
   }
 
+  function channelSourceKey(ch) { return String((ch && (ch.channelCode || ch.id || ch.name)) || ""); }
+  function isPelisChannel(ch) {
+    if (!ch) return false;
+    if (ch.pelisPageUrl || ch.provider === "pelisjuanita") return true;
+    var ss = Array.isArray(ch.sources) ? ch.sources : [];
+    for (var i = 0; i < ss.length; i++) if (ss[i] && (ss[i].provider === "pelisjuanita" || ss[i].pelisPageUrl)) return true;
+    return false;
+  }
+  function loadPelisAlternatives(ch) {
+    if (!ch || !isPelisChannel(ch) || !ch.channelCode || !w.XeArgentinaLive || typeof w.XeArgentinaLive.loadSourceOptions !== "function") return;
+    if (ch._pjOptionsLoadedTs && Date.now() - ch._pjOptionsLoadedTs < 300000) return;
+    var key = channelSourceKey(ch), seq = ++sourceOptionsSeq;
+    w.XeArgentinaLive.loadSourceOptions(ch.channelCode, function (err, list) {
+      if (err || !Array.isArray(list) || !list.length || seq !== sourceOptionsSeq || channelSourceKey(activeChannel) !== key || !isDrawerOpen()) return;
+      ch._pjOptionsLoadedTs = Date.now();
+      var selectedId = activeSources[activeSourceIndex] && activeSources[activeSourceIndex].id;
+      activeSources = list; ch.sources = list; activeSourceChannelKey = key;
+      var selected = -1;
+      for (var i = 0; i < list.length; i++) if (selectedId && list[i].id === selectedId) { selected = i; break; }
+      activeSourceIndex = selected >= 0 ? selected : 0;
+      renderDrawer();
+      var btn = d.getElementById("ptb-btn-sources");
+      if (btn) btn.textContent = activeSources.length > 1 ? ("Fuentes (" + activeSources.length + ")") : "Fuentes";
+    });
+  }
+
   function gatherBestSourcesForChannel(ch) {
     if (!ch) return [];
     if (w.__xuperCollectSourcesForChannel && typeof w.__xuperCollectSourcesForChannel === "function") {
@@ -474,7 +502,7 @@
   function renderDrawer() {
     var el = ensureDrawer();
     var chName = (activeChannel && activeChannel.name) || "Canal en vivo";
-    var html = '<div class="xe-sources-head"><span>Fuentes · ' + String(chName).replace(/</g, "&lt;") + '</span><button type="button" id="xe-sources-close" class="focusable" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:15px;">✕</button></div>';
+    var html = '<div class="xe-sources-head"><span>Fuentes · ' + escHtml(chName) + '</span><button type="button" id="xe-sources-close" class="focusable" style="background:none;border:none;color:#cbd5e1;cursor:pointer;font-size:15px;">✕</button></div>';
     if (!activeSources.length) {
       html += '<div style="font-size:12px;color:#94a3b8;padding:6px 0;">Única señal activa para este canal.</div>';
     } else {
@@ -484,11 +512,12 @@
         var statusTxt = s.health === "healthy" ? "Estable" : (s.health === "failed" ? "Caída" : "Lista");
         var langTxt = formatSourceLangLabel(s.language || s.lang, s.langLabel);
         var countryPart = (s.country && isCountryVisibleForActiveCategory() && !/^internacional$/i.test(String(s.country).trim()))
-          ? (" (" + String(s.country).replace(/</g, "&lt;") + ")")
+          ? (" (" + escHtml(s.country) + ")")
           : "";
         html += '<button type="button" class="xe-src-btn focusable' + (isCur ? " is-active" : "") + '" data-src-idx="' + i + '">';
-        html += '<span>Fuente ' + (i + 1) + ' · ' + String(s.label || s.provider || "HLS").replace(/</g, "&lt;") + countryPart + '</span>';
-        html += '<span class="xe-src-meta">' + (langTxt ? langTxt + " · " : "") + String(s.quality || "HD") + ' · ' + statusTxt + '</span>';
+        html += '<span>Fuente ' + (i + 1) + ' · ' + escHtml(s.label || s.provider || "Señal") + countryPart + '</span>';
+        var typeLabel = s.kind ? (String(s.kind).toLowerCase() === "youtube" ? "YouTube" : (String(s.kind).toLowerCase() === "dash" ? "DASH" : (String(s.kind).toLowerCase() === "hls" ? "HLS" : (String(s.kind).toLowerCase() === "embed" || String(s.kind).toLowerCase() === "page" ? "Reproductor web" : "")))) : "";
+        html += '<span class="xe-src-meta">' + (langTxt ? escHtml(langTxt) + " · " : "") + (typeLabel ? typeLabel + " · " : "") + escHtml(s.quality || "HD") + ' · ' + statusTxt + '</span>';
         html += '</button>';
       }
     }
@@ -531,8 +560,10 @@
     var cur = w.__xuperCurrentLiveChannel || activeChannel;
     if (!cur) return;
     activeChannel = cur;
-    var merged = gatherBestSourcesForChannel(cur);
-    if (merged.length >= activeSources.length || !activeSources.length) activeSources = merged;
+    var key = channelSourceKey(cur), merged = gatherBestSourcesForChannel(cur);
+    if (key !== activeSourceChannelKey) { activeSourceChannelKey = key; activeSources = merged; activeSourceIndex = 0; sourceOptionsSeq++; }
+    else if (merged.length >= activeSources.length || !activeSources.length) activeSources = merged;
+    if (activeSourceIndex >= activeSources.length) activeSourceIndex = 0;
     var btn = d.getElementById("ptb-btn-sources");
     if (btn) btn.textContent = activeSources.length > 1 ? ("Fuentes (" + activeSources.length + ")") : "Fuentes";
     var miniBtn = d.querySelector("#screen-home .live-sources-btn");
@@ -604,6 +635,7 @@
     renderDrawer();
     positionDrawer(anchorEl);
     el.classList.add("is-open");
+    loadPelisAlternatives(activeChannel);
     if (!isMobileMode()) {
       var actBtn = el.querySelector(".xe-src-btn.is-active") || el.querySelector(".xe-src-btn") || d.getElementById("xe-sources-close");
       if (actBtn) focusDrawerEl(actBtn);
@@ -674,8 +706,14 @@
     var pVideo = d.getElementById("player-video");
     var wantsEmbedFull = Boolean(res.isYoutube || ((res.kind === "embed" || res.kind === "page") && !res.isHls && !res.isDash));
     if (wantsEmbedFull && w.XeYouTube && typeof w.XeYouTube.show === "function") {
+      w.__xeWebOnlyLive = true;
+      if (res.frameBlocked) { if (typeof w.cn === "function") w.cn("Esta fuente no permite mostrarse dentro del reproductor web", true); return; }
+      try { if (pVideo && pVideo.pause) pVideo.pause(); } catch (_) {}
+      try { if (pVideo && pVideo._shakaInstance && pVideo._shakaInstance.destroy) { pVideo._shakaInstance.destroy(); pVideo._shakaInstance = null; } } catch (_) {}
+      try { if (pVideo && w.XuperRelay && w.XuperRelay.destroyHls) w.XuperRelay.destroyHls(pVideo); } catch (_) {}
+      try { if (pVideo) { pVideo.removeAttribute("src"); pVideo.src = ""; if (pVideo.load) pVideo.load(); } } catch (_) {}
       w.XeYouTube.show(stage, pVideo, {
-        name: ch.name || "YouTube Live",
+        name: ch.name || "En vivo",
         embedUrl: res.embedUrl || playUrl,
         channelCode: ch.channelCode || "",
         _forceReload: reloadFlag
@@ -697,6 +735,8 @@
     var mySeq = ++selectSeq;
     w.__xeLiveTryState = null; /* el failover automático arranca desde la fuente elegida, sin historial viejo */
     activeSourceIndex = idx;
+    sourceOptionsSeq++;
+    w.__xeWebOnlyLive = true;
     var chosen = activeSources[idx] || null;
     activeChannel._sourceIndex = idx;
     if (chosen && chosen.agendaUrl) activeChannel.agendaUrl = chosen.agendaUrl;
@@ -996,6 +1036,17 @@
     return false;
   }
 
+  function agendaStreamKindLocal(stream) {
+    var explicit = String(stream && (stream.kind || stream.type) || "").toLowerCase();
+    if (explicit === "youtube" || explicit === "hls" || explicit === "dash" || explicit === "file" || explicit === "embed" || explicit === "page") return explicit;
+    var u = String(stream && (stream.url || stream.streamUrl || stream.embedUrl) || "");
+    if (/(?:youtube\.com|youtube-nocookie\.com|youtu\.be)\//i.test(u) || /ytplayer\.html/i.test(u)) return "youtube";
+    if (/\.m3u8(?:$|[?#])/i.test(u)) return "hls";
+    if (/\.mpd(?:$|[?#])/i.test(u)) return "dash";
+    if (/\.(?:mp4|m4v|webm)(?:$|[?#])/i.test(u)) return "file";
+    return "embed";
+  }
+
   function agendaLangRankLocal(lang) {
     var order = ["es", "pt", "en", "it", "fr", "nl", "de", "other"];
     var idx = order.indexOf(lang || "other");
@@ -1019,8 +1070,9 @@
         embedUrl: "",
         agendaUrl: streams[i].url,
         quality: streams[i].quality || "HD",
-        kind: "hls",
-        isHls: true,
+        kind: agendaStreamKindLocal(streams[i]),
+        isHls: agendaStreamKindLocal(streams[i]) === "hls",
+        isDash: agendaStreamKindLocal(streams[i]) === "dash",
         health: "unknown",
         language: streams[i].lang || "es",
         langLabel: streams[i].langLabel || "",
@@ -1034,7 +1086,7 @@
       embedUrl: "",
       agendaUrl: srcs.length ? srcs[0].agendaUrl : "",
       isYoutube: false,
-      isHls: true,
+      isHls: srcs.length > 0 && srcs.every(function (src) { return src.kind === "hls"; }),
       sources: srcs,
       sourceCount: srcs.length,
       category: "deportes",
@@ -1278,6 +1330,7 @@
   /* Reproduce un objeto de canal (canal normal o evento de la agenda) en el reproductor que corresponda */
   function tuneChannelObject(found) {
     if (!found) return;
+    w.__xeWebOnlyLive = true;
     var fromAgenda = Boolean(found._fromAgenda);
     var homeEl = d.getElementById("screen-home");
     var homeActive = Boolean(homeEl && homeEl.classList.contains("is-active"));

@@ -5499,7 +5499,7 @@ function xeEnterLiveFullscreenSeamless(viaMaximize){
   /* Si la miniatura ya está reproduciendo, se pasa ese mismo video (sin recargar), también en la APK. */
   se||Xa();
   var curCh=xeLiveChannelToPlay();
-  if(window.XeExoPlayer&&window.XeExoPlayer.isInlineLiveActive&&window.XeExoPlayer.isInlineLiveActive()&&window.XeExoPlayer.promoteInlineToFullscreen&&window.XeExoPlayer.promoteInlineToFullscreen()){
+  if(!window.__xeWebOnlyLive&&window.XeExoPlayer&&window.XeExoPlayer.isInlineLiveActive&&window.XeExoPlayer.isInlineLiveActive()&&window.XeExoPlayer.promoteInlineToFullscreen&&window.XeExoPlayer.promoteInlineToFullscreen()){
     livePreviewReqId++;
     clearInlineLiveWatchdog();
     if(livePreviewTimer){clearTimeout(livePreviewTimer);livePreviewTimer=null;}
@@ -5527,7 +5527,7 @@ function xeEnterLiveFullscreenSeamless(viaMaximize){
     enterPlayerMaximize(!0,viaMaximize!==!1);
     return;
   }
-  if(window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&curCh&&!(dt&&!dt.error&&dt.videoWidth>0)&&!(!curCh._forceNonYoutube&&curCh.embedUrl&&/(?:youtube\.com|youtu\.be)/i.test(curCh.embedUrl))){
+  if(!window.__xeWebOnlyLive&&window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&curCh&&!(dt&&!dt.error&&dt.videoWidth>0)&&!(!curCh._forceNonYoutube&&curCh.embedUrl&&/(?:youtube\.com|youtu\.be)/i.test(curCh.embedUrl))){
     ht();
     hn("live");
     enterPlayerMaximize(!0,viaMaximize!==!1);
