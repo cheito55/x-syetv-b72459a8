@@ -1194,11 +1194,13 @@
   // === v131: FlowToken DIRECTO desde la TV (IP argentina, sin Worker/Render) ===
   var FLOW_DIRECT_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36';
   var flowDirectTokenCache = {};
-  /* v139: el XHR siempre sigue redirects y nunca expone el header Location
-     cross-origin, asi que la tokenizacion vieja nunca veia la URL tok_.
-     Ahora se usa fetch() siguiendo redirects y se lee response.url (la URL
-     final ya tokenizada). En navegadores TV viejos sin fetch se degrada a
-     devolver la URL normalizada sin tokenizar. */
+  /* v140: tokenizacion manual por redirect. El XHR sigue redirects y nunca
+     expone Location cross-origin; fetch con redirect:'follow' (v139) descarga
+     el MPD entero y en WebView TV viejos r.url puede no exponer la URL tok_.
+     Con redirect:'manual' se lee el header Location exacto (302 -> /tok_...)
+     sin descargar el manifiesto, igual que hace la web de PelisJuanita.
+     Si el navegador degrada a 'opaqueredirect', se reintenta con 'follow'
+     y se usa r.url como respaldo. */
   function flowFetchNoFollow(url) {
     return new Promise(function (resolve) {
       var done = false;
@@ -1213,17 +1215,31 @@
             timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000);
           }
         } catch (_) {}
-        var opts = { method: 'GET', credentials: 'omit', redirect: 'follow' };
-        if (ctrl) opts.signal = ctrl.signal;
-        fetchFn(url, opts).then(function (r) {
-          if (timer) clearTimeout(timer);
-          var loc = '';
-          try { loc = r.headers.get('location') || ''; } catch (_) {}
-          finish({ status: r.status || 0, location: loc, finalUrl: r.url || url });
-        }).catch(function () {
-          if (timer) clearTimeout(timer);
-          finish({ status: 0, location: '', finalUrl: url });
-        });
+        function doFetch(mode, isRetry) {
+          var opts = { method: 'GET', credentials: 'omit', redirect: mode };
+          if (ctrl) opts.signal = ctrl.signal;
+          fetchFn(url, opts).then(function (r) {
+            if (timer) clearTimeout(timer);
+            var loc = '';
+            try { loc = r.headers.get('location') || ''; } catch (_) {}
+            var rtype = '';
+            try { rtype = r.type || ''; } catch (_) {}
+            /* opaqueredirect: el navegador siguio el redirect pero oculta
+               Location y r.url. Reintentar siguiendo y leyendo r.url. */
+            if (!isRetry && (rtype === 'opaqueredirect' || (!loc && r.status === 0))) {
+              try { if (timer) clearTimeout(timer); } catch (_) {}
+              timer = setTimeout(function () { try { ctrl && ctrl.abort(); } catch (_) {} }, 6000);
+              doFetch('follow', true);
+              return;
+            }
+            try { if (r.body && r.body.cancel) r.body.cancel(); } catch (_) {}
+            finish({ status: r.status || 0, location: loc, finalUrl: r.url || url });
+          }).catch(function () {
+            if (timer) clearTimeout(timer);
+            finish({ status: 0, location: '', finalUrl: url });
+          });
+        }
+        doFetch('manual', false);
         return;
       }
       finish({ status: 0, location: '', finalUrl: url });
@@ -1522,7 +1538,16 @@
 
   function deliverDirectLiveResult(directRes, params, meta, callback) {
     var playUrl = directRes.proxyPath || directRes.url || '';
-    if (!directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && playUrl) {
+    /* v141: los DASH ClearKey de cvattv (PelisJuanita) van SIEMPRE al
+       reproductor web (Shaka). El host nativo ExoPlayer del APK no esta en
+       este repo y no se puede verificar que aplique el ClearKey recibido
+       por el puente; ademas cualquier reintento via relay cambia la IP y
+       el token tok_ (atado a la IP de la TV) muere con 403. Shaka ya tiene
+       drm.clearKeys probado en xe-controller.js. */
+    var xeIsCvattvClearKey = !!directRes && !!directRes.isDash &&
+      String(directRes.drmScheme || '').toLowerCase() === 'clearkey' &&
+      /cvattv\.com\.ar/i.test(String(playUrl || directRes.directUrl || ''));
+    if (!xeIsCvattvClearKey && !directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && playUrl) {
       w.XeExoPlayer.startLiveDirect({
         url: playUrl,
         title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
@@ -3041,7 +3066,9 @@
                     var dRef = (data && data.referer) || (metaPortal && metaPortal.referer) || (params && params.referer) || '';
                     var dOrg = (data && data.origin) || (metaPortal && metaPortal.origin) || (params && params.origin) || '';
                     var dUa = (data && data.userAgent) || (metaPortal && metaPortal.userAgent) || (params && params.userAgent) || '';
-                    if (!(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+                    /* v141: DASH ClearKey cvattv -> siempre Shaka web (ver deliverDirectLiveResult). */
+                    var xeIsCvattvCK2 = !!dIsDash && String(dScheme || '').toLowerCase() === 'clearkey' && /cvattv\.com\.ar/i.test(String(directUrl || ''));
+                    if (!xeIsCvattvCK2 && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
                       w.XeExoPlayer.startLiveDirect({
                         url: directUrl,
                         title: chItem.name,
