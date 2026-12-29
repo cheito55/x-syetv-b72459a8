@@ -1974,7 +1974,7 @@ function startInlineLiveStream(url,ch,reqId,unmutedPreferred){
   var isDash=xeIsDashUrl(url,ch,"");
   var checkInlineUrl=xeUnwrapRelayUrl(url)||url;
   var isHls=!isDash&&(-1!==checkInlineUrl.indexOf(".m3u8")||!!(ch&&ch.isHls));
-  var xeInlineSkipExo=(window.__xeSkipExoReq===reqId);
+  var xeInlineSkipExo=true; /* v145 web-only: vista previa siempre Shaka/HLS web */
   if(!xeInlineSkipExo&&window.XeExoPlayer&&window.XeExoPlayer.available&&window.XeExoPlayer.available()&&typeof window.XeExoPlayer.startInlineLive==="function"){
     var exoFail=function(m){if(!inlinePlayed){window.__xeSkipExoReq=reqId;startInlineLiveStream(url,ch,reqId,unmutedPreferred);}else failInlineOrNext(m);};
     var uExo=(typeof window.__xeInlineWantUnmuted==="function")?window.__xeInlineWantUnmuted():wantUnmuted;

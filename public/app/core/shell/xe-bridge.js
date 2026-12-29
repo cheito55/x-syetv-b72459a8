@@ -1446,7 +1446,7 @@
     return Promise.resolve(null);
   }
   function pelisResolveDirect(params, meta) {
-    var skipTokenize = !!(w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available());
+    var skipTokenize = false; /* v145 web-only: nunca saltear tokenizacion web por ExoPlayer */
     var hasIdx = (params && params.sourceIndex !== undefined && params.sourceIndex !== null && params.sourceIndex !== '');
     var chosen = null;
     try {
@@ -1500,15 +1500,8 @@
       return Promise.resolve({ url: cand, directUrl: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.py', referer: (data && data.referer) || 'https://portal.app.flow.com.py/', flowTokenized: true });
     }
     var normalized = flowNormalizeDashUrl(cand);
-    if (w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
-      return Promise.resolve({
-        url: normalized,
-        directUrl: normalized,
-        origin: (data && data.origin) || 'https://portal.app.flow.com.ar',
-        referer: (data && data.referer) || 'https://portal.app.flow.com.ar/',
-        flowTokenized: false
-      });
-    }
+    /* v145 web-only: no devolver la URL cruda "para ExoPlayer"; tokenizar por web
+       (fetch manual) y, si falla, Shaka sigue el 302 al cargar el MPD. */
     return flowTokenizeDirect(normalized).then(function (ft) {
       if (ft && ft.flowTokenized && ft.url) return ft;
       return {
@@ -1610,7 +1603,7 @@
       ? unwrappedPlayUrl
       : ((directRes.directUrl && flowIsCvattvDash(directRes.directUrl)) ? directRes.directUrl : playUrl);
     var normClearKeys = directRes.clearKeys || pelisClearKeysFrom({ clearKeys: directRes.clearKeys, drmLicenseUri: directRes.drmLicenseUri });
-    if (!directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && exoTargetUrl) {
+    if (false && !directRes.isYoutube && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && exoTargetUrl) { /* v145 web-only live */
       w.XeExoPlayer.startLiveDirect({
         url: exoTargetUrl,
         title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
@@ -1737,7 +1730,7 @@
            cuando pelisResolveDirect RECHAZA (canales_json.php devuelve HTML de
            Cloudflare, error de red o timeout). Antes el .catch cortaba con
            "Canal no disponible" sin intentar el Worker. */
-        var isNativeExo = !!(w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available());
+        var isNativeExo = false; /* v145 web-only live: Shaka web siempre */
         var deliverPelisDirect = function (pr) {
           var pBuilt = buildDirectLiveResponse(pr.url, params, pr);
           if (metaSrcs.length) { pBuilt.sources = metaSrcs; pBuilt.activeSourceIndex = hasExplicitSrcIdx ? Number(reqSrcIdx) : 0; }
@@ -1781,9 +1774,15 @@
         };
         return pelisResolveDirect(params, earlyMeta || chosenSrc || topMetaSrc).then(function (pr) {
           if (pr && pr.url) {
-            // En WebApp (navegador), si cvattv no se pudo tokenizar por CORS, consultar el Worker
-            // para priorizar Web HLS (sensa.com.ar), YouTube o Portal, conservando pr como respaldo.
-            if (!isNativeExo && !hasExplicitSrcIdx && !(params && params._isFailoverRetry) &&
+            // v144 WEB PURA (sin ExoPlayer): si el catalogo PelisJuanita ya resolvio un
+            // DASH cvattv, se entrega directo a Shaka (tokenizado si se pudo; crudo si no,
+            // para que el propio Shaka siga el 302 -> /tok_ como hace la web de PelisJuanita).
+            // Antes, ante token fallido se consultaba el Worker y Shaka terminaba cargando
+            // una URL resuelta fuera de Argentina, sin token valido para esta IP: quedaba
+            // en "Cargando" en vista previa y en pantalla completa. El Worker sigue como
+            // respaldo solo cuando el catalogo no resuelve (pr null / rechazo), no para
+            // reemplazar una fuente cvattv ya resuelta.
+            if (false && !isNativeExo && !hasExplicitSrcIdx && !(params && params._isFailoverRetry) &&
                 pr.isDash && flowIsCvattvDash(pr.url) && !pr.flowTokenized &&
                 isWorkerLiveChannel(params, earlyMeta) &&
                 w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
@@ -3158,7 +3157,7 @@
                     var dUa = (data && data.userAgent) || (metaPortal && metaPortal.userAgent) || (params && params.userAgent) || '';
                     /* v141: DASH ClearKey cvattv -> siempre Shaka web (ver deliverDirectLiveResult). */
                     var xeIsCvattvCK2 = !!dIsDash && String(dScheme || '').toLowerCase() === 'clearkey' && /cvattv\.com\.ar/i.test(String(directUrl || ''));
-                    if (!xeIsCvattvCK2 && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) {
+                    if (false && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available()) { /* v145 web-only live */
                       w.XeExoPlayer.startLiveDirect({
                         url: directUrl,
                         title: chItem.name,
