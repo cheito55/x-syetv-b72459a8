@@ -1245,12 +1245,54 @@
       finish({ status: 0, location: '', finalUrl: url });
     });
   }
+  /* v142: tokenizacion NATIVA opcional (como FlowTokenManager de la APK
+     PelisJuanita). Si el APK expone window.XeAndroidExo.getFlowTokenizedUrl(url)
+     o tokenizeFlowUrl(url), se usa Java HttpURLConnection con
+     setInstanceFollowRedirects(false) leyendo el header Location exacto,
+     sin depender de que el WebView exponga redirects de fetch.
+     Si no existe, se sigue con fetch manual (v140). El resultado se cachea
+     igual y debe contener /tok_ para considerarse valido. */
+  function flowTokenizeNative(rawUrl) {
+    try {
+      var b = null;
+      try { b = w.XeFlowToken || null; } catch (_) {}
+      if (!b) { try { b = w.XeAndroidExo || null; } catch (_) {} }
+      if (!b) { try { b = (w.parent && w.parent.XeFlowToken) || null; } catch (_) {} }
+      if (!b) { try { b = (w.parent && w.parent.XeAndroidExo) || null; } catch (_) {} }
+      if (!b) return null;
+      var fn = null;
+      if (typeof b.getFlowTokenizedUrl === 'function') fn = b.getFlowTokenizedUrl;
+      else if (typeof b.tokenizeFlowUrl === 'function') fn = b.tokenizeFlowUrl;
+      else if (typeof b.getTokenizedUrl === 'function') fn = b.getTokenizedUrl;
+      if (!fn) return null;
+      var out = fn.call(b, rawUrl);
+      if (out && typeof out.then === 'function') return out;
+      return Promise.resolve(out);
+    } catch (_) { return null; }
+  }
   function flowTokenizeDirect(rawUrl) {
     var start = flowNormalizeDashUrl(rawUrl);
     var hit = flowDirectTokenCache[start];
     if (hit && hit.url && flowHasTok(hit.url) && (Date.now() - hit.ts) < 4 * 60 * 1000) {
       return Promise.resolve({ url: hit.url, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true });
     }
+    var nativeP = flowTokenizeNative(start);
+    if (nativeP) {
+      return Promise.resolve(nativeP).then(function (nativeUrl) {
+        var nu = String(nativeUrl || '');
+        if (nu && flowHasTok(nu)) {
+          flowDirectTokenCache[start] = { url: nu, ts: Date.now() };
+          return { url: nu, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: true };
+        }
+        return null;
+      }).then(function (nativeRes) {
+        if (nativeRes) return nativeRes;
+        return flowTokenizeDirectJs(start);
+      }).catch(function () { return flowTokenizeDirectJs(start); });
+    }
+    return flowTokenizeDirectJs(start);
+  }
+  function flowTokenizeDirectJs(start) {
     var current = start;
     var hops = 0;
     var deadline = Date.now() + 3500;
