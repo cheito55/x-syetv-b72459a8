@@ -760,6 +760,40 @@
     return u;
   }
 
+  function normalizeClearKeysMap(ck, licUri) {
+    var out = {};
+    var count = 0;
+    if (ck && typeof ck === 'object') {
+      for (var k in ck) {
+        if (!Object.prototype.hasOwnProperty.call(ck, k)) continue;
+        var kh = String(k || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
+        var vh = String(ck[k] || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
+        if (/^[0-9a-f]{32}$/.test(kh) && /^[0-9a-f]{32}$/.test(vh)) {
+          out[kh] = vh;
+          count++;
+        }
+      }
+    }
+    if (!count && licUri) {
+      var s = String(licUri);
+      var mk = /[?&](?:kid|keyid|id)=([0-9a-fA-F-]{32,36})/i.exec(s);
+      var mv = /[?&](?:key|k)=([0-9a-fA-F-]{32,36})/i.exec(s);
+      if (mk && mv) {
+        var k2 = mk[1].replace(/-/g, '').toLowerCase();
+        var v2 = mv[1].replace(/-/g, '').toLowerCase();
+        if (/^[0-9a-f]{32}$/.test(k2) && /^[0-9a-f]{32}$/.test(v2)) {
+          out[k2] = v2;
+          count++;
+        }
+      }
+    }
+    return count > 0 ? out : null;
+  }
+
+  function isCvattvUrl(u) {
+    return /cvattv\.com\.ar/i.test(String(u || ''));
+  }
+
   function attachRelayHeadersIfNeeded(targetUrl, hdrs) {
     var out = {};
     if (hdrs && typeof hdrs === 'object') {
@@ -801,11 +835,9 @@
     }
 
     // 2) Respaldo Live directo / inline -> XuperRelay (si el CDN bloquea IP directa)
-    /* v141: una URL tok_ de cvattv esta atada a la IP que la tokenizo (la TV).
-       Reintentar via relay cambia la IP -> 403 seguro. En ese caso se salta
-       directo al fallback web (paso 4 mas abajo) en vez de proxiar. */
-    var xeTokCvattv = /\/tok_/i.test(String(state.rawUrl || '')) && /cvattv\.com\.ar/i.test(String(state.rawUrl || ''));
-    if (!xeTokCvattv && (state.mode === 'live-direct' || state.mode === 'inline-live') && !state.usedFallback && b &&
+    // Nunca enviar cvattv.com.ar (con o sin tok_) al Worker en EE. UU.: ExoPlayer ya corre en la IP del dispositivo.
+    var xeIsCvattv = isCvattvUrl(state.rawUrl);
+    if (!xeIsCvattv && (state.mode === 'live-direct' || state.mode === 'inline-live') && !state.usedFallback && b &&
         w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function' &&
         typeof w.XuperRelay.relayBase === 'function' && w.XuperRelay.relayBase()) {
       var relayUrl = w.XuperRelay.streamUrl({
@@ -1230,6 +1262,7 @@
       return Promise.reject(new Error('ExoPlayer no disponible para Live directo'));
     }
     var cleanUrl = unwrapRelayUrl(opts.url);
+    var playTargetUrl = (cleanUrl && isCvattvUrl(cleanUrl)) ? cleanUrl : opts.url;
     var cleanLower = String(cleanUrl || '').toLowerCase();
     var hasHlsExt = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(cleanLower);
     var hasDashExt = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanLower);
@@ -1237,18 +1270,19 @@
     if (opts.isDash || hasDashExt || (opts.drmScheme && !hasHlsExt && !opts.isHls)) mime = 'application/dash+xml';
     else if (opts.isHls || hasHlsExt) mime = 'application/x-mpegURL';
 
+    var normClearKeys = normalizeClearKeysMap(opts.clearKeys, opts.drmLicenseUri);
     var rawHdrs = {};
     if (opts.referer) rawHdrs.Referer = opts.referer;
     if (opts.origin) rawHdrs.Origin = opts.origin;
     if (opts.userAgent) rawHdrs['User-Agent'] = opts.userAgent;
-    var hdrs = attachRelayHeadersIfNeeded(opts.url, rawHdrs);
+    var hdrs = attachRelayHeadersIfNeeded(playTargetUrl, rawHdrs);
 
     var state = startSessionBase('live-direct', {
-      rawUrl: opts.url,
+      rawUrl: playTargetUrl,
       mimeType: mime,
       drmScheme: opts.drmScheme || '',
       drmLicenseUri: opts.drmLicenseUri || '',
-      clearKeys: opts.clearKeys || null,
+      clearKeys: normClearKeys,
       referer: opts.referer || '',
       origin: opts.origin || '',
       userAgent: opts.userAgent || ''
@@ -1265,11 +1299,11 @@
       try {
         bridge().openMedia(JSON.stringify({
           mode: 'live',
-          url: opts.url,
+          url: playTargetUrl,
           mimeType: mime,
           drmScheme: opts.drmScheme || '',
           drmLicenseUri: opts.drmLicenseUri || '',
-          clearKeys: opts.clearKeys || null,
+          clearKeys: normClearKeys,
           headers: hdrs
         }));
       } catch (e) {
@@ -1286,6 +1320,7 @@
       return Promise.reject(new Error('ExoPlayer no disponible para Live inline'));
     }
     var cleanUrl = unwrapRelayUrl(opts.url);
+    var playTargetUrl = (cleanUrl && isCvattvUrl(cleanUrl)) ? cleanUrl : opts.url;
     var cleanLower = String(cleanUrl || '').toLowerCase();
     var hasHlsExt = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(cleanLower);
     var hasDashExt = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanLower);
@@ -1293,18 +1328,19 @@
     if (opts.isDash || hasDashExt || (opts.drmScheme && !hasHlsExt && !opts.isHls)) mime = 'application/dash+xml';
     else if (opts.isHls || hasHlsExt) mime = 'application/x-mpegURL';
 
+    var normClearKeys = normalizeClearKeysMap(opts.clearKeys, opts.drmLicenseUri);
     var rawHdrs = {};
     if (opts.referer) rawHdrs.Referer = opts.referer;
     if (opts.origin) rawHdrs.Origin = opts.origin;
     if (opts.userAgent) rawHdrs['User-Agent'] = opts.userAgent;
-    var hdrs = attachRelayHeadersIfNeeded(opts.url, rawHdrs);
+    var hdrs = attachRelayHeadersIfNeeded(playTargetUrl, rawHdrs);
 
     var state = startSessionBase('inline-live', {
-      rawUrl: opts.url,
+      rawUrl: playTargetUrl,
       mimeType: mime,
       drmScheme: opts.drmScheme || '',
       drmLicenseUri: opts.drmLicenseUri || '',
-      clearKeys: opts.clearKeys || null,
+      clearKeys: normClearKeys,
       referer: opts.referer || '',
       origin: opts.origin || '',
       userAgent: opts.userAgent || '',
@@ -1322,11 +1358,11 @@
         var b = bridge();
         b.openMedia(JSON.stringify({
           mode: 'live',
-          url: opts.url,
+          url: playTargetUrl,
           mimeType: mime,
           drmScheme: opts.drmScheme || '',
           drmLicenseUri: opts.drmLicenseUri || '',
-          clearKeys: opts.clearKeys || null,
+          clearKeys: normClearKeys,
           headers: hdrs
         }));
         if (typeof b.setVolume === 'function') {
