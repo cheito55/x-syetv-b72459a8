@@ -1257,12 +1257,93 @@
     });
   }
 
+  /* v142: red de seguridad pre-ExoPlayer para cvattv. La APK PelisJuanita
+     tokeniza en Java (FlowTokenManager) ANTES de abrir ExoPlayer y si no
+     obtiene /tok_ no reproduce. Aqui: si la URL que llega es cvattv sin
+     /tok_, se tokeniza primero (puente nativo si existe; si no, fetch
+     manual leyendo Location) y recien entonces se abre el nativo. */
+  var xeFlowTokCache = {};
+  function xeFlowNormalize(u) {
+    return String(u || '').replace('SA_Live_dash_enc_C', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc_U', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc', 'SA_Live_dash_cenc');
+  }
+  function xeFlowHasTok(u) { return /\/tok_/i.test(String(u || '')); }
+  function xeFlowTokenize(u) {
+    var start = xeFlowNormalize(u);
+    var hit = xeFlowTokCache[start];
+    if (hit && xeFlowHasTok(hit.url) && (Date.now() - hit.ts) < 4 * 60 * 1000) return Promise.resolve(hit.url);
+    function cacheAndReturn(nu) {
+      nu = String(nu || '');
+      if (nu && xeFlowHasTok(nu)) xeFlowTokCache[start] = { url: nu, ts: Date.now() };
+      return nu;
+    }
+    function nativeTry() {
+      try {
+        var b = null;
+        try { b = w.XeFlowToken || null; } catch (_) {}
+        if (!b) b = bridge();
+        if (!b) return null;
+        var fn = null;
+        if (typeof b.getFlowTokenizedUrl === 'function') fn = b.getFlowTokenizedUrl;
+        else if (typeof b.tokenizeFlowUrl === 'function') fn = b.tokenizeFlowUrl;
+        else if (typeof b.getTokenizedUrl === 'function') fn = b.getTokenizedUrl;
+        if (!fn) return null;
+        return Promise.resolve(fn.call(b, start)).then(cacheAndReturn);
+      } catch (_) { return null; }
+    }
+    function jsTry() {
+      return new Promise(function (resolve) {
+        var done = false;
+        function fin(v) { if (!done) { done = true; resolve(v); } }
+        if (typeof fetch !== 'function') { fin(''); return; }
+        var timer = setTimeout(function () { fin(''); }, 5000);
+        fetch(start, { method: 'GET', credentials: 'omit', redirect: 'manual' }).then(function (r) {
+          clearTimeout(timer);
+          var loc = '';
+          try { loc = r.headers.get('location') || ''; } catch (_) {}
+          var rt = '';
+          try { rt = r.type || ''; } catch (_) {}
+          if (loc) {
+            try { fin(cacheAndReturn(new URL(loc, start).toString())); return; } catch (_) {}
+          }
+          if (rt === 'opaqueredirect' || r.status === 0) {
+            fetch(start, { method: 'GET', credentials: 'omit', redirect: 'follow' }).then(function (r2) {
+              fin(cacheAndReturn(r2.url || ''));
+            }).catch(function () { fin(''); });
+            return;
+          }
+          fin(cacheAndReturn(r.url || ''));
+        }).catch(function () { clearTimeout(timer); fin(''); });
+      });
+    }
+    var np = nativeTry();
+    if (np) return np.then(function (nu) { return (nu && xeFlowHasTok(nu)) ? nu : jsTry(); }).catch(function () { return jsTry(); });
+    return jsTry();
+  }
+  function xeNeedsFlowToken(u, opts) {
+    if (!isCvattvUrl(u)) return false;
+    if (xeFlowHasTok(u)) return false;
+    if (opts && String(opts.drmScheme || '').toLowerCase() === 'clearkey') return true;
+    if (opts && opts.isDash) return true;
+    return /\.mpd(?:$|[?#])/i.test(String(u || ''));
+  }
+
   function startLiveDirect(opts) {
     if (!available() || !opts || !opts.url) {
       return Promise.reject(new Error('ExoPlayer no disponible para Live directo'));
     }
     var cleanUrl = unwrapRelayUrl(opts.url);
     var playTargetUrl = (cleanUrl && isCvattvUrl(cleanUrl)) ? cleanUrl : opts.url;
+    if (xeNeedsFlowToken(playTargetUrl, opts)) {
+      var tokOpts = opts;
+      return xeFlowTokenize(playTargetUrl).then(function (tokUrl) {
+        var nextOpts = {};
+        for (var k in tokOpts) if (Object.prototype.hasOwnProperty.call(tokOpts, k)) nextOpts[k] = tokOpts[k];
+        nextOpts.url = (tokUrl && xeFlowHasTok(tokUrl)) ? tokUrl : playTargetUrl;
+        if (!nextOpts.referer) nextOpts.referer = 'https://portal.app.flow.com.ar/';
+        if (!nextOpts.origin) nextOpts.origin = 'https://portal.app.flow.com.ar';
+        return startLiveDirect(nextOpts);
+      });
+    }
     var cleanLower = String(cleanUrl || '').toLowerCase();
     var hasHlsExt = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(cleanLower);
     var hasDashExt = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanLower);
@@ -1321,6 +1402,17 @@
     }
     var cleanUrl = unwrapRelayUrl(opts.url);
     var playTargetUrl = (cleanUrl && isCvattvUrl(cleanUrl)) ? cleanUrl : opts.url;
+    if (xeNeedsFlowToken(playTargetUrl, opts)) {
+      var tokOptsI = opts;
+      return xeFlowTokenize(playTargetUrl).then(function (tokUrl) {
+        var nextOptsI = {};
+        for (var k2 in tokOptsI) if (Object.prototype.hasOwnProperty.call(tokOptsI, k2)) nextOptsI[k2] = tokOptsI[k2];
+        nextOptsI.url = (tokUrl && xeFlowHasTok(tokUrl)) ? tokUrl : playTargetUrl;
+        if (!nextOptsI.referer) nextOptsI.referer = 'https://portal.app.flow.com.ar/';
+        if (!nextOptsI.origin) nextOptsI.origin = 'https://portal.app.flow.com.ar';
+        return startInlineLive(nextOptsI);
+      });
+    }
     var cleanLower = String(cleanUrl || '').toLowerCase();
     var hasHlsExt = /\.m3u8(?:$|[?#])|[?&](?:type|output|format)=m3u8\b|\/hls\//i.test(cleanLower);
     var hasDashExt = /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(cleanLower);
