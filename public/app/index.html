@@ -27,7 +27,7 @@ html,body{margin:0;padding:0;background:#070b14;color:#fff;}
 @-webkit-keyframes splash-spin{to{-webkit-transform:rotate(360deg);transform:rotate(360deg);}}
 @keyframes splash-spin{to{-webkit-transform:rotate(360deg);transform:rotate(360deg);}}
 </style>
-<link rel="stylesheet" href="styles/xe-theme.css?v=20261227g">
+<link rel="stylesheet" href="styles/xe-theme.css?v=20261229s">
 <script>
   // Registro silencioso de errores de arranque (ES5 puro: Chromium 69 / Tizen 5.5).
   // No muestra carteles rojos en pantalla; guarda el historial en window.__xuperErrors y oculta la pantalla de inicio si quedó pegada.
@@ -472,13 +472,12 @@ html,body{margin:0;padding:0;background:#070b14;color:#fff;}
         </div>
         <!-- SINCRONÍA A/V -->
         <div class="psv-row" id="psv-sec-sync">
-          <div class="psv-title">SINCRONÍA A/V (SI EL AUDIO VA ADELANTADO)</div>
+          <div class="psv-title">SINCRONÍA DE AUDIO</div>
           <div class="psv-grid scrollable" id="psv-sync-row">
-            <button class="psv-btn focusable is-selected" data-sync="0"><span class="psv-check">✔</span>Normal</button>
-            <button class="psv-btn focusable" data-sync="50"><span class="psv-check">✔</span>+50 ms</button>
-            <button class="psv-btn focusable" data-sync="100"><span class="psv-check">✔</span>+100 ms</button>
-            <button class="psv-btn focusable" data-sync="150"><span class="psv-check">✔</span>+150 ms</button>
-            <button class="psv-btn focusable" data-sync="200"><span class="psv-check">✔</span>+200 ms</button>
+            <button class="psv-btn focusable" data-sync-step="-50">− Adelantar</button>
+            <div class="xe-sync-meter"><div class="xe-sync-bar"><i></i><b class="xe-sync-dot"></b></div><span class="xe-sync-value">Normal</span></div>
+            <button class="psv-btn focusable" data-sync-step="50">Retrasar +</button>
+            <button class="psv-btn focusable" data-sync-step="0">Restablecer</button>
           </div>
         </div>
         <!-- RESOLUCIÓN -->
@@ -552,11 +551,10 @@ html,body{margin:0;padding:0;background:#070b14;color:#fff;}
         <div class="dps-row" id="dps-row-sync">
           <div class="dps-label">Sincronía A/V</div>
           <div class="dps-options scrollable" id="dps-sync-options">
-            <button class="dps-btn focusable is-selected" data-sync="0">Normal</button>
-            <button class="dps-btn focusable" data-sync="50">+50 ms</button>
-            <button class="dps-btn focusable" data-sync="100">+100 ms</button>
-            <button class="dps-btn focusable" data-sync="150">+150 ms</button>
-            <button class="dps-btn focusable" data-sync="200">+200 ms</button>
+            <button class="dps-btn focusable" data-sync-step="-50">− Adelantar</button>
+            <div class="xe-sync-meter"><div class="xe-sync-bar"><i></i><b class="xe-sync-dot"></b></div><span class="xe-sync-value">Normal</span></div>
+            <button class="dps-btn focusable" data-sync-step="50">Retrasar +</button>
+            <button class="dps-btn focusable" data-sync-step="0">Restablecer</button>
           </div>
         </div>
         <div class="dps-row" id="dps-row-quality">
@@ -684,46 +682,47 @@ window.tizen = window.tizen || { power: { request: function(){}, release: functi
 </script>
 
 <!-- Runtime Polyfills & Vendor Libraries -->
-<script src="core/media/xe-polyfill.js?v=20261227g"></script>
-<script src="core/media/xe-dom-shim.js?v=20261227g"></script>
-<script src="lib/xe-hls.min.js?v=20261227g"></script>
+<script src="core/media/xe-polyfill.js?v=20261229s"></script>
+<script src="core/media/xe-av-sync.js?v=20261229s"></script>
+<script src="core/media/xe-dom-shim.js?v=20261229s"></script>
+<script src="lib/xe-hls.min.js?v=20261229s"></script>
 <script async src="https://cdn.jsdelivr.net/npm/shaka-player@5.3.8/dist/shaka-player.compiled.js" onerror="var s=document.createElement('script');s.async=true;s.src='https://cdnjs.cloudflare.com/ajax/libs/shaka-player/5.3.7/shaka-player.compiled.js';document.head.appendChild(s);"></script>
-<script src="lib/xe-crypto.min.js?v=20261227g"></script>
+<script src="lib/xe-crypto.min.js?v=20261229s"></script>
 
 <!-- Network, Auth, Catalog & Broadcast Core -->
-<script src="core/net/xe-env.js?v=20261227g"></script>
-<script src="core/net/xe-cipher.js?v=20261227g"></script>
+<script src="core/net/xe-env.js?v=20261229s"></script>
+<script src="core/net/xe-cipher.js?v=20261229s"></script>
 <script src="core/net/xe-relay.js?v=20261229e"></script>
-<script src="core/net/xe-net.js?v=20261227g"></script>
-<script src="core/net/xe-identity.js?v=20261227g"></script>
-<script src="core/net/xe-auth.js?v=20261227g"></script>
-<script src="core/net/xe-repository.js?v=20261227g"></script>
-<script src="core/net/xe-broadcast.js?v=20261227g"></script>
-<script src="core/net/xe-digest.js?v=20261227g"></script>
-<script src="core/net/xe-manifest.js?v=20261227g"></script>
+<script src="core/net/xe-net.js?v=20261229s"></script>
+<script src="core/net/xe-identity.js?v=20261229s"></script>
+<script src="core/net/xe-auth.js?v=20261229s"></script>
+<script src="core/net/xe-repository.js?v=20261229s"></script>
+<script src="core/net/xe-broadcast.js?v=20261229s"></script>
+<script src="core/net/xe-digest.js?v=20261229s"></script>
+<script src="core/net/xe-manifest.js?v=20261229s"></script>
 
 <!-- Media Transport & Playback Engines -->
-<script src="core/media/xe-system-scanner.js?v=20261227g"></script>
-<script src="core/media/xe-gateway.js?v=20261227g"></script>
-<script src="core/media/xe-byte-buffer.js?v=20261227g"></script>
-<script src="core/media/xe-audio-clock.js?v=20261227g"></script>
-<script src="core/media/xe-isobmff-mux.js?v=20261227g"></script>
-<script src="core/media/xe-track-mgr.js?v=20261227g"></script>
-<script src="core/media/xe-hevc-engine.js?v=20261227g"></script>
+<script src="core/media/xe-system-scanner.js?v=20261229s"></script>
+<script src="core/media/xe-gateway.js?v=20261229s"></script>
+<script src="core/media/xe-byte-buffer.js?v=20261229s"></script>
+<script src="core/media/xe-audio-clock.js?v=20261229s"></script>
+<script src="core/media/xe-isobmff-mux.js?v=20261229s"></script>
+<script src="core/media/xe-track-mgr.js?v=20261229s"></script>
+<script src="core/media/xe-hevc-engine.js?v=20261229s"></script>
 <script src="core/media/xe-exo-player.js?v=20261229e"></script>
-<script src="core/media/xe-vod-engine.js?v=20261227g"></script>
-<script src="core/media/xe-tizen-av.js?v=20261227g"></script>
-<script src="core/media/xe-live-engine.js?v=20261227g"></script>
-<script src="core/media/xe-watch-state.js?v=20261227g"></script>
+<script src="core/media/xe-vod-engine.js?v=20261229s"></script>
+<script src="core/media/xe-tizen-av.js?v=20261229s"></script>
+<script src="core/media/xe-live-engine.js?v=20261229s"></script>
+<script src="core/media/xe-watch-state.js?v=20261229s"></script>
 
 <!-- Local Store & Runtime Configuration (heavy offline indexes lazy-loaded after first paint) -->
-<script src="store/xe-featured-index.js?v=20261227g"></script>
+<script src="store/xe-featured-index.js?v=20261229s"></script>
 <script>
 window.__xeLoadBundledStore = (function () {
   var state = {};
   var srcs = {
-    vod: "store/xe-vod-index.js?v=20261227g",
-    live: "store/xe-live-index.js?v=20261227g"
+    vod: "store/xe-vod-index.js?v=20261229s",
+    live: "store/xe-live-index.js?v=20261229s"
   };
   return function (kind, cb) {
     var ready = (kind === "vod") ? !!window.XUPERTV_PORTAL : !!window.__BUNDLED_CHANNELS;
@@ -751,14 +750,14 @@ window.__xeLoadBundledStore = (function () {
 </script>
 <script src="core/media/xe-youtube-live.js?v=20261229g"></script>
 <script src="core/media/xe-argentina-live.js?v=20261229g"></script>
-<script src="store/xe-runtime-cfg.js?v=20261227g"></script>
+<script src="store/xe-runtime-cfg.js?v=20261229s"></script>
 
 <!-- Shell Bridge & Controller -->
 <script src="core/shell/xe-bridge.js?v=20261229h"></script>
-<script src="core/shell/xe-web-search.js?v=20261227g"></script>
+<script src="core/shell/xe-web-search.js?v=20261229s"></script>
 <script src="core/shell/xe-controller.js?v=20261229h"></script><script src="core/shell/xe-player-sources.js?v=20261229g"></script>
-<script src="core/shell/xe-tv-pwa.js?v=20261227g"></script>
+<script src="core/shell/xe-tv-pwa.js?v=20261229s"></script>
 <!-- Optional local VOD speech recognition; model/library are downloaded only after user activation. -->
-<script type="module" src="core/media/xe-auto-subs.mjs?v=20261227g"></script>
+<script type="module" src="core/media/xe-auto-subs.mjs?v=20261229s"></script>
 </body>
 </html>

@@ -101,15 +101,11 @@ function xeSyncAudioBoostUI(){
   var _syncDps=r("dps-row-sync");if(_syncDps)_syncDps.classList.toggle("is-hidden",isNat);
   var _syncPsv=r("psv-sec-sync");if(_syncPsv)_syncPsv.classList.toggle("is-hidden",isNat);
   var _syncConts=[r("dps-sync-options"),r("psv-sync-row")];
+  var _max=window.XeAvSync?window.XeAvSync.max:1500;
   for(var _sc=0;_sc<_syncConts.length;_sc++){
     if(!_syncConts[_sc])continue;
-    var _sb=_syncConts[_sc].querySelectorAll("[data-sync]");
-    for(var _sk=0;_sk<_sb.length;_sk++){
-      var _sm=Number(_sb[_sk].getAttribute("data-sync"))===_syncMs;
-      _sb[_sk].classList.toggle("is-selected",_sm);
-      var _schk=_sb[_sk].querySelector(".psv-check");
-      if(_schk)_schk.style.display=_sm?"inline-block":"none";
-    }
+    var _val=_syncConts[_sc].querySelector(".xe-sync-value");if(_val)_val.textContent=xeAudioSyncLabel(_syncMs);
+    var _dot=_syncConts[_sc].querySelector(".xe-sync-dot");if(_dot)_dot.style.left=(50+_syncMs/_max*50)+"%";
   }
   var dpsRow=r("dps-row-boost");
   if(dpsRow)dpsRow.classList.toggle("is-hidden",isNat);
@@ -170,15 +166,15 @@ function xeStartBoostSilenceWatchdog(graph){var pe=graph&&graph.el;
     }
   },450);
 }
-/* Sincronía A/V: retardo de audio opcional (ms) si en la TV el audio va adelantado al video. */
-var XE_AUDIO_SYNC_OPTS=[0,50,100,150,200,300];
-function xeGetAudioSyncMs(){
-  var v=NaN;
-  try{v=Number(localStorage.getItem("xuper_audio_sync_ms"));}catch(_){}
-  if(!isFinite(v)||v<0||localStorage===undefined){var idx=Number(ke.playback&&ke.playback.sync||0);v=XE_AUDIO_SYNC_OPTS[idx]||0;}
-  v=Math.round(v||0);if(v<0)v=0;if(v>500)v=500;return v;
+/* Sincronía A/V en ms: positivo retrasa el audio, negativo lo adelanta (ver core/media/xe-av-sync.js). */
+function xeGetAudioSyncMs(){return window.XeAvSync?window.XeAvSync.get():0;}
+/* Retardo que debe hacer WebAudio: solo cuando el video no permite mover el audio en su buffer. */
+function xeGetWebAudioDelayMs(){
+  var v=xeGetAudioSyncMs();
+  if(v<=0||(window.XeAvSync&&window.XeAvSync.handles(xeBoostEl())))return 0;
+  return Math.min(v,1000);
 }
-function xeAudioSyncLabel(ms){return ms>0?("+"+ms+" ms"):"Normal";}
+function xeAudioSyncLabel(ms){return ms>0?("Audio retrasado "+ms+" ms"):ms<0?("Audio adelantado "+(-ms)+" ms"):"Normal";}
 /* Solo puede haber UN gráfico de audio activo (dos videos sonando a la vez suenan "adelantados"/con eco). */
 function xeDisconnectOtherAudioGraphs(el){
   try{
@@ -272,7 +268,7 @@ function xeApplyAudioBoost(levelKey,userInitiated){var pe=xeBoostEl();
   var norm=xeNormalizeBoostKey(levelKey);
   xeClearBoostSilenceWatchdog();
   xeStopBoostVolume();
-  var syncMs=xeGetAudioSyncMs();
+  var syncMs=xeGetWebAudioDelayMs();
   if(xeBoostHasExoNative()){
     if(syncMs>0&&userInitiated)showPlayerToast("La sincronía A/V solo se aplica en el reproductor web");
     return !!window.XeExoPlayer.setAudioBoost(norm);
@@ -348,19 +344,22 @@ function xeApplyAudioBoost(levelKey,userInitiated){var pe=xeBoostEl();
 }
 function xeApplyAudioBoostForCurrentVideo(){var pe=xeBoostEl();
   var target=xeGetEffectiveAudioBoost();
-  if("off"===target&&!(typeof xeGetAudioSyncMs==="function"&&xeGetAudioSyncMs()>0)&&(!pe||!pe.__xeAudioGraph)&&!xeBoostHasExoNative())return;
+  if("off"===target&&!(typeof xeGetWebAudioDelayMs==="function"&&xeGetWebAudioDelayMs()>0)&&(!pe||!pe.__xeAudioGraph)&&!xeBoostHasExoNative())return;
   xeApplyAudioBoost(target,false);
   xeSyncAudioBoostUI();
 }
 function xeSetAudioSync(ms,userInitiated){
-  var v=Math.round(Number(ms)||0);if(v<0)v=0;if(v>500)v=500;
-  var idx=XE_AUDIO_SYNC_OPTS.indexOf(v);if(idx<0){var best=0,bd=1e9;for(var i=0;i<XE_AUDIO_SYNC_OPTS.length;i++){var d=Math.abs(XE_AUDIO_SYNC_OPTS[i]-v);if(d<bd){bd=d;best=i;}}idx=best;v=XE_AUDIO_SYNC_OPTS[idx];}
-  ke.playback.sync=idx;
-  try{localStorage.setItem("xuper_audio_sync_ms",String(v));}catch(_){}
-  saveGlobalPlaybackPrefs();
-  try{ if(v<=0&&"off"===xeGetEffectiveAudioBoost()) xeApplyAudioBoost("off",false); else xeApplyAudioBoostForCurrentVideo(); }catch(_){}
+  if(!window.XeAvSync)return 0;
+  var el=xeBoostEl();
+  if(xeBoostHasExoNative()){showPlayerToast("La sincronía no está disponible con ExoPlayer");return xeGetAudioSyncMs();}
+  if(Number(ms)<0&&el&&el.currentSrc&&!window.XeAvSync.handles(el)){
+    showPlayerToast("En este video el audio solo se puede retrasar");
+    ms=0;
+  }
+  var v=window.XeAvSync.set(ms,el);
+  try{ if(xeGetWebAudioDelayMs()<=0&&"off"===xeGetEffectiveAudioBoost()) xeApplyAudioBoost("off",false); else xeApplyAudioBoostForCurrentVideo(); }catch(_){}
   xeSyncAudioBoostUI();
-  if(userInitiated!==false)showPlayerToast(v>0?("Sincronía: audio retrasado "+v+" ms"):"Sincronía: normal (sin retardo)");
+  if(userInitiated!==false)showPlayerToast("Sincronía: "+xeAudioSyncLabel(v));
   return v;
 }
 /* Preconecta DNS/TLS con el host del stream en cuanto se conoce la URL (arranque más rápido en TV). */
@@ -438,8 +437,8 @@ function xeBindAudioBoostButtons(){
   var syncRows=[r("dps-sync-options"),r("psv-sync-row")];
   for(var sr=0;sr<syncRows.length;sr++){
     if(!syncRows[sr])continue;
-    var sb2=syncRows[sr].querySelectorAll("[data-sync]");
-    for(var sj=0;sj<sb2.length;sj++)(function(b){b._activate=function(){xeSetAudioSync(b.getAttribute("data-sync")||0,true);};})(sb2[sj]);
+    var sb2=syncRows[sr].querySelectorAll("[data-sync-step]");
+    for(var sj=0;sj<sb2.length;sj++)(function(b){b._activate=function(){var st=Number(b.getAttribute("data-sync-step"))||0;xeSetAudioSync(st?xeGetAudioSyncMs()+st:0,true);};})(sb2[sj]);
   }
   xeSyncAudioBoostUI();
 }

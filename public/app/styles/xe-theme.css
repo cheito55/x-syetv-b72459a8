@@ -14634,3 +14634,10 @@ html.cactus-av-home-live #screen-home .home-atmosphere-art {
 
 /* Agenda Deportiva dentro del panel de canales del reproductor maximizado */
 .player-channels .pc-list .xe-list-agenda { padding: 8px 24px 16px; }
+
+/* Barra de sincronía de audio */
+.xe-sync-meter{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:190px;margin:0 8px;vertical-align:middle;flex-shrink:0}
+.xe-sync-bar{position:relative;width:100%;height:6px;border-radius:3px;background:rgba(255,255,255,.25)}
+.xe-sync-bar i{position:absolute;left:50%;top:-3px;width:2px;height:12px;background:rgba(255,255,255,.55)}
+.xe-sync-bar b{position:absolute;left:50%;top:-5px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff}
+.xe-sync-value{margin-top:8px;font-size:13px;color:#fff;white-space:nowrap}
