@@ -1189,6 +1189,10 @@
     var t = String(u || '').trim();
     if (!t) return t;
     if (!/^https?:\/\//i.test(t)) t = 'https://cdn.cvattv.com.ar/live/' + t.replace(/^\/+/, '');
+    /* Igual que la APK PelisJuanita y el Worker: ClearKey usa la variante cenc */
+    if (t.indexOf('SA_Live_dash_cenc') === -1) {
+      t = t.replace('SA_Live_dash_enc_C', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc_U', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc', 'SA_Live_dash_cenc');
+    }
     return t;
   }
   function flowAlternateDashUrl(u) {

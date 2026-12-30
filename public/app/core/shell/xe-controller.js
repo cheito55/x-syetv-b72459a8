@@ -1771,7 +1771,7 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
         xeStartShakaStream(videoEl,ch.fallbackDashUrl,ch,oAlt);
         return;
       }
-      if(!viaRelay&&!isCvattvShaka&&relayBase&&!opts._relayRetried){
+      if(!viaRelay&&!(isCvattvShaka&&typeof xeHasMoreLiveSources==="function"&&xeHasMoreLiveSources(ch))&&relayBase&&!opts._relayRetried){
         if(window.XuperRelay&&window.XuperRelay.markStreamHostBlocked)window.XuperRelay.markStreamHostBlocked(rawUrl);
         var o2={},k2;
         for(k2 in opts)o2[k2]=opts[k2];
