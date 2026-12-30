@@ -50,9 +50,12 @@
     item.sources=Array.isArray(item.sources)?item.sources:[];
     return item;
   }
-  function httpJson(method,url,body,cb){
+  function httpJson(method,url,body,cb,retried){
+    /* resolver un canal puede tardar (tokens y relay dormido): mas espera y un reintento */
+    var slow=method==="GET"&&/\/live\/(?:sports-)?resolve\?/.test(url);
+    if(slow&&!retried){var first=cb;cb=function(e,d){if(e&&/^(?:HTTP 0|Error de red|Tiempo agotado)$/.test(String(e.message||"")))return httpJson(method,url,body,first,true);first(e,d);};}
     var XHR=w.XMLHttpRequest||(typeof XMLHttpRequest!=="undefined"?XMLHttpRequest:null);
-    if(XHR){try{var xhr=new XHR(),done=false;xhr.open(method,url,true);xhr.timeout=14000;if(body)xhr.setRequestHeader("Content-Type","application/json");xhr.onreadystatechange=function(){if(done||xhr.readyState!==4)return;done=true;if(xhr.status>=200&&xhr.status<300){try{cb(null,JSON.parse(xhr.responseText||"{}"));}catch(e){cb(e,null);}}else cb(new Error("HTTP "+(xhr.status||0)),null);};xhr.onerror=function(){if(!done){done=true;cb(new Error("Error de red"),null);}};xhr.ontimeout=function(){if(!done){done=true;cb(new Error("Tiempo agotado"),null);}};xhr.send(body?JSON.stringify(body):null);return;}catch(_){}}
+    if(XHR){try{var xhr=new XHR(),done=false;xhr.open(method,url,true);xhr.timeout=slow?30000:14000;if(body)xhr.setRequestHeader("Content-Type","application/json");xhr.onreadystatechange=function(){if(done||xhr.readyState!==4)return;done=true;if(xhr.status>=200&&xhr.status<300){try{cb(null,JSON.parse(xhr.responseText||"{}"));}catch(e){cb(e,null);}}else cb(new Error("HTTP "+(xhr.status||0)),null);};xhr.onerror=function(){if(!done){done=true;cb(new Error("Error de red"),null);}};xhr.ontimeout=function(){if(!done){done=true;cb(new Error("Tiempo agotado"),null);}};xhr.send(body?JSON.stringify(body):null);return;}catch(_){}}
     var fetchFn=w.fetch||(typeof fetch==="function"?fetch:null);
     if(fetchFn){var opts={method:method,cache:"no-store"};if(body){opts.headers={"Content-Type":"application/json"};opts.body=JSON.stringify(body);}fetchFn(url,opts).then(function(r){if(!r||!r.ok)throw new Error("HTTP "+(r?r.status:0));return r.json();}).then(function(d){cb(null,d);}).catch(function(e){cb(e||new Error("Error de red"),null);});return;}
     cb(new Error("Sin transporte HTTP"),null);
