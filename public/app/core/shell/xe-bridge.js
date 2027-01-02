@@ -1204,6 +1204,181 @@
     if (/SA_Live_dash_cenc/i.test(t)) return t.replace(/SA_Live_dash_cenc/i, 'SA_Live_dash_enc_C');
     return '';
   }
+  // === v143: fallback DIRECTO sin /tok_ (sin tokenizar, sin relay, Shaka sigue siendo
+  // el reproductor que carga estas URLs) ===
+  // Prueba variantes de subdominio del CDN de cvattv + la variante SA_Live_dash_enc_C, por si
+  // el host/variante que vino del catalogo esta caido para esta IP/ISP pero otro subdominio del
+  // mismo CDN si responde. La lista es ajustable a mano: sumar aqui cualquier subdominio nuevo
+  // que se detecte funcionando (no hay forma de "adivinarlos" con certeza, por eso se prueban
+  // en orden en vez de asumir que uno en particular sirve).
+  var FLOW_CVATTV_HOST_CANDIDATES = [
+    'cdn.cvattv.com.ar',
+    'cdn01.cvattv.com.ar',
+    'cdn02.cvattv.com.ar',
+    'cdn1.cvattv.com.ar',
+    'cdn2.cvattv.com.ar',
+    'cdnlive.cvattv.com.ar',
+    'live.cvattv.com.ar'
+  ];
+  function flowSwapDashVariant(u, wantCenc) {
+    if (!u) return u;
+    if (wantCenc) {
+      if (/SA_Live_dash_cenc/i.test(u)) return u;
+      return u.replace(/SA_Live_dash_enc_C/i, 'SA_Live_dash_cenc').replace(/SA_Live_dash_enc_U/i, 'SA_Live_dash_cenc').replace(/SA_Live_dash_enc\b/i, 'SA_Live_dash_cenc');
+    }
+    if (/SA_Live_dash_enc_C/i.test(u)) return u;
+    if (/SA_Live_dash_cenc/i.test(u)) return u.replace(/SA_Live_dash_cenc/i, 'SA_Live_dash_enc_C');
+    return u;
+  }
+  // Lista ordenada de URLs DIRECTAS (mismo path, sin /tok_, sin relay) para reintentar cuando
+  // la URL original y su /tok_ fallan: cada host candidato, en las dos variantes (cenc y enc_C).
+  function flowBuildDirectNoTokCandidates(rawUrl) {
+    var base = flowNormalizeDashUrl(rawUrl);
+    if (!base || !flowIsCvattvDash(base)) return [];
+    var baseNoTok = flowHasTok(base) ? base.replace(/\/tok_[^/]+\//i, '/') : base;
+    var path = '';
+    try { var pu = new URL(baseNoTok); path = pu.pathname + pu.search; } catch (_) {
+      var m = /^https?:\/\/[^\/]+(\/.*)$/i.exec(baseNoTok);
+      path = m ? m[1] : '';
+    }
+    if (!path) return [];
+    var origHost = '';
+    try { origHost = new URL(baseNoTok).hostname.toLowerCase(); } catch (_) {}
+    var hosts = FLOW_CVATTV_HOST_CANDIDATES.slice();
+    if (origHost && hosts.indexOf(origHost) === -1) hosts.unshift(origHost);
+    var seen = {};
+    var out = [];
+    for (var hi = 0; hi < hosts.length; hi++) {
+      for (var vi = 0; vi < 2; vi++) {
+        var variantUrl = flowSwapDashVariant('https://' + hosts[hi] + path, vi === 0);
+        if (flowHasTok(variantUrl) || seen[variantUrl] || variantUrl === baseNoTok) continue;
+        seen[variantUrl] = true;
+        out.push(variantUrl);
+      }
+    }
+    return out;
+  }
+  w.__xeBuildCvattvDirectCandidates = flowBuildDirectNoTokCandidates;
+  // === Modo opcional con la extension "VideoPlayer MPD/M3U8/M3U/EPG" (sharkiller.dev) ===
+  // ID de Chrome: opmeopcambhfimffbomjgemehjkbbmji. Protocolo publico (wiki del proyecto,
+  // paginas "Embed player" y "URL parameters"): la extension tiene sus propias paginas de
+  // reproduccion (chrome-extension://<id>/pages/player.html para un MPD/video suelto,
+  // .../iptv/player.html para listas .m3u/.m3u8); la URL del medio va como hash (#url) y un
+  // parametro opcional &headers= con un JSON en Base64 ({"origin":"...","referer":"...",
+  // "user-agent":"..."}) fuerza esos headers en el pedido que hace la extension. Eso es lo que
+  // permite fijar Origin/Referer de portal.app.flow.com.ar cuando el borde lo exige, algo que
+  // una WebApp pura no puede hacer via fetch/XHR/Shaka (el navegador no deja falsificar esos
+  // headers). No expone ningun objeto en window: se detecta metiendo un iframe oculto a su
+  // pagina y viendo si carga (si no esta instalada, el navegador tira net::ERR_FAILED).
+  // Si no esta instalada, no pasa nada: se sigue con el fallback 100% directo de siempre.
+  var FLOW_EXT_ID = 'opmeopcambhfimffbomjgemehjkbbmji';
+  function flowExtPlayerUrl(kind) {
+    return 'chrome-extension://' + FLOW_EXT_ID + '/' + (kind === 'iptv' ? 'iptv/player.html' : 'pages/player.html');
+  }
+  var flowExtCache = { checked: false, available: false, pending: null };
+  function flowDetectExtension() {
+    if (flowExtCache.checked) return Promise.resolve(flowExtCache.available);
+    if (flowExtCache.pending) return flowExtCache.pending;
+    flowExtCache.pending = new Promise(function (resolve) {
+      var done = false;
+      function finish(ok) {
+        if (done) return;
+        done = true;
+        flowExtCache.checked = true;
+        flowExtCache.available = ok;
+        flowExtCache.pending = null;
+        resolve(ok);
+      }
+      try {
+        var ifr = document.createElement('iframe');
+        ifr.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;';
+        ifr.src = flowExtPlayerUrl('direct');
+        var timer = setTimeout(function () { try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (_) {} finish(false); }, 1500);
+        ifr.onload = function () { clearTimeout(timer); try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (_) {} finish(true); };
+        ifr.onerror = function () { clearTimeout(timer); try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (_) {} finish(false); };
+        document.documentElement.appendChild(ifr);
+      } catch (_) { finish(false); }
+    });
+    return flowExtCache.pending;
+  }
+  function flowExtensionAvailable() { return !!flowExtCache.available; }
+  // Dispara la deteccion apenas carga el bridge para que ya este resuelta cuando haga falta.
+  try { flowDetectExtension(); } catch (_) {}
+  // Arma la URL de la extension (headers embebidos en Base64) para el MPD/URL dado.
+  function flowBuildExtensionPlayerUrl(mediaUrl, headers) {
+    var s = String(mediaUrl || '');
+    var kind = (/\.m3u8?(?:$|[?#])/i.test(s) && !/\.mpd(?:$|[?#])/i.test(s)) ? 'iptv' : 'direct';
+    var base = flowExtPlayerUrl(kind);
+    var h = headers || {};
+    var qs = '';
+    try {
+      var ua = h.userAgent || h['user-agent'];
+      if (h.origin || h.referer || ua) {
+        var hdrObj = {};
+        if (h.origin) hdrObj.origin = h.origin;
+        if (h.referer) hdrObj.referer = h.referer;
+        if (ua) hdrObj['user-agent'] = ua;
+        qs = '&headers=' + encodeURIComponent(btoa(JSON.stringify(hdrObj)));
+      }
+    } catch (_) {}
+    return base + '#' + mediaUrl + qs;
+  }
+  w.__xeFlowBuildExtensionPlayerUrl = flowBuildExtensionPlayerUrl;
+  w.__xeFlowExtensionAvailable = flowExtensionAvailable;
+  w.__xeFlowExtensionDetect = flowDetectExtension;
+  // === v7.24.8b: "no-referrer" scoped a la ventana en que se prueba el fallback directo ===
+  // Replica el <meta name="referrer" content="no-referrer"> que usan los wrappers que abren
+  // cvattv directo sin token: mientras el CDN no exija Origin/Referer de portal.app.flow.com.ar
+  // (esa parte la cubre la extension, no esto), no mandar Referer del todo suele alcanzar.
+  // Se agrega/saca dinamicamente para no afectar al resto de la app (relay, pelisjuanita, etc.,
+  // que van con headers explicitos via el Worker y no dependen del Referer real del navegador).
+  function flowApplyNoReferrer() {
+    try {
+      var existing = document.querySelector('meta[name="referrer"][data-xe-flow-direct]');
+      if (existing) return existing;
+      var m = document.createElement('meta');
+      m.setAttribute('name', 'referrer');
+      m.setAttribute('content', 'no-referrer');
+      m.setAttribute('data-xe-flow-direct', '1');
+      document.head.appendChild(m);
+      return m;
+    } catch (_) { return null; }
+  }
+  function flowRemoveNoReferrer(m) {
+    try { if (m && m.parentNode) m.parentNode.removeChild(m); } catch (_) {}
+  }
+  w.__xeApplyNoReferrer = flowApplyNoReferrer;
+  w.__xeRemoveNoReferrer = flowRemoveNoReferrer;
+  // Prueba liviana (GET con Range de 1 byte, sin cookies, sin referrer) antes de cargar el
+  // candidato en Shaka: como la respuesta cross-origin suele venir opaca (no se puede leer el
+  // status), que la promesa resuelva sin tirar error ya indica que el host respondio algo; un
+  // error de red/DNS (host caido o bloqueado) sí se puede detectar y descarta ese candidato.
+  function flowProbeDirectUrl(url) {
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(ok) { if (!done) { done = true; resolve(ok); } }
+      var ctrl = null, timer = null;
+      try {
+        if (typeof AbortController !== 'undefined') {
+          ctrl = new AbortController();
+          timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 3000);
+        }
+      } catch (_) {}
+      var opts = { method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', headers: { Range: 'bytes=0-0' } };
+      if (ctrl) opts.signal = ctrl.signal;
+      var fetchFn = (typeof fetch === 'function') ? fetch : null;
+      if (!fetchFn) { finish(true); return; }
+      fetchFn(url, opts).then(function (r) {
+        if (timer) clearTimeout(timer);
+        try { if (r.body && r.body.cancel) r.body.cancel(); } catch (_) {}
+        finish(r.type === 'opaque' || (r.status > 0 && r.status < 400));
+      }).catch(function () {
+        if (timer) clearTimeout(timer);
+        finish(false);
+      });
+    });
+  }
+  w.__xeProbeCvattvDirectUrl = flowProbeDirectUrl;
   // === v131: FlowToken DIRECTO desde la TV (IP argentina, sin Worker/Render) ===
   var FLOW_DIRECT_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Mobile Safari/537.36';
   var flowDirectTokenCache = {};
@@ -1220,15 +1395,15 @@
       function finish(v) { if (!done) { done = true; resolve(v); } }
       var fetchFn = (typeof fetch === 'function') ? fetch : null;
       if (fetchFn) {
-        var ctrl = null;
-        var timer = null;
-        try {
-          if (typeof AbortController !== 'undefined') {
-            ctrl = new AbortController();
-            timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 3000);
-          }
-        } catch (_) {}
         function doFetch(mode, isRetry) {
+          var ctrl = null;
+          var timer = null;
+          try {
+            if (typeof AbortController !== 'undefined') {
+              ctrl = new AbortController();
+              timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 2800);
+            }
+          } catch (_) {}
           var opts = { method: 'GET', credentials: 'omit', redirect: mode };
           if (ctrl) opts.signal = ctrl.signal;
           fetchFn(url, opts).then(function (r) {
@@ -1240,8 +1415,7 @@
             /* opaqueredirect: el navegador siguio el redirect pero oculta
                Location y r.url. Reintentar siguiendo y leyendo r.url. */
             if (!isRetry && (rtype === 'opaqueredirect' || (!loc && r.status === 0))) {
-              try { if (timer) clearTimeout(timer); } catch (_) {}
-              timer = setTimeout(function () { try { ctrl && ctrl.abort(); } catch (_) {} }, 3000);
+              try { if (r.body && r.body.cancel) r.body.cancel(); } catch (_) {}
               doFetch('follow', true);
               return;
             }
@@ -1305,10 +1479,31 @@
     }
     return flowTokenizeDirectJs(start);
   }
+  function flowClearTokenCache(rawUrl) {
+    if (!rawUrl) { flowDirectTokenCache = {}; return; }
+    var norm = flowNormalizeDashUrl(rawUrl);
+    if (flowDirectTokenCache[norm]) delete flowDirectTokenCache[norm];
+    if (flowDirectTokenCache[rawUrl]) delete flowDirectTokenCache[rawUrl];
+    for (var ck in flowDirectTokenCache) {
+      if (Object.prototype.hasOwnProperty.call(flowDirectTokenCache, ck)) {
+        var entry = flowDirectTokenCache[ck];
+        if (entry && entry.url && entry.url === rawUrl) delete flowDirectTokenCache[ck];
+      }
+    }
+  }
+  w.__xeClearFlowTokenCache = flowClearTokenCache;
+  w.__xeRetokenizeFlowUrl = function (rawUrl, clearOld) {
+    if (clearOld) flowClearTokenCache(rawUrl);
+    var baseTarget = rawUrl;
+    if (clearOld && flowHasTok(rawUrl)) {
+      baseTarget = String(rawUrl).replace(/\/tok_[^/]+\//i, '/');
+    }
+    return flowTokenizeDirect(baseTarget);
+  };
   function flowTokenizeDirectJs(start) {
     var current = start;
     var hops = 0;
-    var deadline = Date.now() + 3500;
+    var deadline = Date.now() + 7000;
     function step() {
       if (Date.now() > deadline) return Promise.resolve({ url: current, origin: 'https://portal.app.flow.com.ar', referer: 'https://portal.app.flow.com.ar/', flowTokenized: flowHasTok(current) });
       if (flowHasTok(current)) {
@@ -1335,6 +1530,11 @@
   var pelisCanalesCache = null;
   var pelisCanalesTs = 0;
   var pelisCanalesPromise = null;
+  var pelisBlockedUntil = 0;
+  var PELIS_BLOCK_COOLDOWN_MS = 10 * 60 * 1000;
+  function pelisIsBlocked() {
+    return !!(pelisBlockedUntil && Date.now() < pelisBlockedUntil);
+  }
   function pelisFetchJson(url) {
     return new Promise(function (resolve, reject) {
       try {
@@ -1345,12 +1545,22 @@
         xhr.onreadystatechange = function () {
           if (xhr.readyState === 4) {
             if (xhr.status >= 200 && xhr.status < 300) {
-              try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
-            } else { reject(new Error('HTTP ' + xhr.status)); }
+              var rawTxt = String(xhr.responseText || '').replace(/^\s+/, '');
+              if (/^<!doctype|^<html/i.test(rawTxt)) {
+                pelisBlockedUntil = Date.now() + PELIS_BLOCK_COOLDOWN_MS;
+                return reject(new Error('Cloudflare HTML'));
+              }
+              try { resolve(JSON.parse(rawTxt)); } catch (e) { reject(e); }
+            } else {
+              if (xhr.status === 0 || xhr.status === 401 || xhr.status === 403 || xhr.status === 503) {
+                pelisBlockedUntil = Date.now() + PELIS_BLOCK_COOLDOWN_MS;
+              }
+              reject(new Error('HTTP ' + xhr.status));
+            }
           }
         };
-        xhr.onerror = function () { reject(new Error('red')); };
-        xhr.ontimeout = function () { reject(new Error('timeout')); };
+        xhr.onerror = function () { pelisBlockedUntil = Date.now() + PELIS_BLOCK_COOLDOWN_MS; reject(new Error('red')); };
+        xhr.ontimeout = function () { pelisBlockedUntil = Date.now() + PELIS_BLOCK_COOLDOWN_MS; reject(new Error('timeout')); };
         xhr.send(null);
       } catch (e) { reject(e); }
     });
@@ -1358,10 +1568,12 @@
   function pelisLoadCanales(force) {
     var now = Date.now();
     if (!force && pelisCanalesCache && (now - pelisCanalesTs) < 5 * 60 * 1000) return Promise.resolve(pelisCanalesCache);
+    if (!force && pelisIsBlocked()) return Promise.reject(new Error('pelis-cooldown'));
     if (pelisCanalesPromise && !force) return pelisCanalesPromise;
+    if (force) pelisBlockedUntil = 0;
     pelisCanalesPromise = pelisFetchJson(PELIS_CANALES_URL).then(function (data) {
       var list = Array.isArray(data) ? data : (data && (data.canales || data.data)) || [];
-      pelisCanalesCache = list; pelisCanalesTs = Date.now(); pelisCanalesPromise = null;
+      pelisCanalesCache = list; pelisCanalesTs = Date.now(); pelisBlockedUntil = 0; pelisCanalesPromise = null;
       return list;
     }).catch(function (e) { pelisCanalesPromise = null; throw e; });
     return pelisCanalesPromise;
@@ -1490,14 +1702,15 @@
       var norm = flowNormalizeDashUrl(dash);
       var altDash = flowAlternateDashUrl(norm);
       var ckMap = pelisClearKeysFrom(c);
+      var directCandidates = flowBuildDirectNoTokCandidates(norm);
       if (opts.skipTokenize) {
-        return Promise.resolve({ url: norm, proxyPath: norm, directUrl: norm, fallbackDashUrl: altDash, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' });
+        return Promise.resolve({ url: norm, proxyPath: norm, directUrl: norm, fallbackDashUrl: altDash, fallbackDashUrls: directCandidates, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' });
       }
       return flowTokenizeDirect(norm).then(function (ft) {
         if (ft && ft.flowTokenized && ft.url) {
-          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, fallbackDashUrl: altDash, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
+          return { url: ft.url, proxyPath: ft.url, directUrl: ft.url, fallbackDashUrl: altDash, fallbackDashUrls: directCandidates, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: true, name: c.nombre || c.name || '' };
         }
-        return { url: norm, proxyPath: norm, directUrl: norm, fallbackDashUrl: altDash, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
+        return { url: norm, proxyPath: norm, directUrl: norm, fallbackDashUrl: altDash, fallbackDashUrls: directCandidates, isDash: true, isHls: false, drmScheme: 'clearkey', drmLicenseUri: '', clearKeys: ckMap, referer: 'https://portal.app.flow.com.ar/', origin: 'https://portal.app.flow.com.ar', userAgent: FLOW_DIRECT_UA, flowTokenized: false, name: c.nombre || c.name || '' };
       });
     }
     if (emb) {
@@ -1548,6 +1761,7 @@
         return pelisResolveFromItem({ m3u8: chosenUrl, nombre: item0.nombre }, { skipTokenize: skipTokenize, preferKind: 'hls' });
       }
       if (!chosenUrl && /pelisjuanita/i.test(String(chosen.provider || chosen.providerLabel || chosen.label || ''))) {
+        if (pelisIsBlocked() && !(params && params.forceRefresh === true)) return Promise.resolve(null);
         var prefK = (chosen.kind === 'dash' || chosen.isDash || chosen.drmScheme === 'clearkey') ? 'dash' : ((chosen.kind === 'hls' || chosen.isHls) ? 'hls' : '');
         return pelisFindChannel(params, meta).then(function (c) {
           return c ? pelisResolveFromItem(c, { skipTokenize: skipTokenize, preferKind: prefK }) : null;
@@ -1559,6 +1773,7 @@
         return Promise.resolve(null);
       }
     }
+    if (pelisIsBlocked() && !(params && params.forceRefresh === true)) return Promise.resolve(null);
     return pelisFindChannel(params, meta).then(function (c) { return c ? pelisResolveFromItem(c, { skipTokenize: skipTokenize }) : null; });
   }
 
@@ -1571,7 +1786,7 @@
       return Promise.resolve({ url: (data && data.url) || cand, directUrl: direct || cand, origin: (data && data.origin) || '', referer: (data && data.referer) || '', flowTokenized: !!(data && data.flowTokenized) });
     }
     if (flowHasTok(cand)) {
-      return Promise.resolve({ url: cand, directUrl: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.py', referer: (data && data.referer) || 'https://portal.app.flow.com.py/', flowTokenized: true });
+      return Promise.resolve({ url: cand, directUrl: cand, origin: (data && data.origin) || 'https://portal.app.flow.com.ar', referer: (data && data.referer) || 'https://portal.app.flow.com.ar/', flowTokenized: true });
     }
     var normalized = flowNormalizeDashUrl(cand);
     /* v145 web-only: no devolver la URL cruda "para ExoPlayer"; tokenizar por web
@@ -1606,7 +1821,12 @@
     if (!hasExplicitSrcIdx && topMetaSrc && (topMetaSrc.kind === 'embed' || topMetaSrc.kind === 'page')) return true;
     if ((params && params.pelisPageUrl) || (chosenSrc && chosenSrc.pelisPageUrl) || /pelisjuanita\.com\/|pinkfruti\.sbs|bestleague\.day|tvf90\.com|tv-90\.com|msvhub\.sbs/i.test(u)) return true;
     if (!hasExplicitSrcIdx && ((earlyMeta && earlyMeta.pelisPageUrl) || (topMetaSrc && topMetaSrc.pelisPageUrl))) return true;
-    if (/cvattv\.com\.ar/i.test(u) || /\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(u)) return false; /* v134: directo en repo */
+    if (/cvattv\.com\.ar/i.test(u)) {
+      var ckMeta = (chosenSrc && chosenSrc.clearKeys) || (topMetaSrc && topMetaSrc.clearKeys) || (earlyMeta && earlyMeta.clearKeys) || (params && params.clearKeys);
+      var licMeta = (chosenSrc && chosenSrc.drmLicenseUri) || (topMetaSrc && topMetaSrc.drmLicenseUri) || (earlyMeta && earlyMeta.drmLicenseUri) || (params && params.drmLicenseUri) || '';
+      return !(flowHasTok(u) && (ckMeta || licMeta));
+    }
+    if (/\.mpd(?:$|[?#])|\/manifest(?:\.mpd)?(?:$|[?#])/i.test(u)) return false;
     if (chosenSrc && (chosenSrc.kind === 'dash' || chosenSrc.isDash || chosenSrc.drmScheme)) return true;
     if (!hasExplicitSrcIdx && ((params && (params.drmScheme || params.isDash)) || (earlyMeta && (earlyMeta.drmScheme || earlyMeta.isDash)) || (topMetaSrc && (topMetaSrc.kind === 'dash' || topMetaSrc.isDash || topMetaSrc.drmScheme)))) return true;
     if (/^http:\/\//i.test(u)) return true;
@@ -1661,6 +1881,7 @@
       proxyPath: cleanUrl,
       directUrl: (resolvedMeta && resolvedMeta.directUrl) || '',
       fallbackDashUrl: (resolvedMeta && resolvedMeta.fallbackDashUrl) || '',
+      fallbackDashUrls: (resolvedMeta && resolvedMeta.fallbackDashUrls) || [],
       flowTokenized: Boolean(resolvedMeta && resolvedMeta.flowTokenized),
       kind: resKind || (isYoutube ? 'youtube' : (isDash ? 'dash' : (isHls ? 'hls' : (isEmbedFrame ? 'embed' : '')))),
       frameBlocked: Boolean(resolvedMeta && resolvedMeta.frameBlocked),
@@ -1838,35 +2059,51 @@
             if (!isNativeExo && rData2.directUrl && flowIsCvattvDash(rData2.directUrl) && !rData2.flowTokenized && /\/stream\?/i.test(String(rawWorkerPlay))) {
               rawWorkerPlay = rData2.directUrl;
             }
-            var built2 = buildDirectLiveResponse(rawWorkerPlay, params, rData2);
-            var merged2 = Array.isArray(rData2.sources) && rData2.sources.length
-              ? rData2.sources.slice()
-              : (metaSrcs.length ? metaSrcs.slice() : []);
-            if (merged2.length) {
-              built2.sources = merged2;
-              if (earlyMeta && !reqAgendaUrl2) {
-                earlyMeta.sources = merged2.slice();
-                earlyMeta.sourceCount = merged2.length;
+            var finishWorkerFallback = function (finalUrl, ftMeta) {
+              var mergedMeta = rData2;
+              if (ftMeta && ftMeta.url) {
+                mergedMeta = {};
+                for (var mk in rData2) if (Object.prototype.hasOwnProperty.call(rData2, mk)) mergedMeta[mk] = rData2[mk];
+                mergedMeta.url = ftMeta.url;
+                mergedMeta.proxyPath = ftMeta.url;
+                mergedMeta.directUrl = ftMeta.url;
+                mergedMeta.flowTokenized = Boolean(ftMeta.flowTokenized);
+                if (ftMeta.origin) mergedMeta.origin = ftMeta.origin;
+                if (ftMeta.referer) mergedMeta.referer = ftMeta.referer;
               }
+              var built2 = buildDirectLiveResponse(finalUrl, params, mergedMeta);
+              var merged2 = Array.isArray(rData2.sources) && rData2.sources.length
+                ? rData2.sources.slice()
+                : (metaSrcs.length ? metaSrcs.slice() : []);
+              if (merged2.length) {
+                built2.sources = merged2;
+                if (earlyMeta && !reqAgendaUrl2) {
+                  earlyMeta.sources = merged2.slice();
+                  earlyMeta.sourceCount = merged2.length;
+                }
+              }
+              if (rData2.activeSourceIndex !== undefined) built2.activeSourceIndex = rData2.activeSourceIndex;
+              else if (hasExplicitSrcIdx) built2.activeSourceIndex = Number(reqSrcIdx);
+              if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, built2);
+              return deliverDirectLiveResult(built2, params, earlyMeta || mergedMeta, callback);
+            };
+            if (!isNativeExo && rData2.isDash && flowIsCvattvDash(rawWorkerPlay) && !flowHasTok(rawWorkerPlay)) {
+              var normWorkerDash = flowNormalizeDashUrl(rawWorkerPlay);
+              return flowTokenizeDirect(normWorkerDash).then(function (ft) {
+                if (ft && ft.flowTokenized && ft.url) return finishWorkerFallback(ft.url, ft);
+                return finishWorkerFallback(normWorkerDash, null);
+              }).catch(function () {
+                return finishWorkerFallback(normWorkerDash, null);
+              });
             }
-            if (rData2.activeSourceIndex !== undefined) built2.activeSourceIndex = rData2.activeSourceIndex;
-            else if (hasExplicitSrcIdx) built2.activeSourceIndex = Number(reqSrcIdx);
-            if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') w.XePlayerSources.updateFromResolved(earlyMeta || params, built2);
-            return deliverDirectLiveResult(built2, params, earlyMeta || rData2, callback);
+            return finishWorkerFallback(rawWorkerPlay, null);
           }, params.forceRefresh === true, hasExplicitSrcIdx ? Number(reqSrcIdx) : undefined, reqAgendaUrl2, reqSrcId);
         };
         return pelisResolveDirect(params, earlyMeta || chosenSrc || topMetaSrc).then(function (pr) {
           if (pr && pr.url) {
-            // v144 WEB PURA (sin ExoPlayer): si el catalogo PelisJuanita ya resolvio un
-            // DASH cvattv, se entrega directo a Shaka (tokenizado si se pudo; crudo si no,
-            // para que el propio Shaka siga el 302 -> /tok_ como hace la web de PelisJuanita).
-            // Antes, ante token fallido se consultaba el Worker y Shaka terminaba cargando
-            // una URL resuelta fuera de Argentina, sin token valido para esta IP: quedaba
-            // en "Cargando" en vista previa y en pantalla completa. El Worker sigue como
-            // respaldo solo cuando el catalogo no resuelve (pr null / rechazo), no para
-            // reemplazar una fuente cvattv ya resuelta.
-            if (false && !isNativeExo && !hasExplicitSrcIdx && !(params && params._isFailoverRetry) &&
-                pr.isDash && flowIsCvattvDash(pr.url) && !pr.flowTokenized &&
+            // Si el item cvattv llego sin clearKeys desde el listado local, consultar
+            // al Worker (sincronizado con PelisJuanita API) para completar las claves DRM.
+            if (!isNativeExo && pr.isDash && flowIsCvattvDash(pr.url) && !pr.clearKeys && !pr.drmLicenseUri &&
                 isWorkerLiveChannel(params, earlyMeta) &&
                 w.XeArgentinaLive && typeof w.XeArgentinaLive.resolve === 'function') {
               return pelisWorkerFallback(pr);
@@ -3276,7 +3513,7 @@
                       if (fr && fr.flowTokenized) data.flowTokenized = true;
                       if (fr && fr.origin && !data.origin) data.origin = fr.origin;
                       if (fr && fr.referer && !data.referer) data.referer = fr.referer;
-                    }).catch(function () {}).finally(flowStartDirect);
+                    }).then(flowStartDirect, flowStartDirect);
                   return;
                 }
                 callback(new Error(json && json.error || 'No se pudo sintonizar el canal'), { returnValue: false });
@@ -3426,21 +3663,33 @@
                 });
               }
               var fbBuilt2 = buildDirectLiveResponse(rData2.proxyPath || rData2.url, params, rData2);
-              var mergedFbSrcs = fbSrcs.length ? fbSrcs : (Array.isArray(rData2.sources) ? rData2.sources : []);
-              if (Array.isArray(rData2.sources) && rData2.sources.length) {
-                mergedFbSrcs = rData2.sources.slice();
-                if (localMatch2 && !reqAgendaUrl2) {
-                  localMatch2.sources = mergedFbSrcs.slice();
-                  localMatch2.sourceCount = mergedFbSrcs.length;
-                  if (rData2.embedUrl) localMatch2.embedUrl = rData2.embedUrl;
+              var finishOfflineFb = function (finalBuilt) {
+                var mergedFbSrcs = fbSrcs.length ? fbSrcs : (Array.isArray(rData2.sources) ? rData2.sources : []);
+                if (Array.isArray(rData2.sources) && rData2.sources.length) {
+                  mergedFbSrcs = rData2.sources.slice();
+                  if (localMatch2 && !reqAgendaUrl2) {
+                    localMatch2.sources = mergedFbSrcs.slice();
+                    localMatch2.sourceCount = mergedFbSrcs.length;
+                    if (rData2.embedUrl) localMatch2.embedUrl = rData2.embedUrl;
+                  }
                 }
+                if (mergedFbSrcs.length) finalBuilt.sources = mergedFbSrcs;
+                if (rData2.activeSourceIndex !== undefined) finalBuilt.activeSourceIndex = rData2.activeSourceIndex;
+                if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
+                  w.XePlayerSources.updateFromResolved(localMatch2 || params, finalBuilt);
+                }
+                return deliverDirectLiveResult(finalBuilt, params, localMatch2 || rData2, callback);
+              };
+              if (rData2.isDash && flowIsCvattvDash(fbBuilt2.url) && !flowHasTok(fbBuilt2.url)) {
+                var normFbDash = flowNormalizeDashUrl(fbBuilt2.url);
+                return flowTokenizeDirect(normFbDash).then(function (ft) {
+                  if (ft && ft.flowTokenized && ft.url) {
+                    fbBuilt2.url = ft.url; fbBuilt2.proxyPath = ft.url; fbBuilt2.directUrl = ft.url; fbBuilt2.flowTokenized = true;
+                  }
+                  return finishOfflineFb(fbBuilt2);
+                }).catch(function () { return finishOfflineFb(fbBuilt2); });
               }
-              if (mergedFbSrcs.length) fbBuilt2.sources = mergedFbSrcs;
-              if (rData2.activeSourceIndex !== undefined) fbBuilt2.activeSourceIndex = rData2.activeSourceIndex;
-              if (w.XePlayerSources && typeof w.XePlayerSources.updateFromResolved === 'function') {
-                w.XePlayerSources.updateFromResolved(localMatch2 || params, fbBuilt2);
-              }
-              return deliverDirectLiveResult(fbBuilt2, params, localMatch2 || rData2, callback);
+              return finishOfflineFb(fbBuilt2);
             }, params.forceRefresh === true, params && params.sourceIndex, reqAgendaUrl2, fbSrcId);
           }
         }

@@ -1561,6 +1561,7 @@ function xeMergeChannelMeta(ch,res){
   if(res.isHls!==undefined)ch.isHls=!!res.isHls;
   if(res.directUrl!==undefined)ch.directUrl=res.directUrl||"";
   if(res.fallbackDashUrl!==undefined)ch.fallbackDashUrl=res.fallbackDashUrl||"";
+  if(res.fallbackDashUrls!==undefined){ch.fallbackDashUrls=Array.isArray(res.fallbackDashUrls)?res.fallbackDashUrls:[];ch._directNoTokIdx=0;}
   if(res.kind!==undefined)ch.kind=res.kind||"";
   if(res.corsAllowed!==undefined)ch.corsAllowed=!!res.corsAllowed;
   if(res.frameBlocked!==undefined)ch.frameBlocked=!!res.frameBlocked;
@@ -1646,7 +1647,42 @@ function xeParseClearKeys(uri){
   }
   return count>0?keys:null;
 }
+function xeRemoveCvattvExtIframe(videoEl){
+  try{
+    var ifr=videoEl&&videoEl._cvattvExtIframe;
+    if(ifr&&ifr.parentNode)ifr.parentNode.removeChild(ifr);
+    if(videoEl)videoEl._cvattvExtIframe=null;
+  }catch(_){}
+}
+/* Ultimo recurso especifico de cvattv: si el borde exige Origin/Referer de
+   portal.app.flow.com.ar y hay instalada la extension "VideoPlayer MPD/M3U8/M3U/EPG", le
+   delegamos la reproduccion de ESTE canal a su propio reproductor (embebido en un iframe),
+   porque es la unica forma de fijar esos headers que una WebApp pura no puede falsificar.
+   Shaka sigue siendo el reproductor para todo lo demas; esto es solo un respaldo puntual. */
+function xeTryCvattvExtensionFallback(videoEl,ch,rawUrl,opts){
+  if(typeof window.__xeFlowExtensionAvailable!=="function"||!window.__xeFlowExtensionAvailable())return false;
+  if(typeof window.__xeFlowBuildExtensionPlayerUrl!=="function")return false;
+  var holder=videoEl&&videoEl.parentNode;
+  if(!holder)return false;
+  var headers={origin:"https://portal.app.flow.com.ar",referer:"https://portal.app.flow.com.ar/"};
+  if(ch&&ch.userAgent)headers.userAgent=ch.userAgent;
+  var baseUrl=String(rawUrl||"").replace(/\/tok_[^/]+\//i,"/");
+  var extUrl=window.__xeFlowBuildExtensionPlayerUrl(baseUrl,headers);
+  if(!extUrl)return false;
+  xeRemoveCvattvExtIframe(videoEl);
+  var ifr=document.createElement("iframe");
+  ifr.className="xe-cvattv-ext-player";
+  ifr.setAttribute("allow","autoplay; encrypted-media; fullscreen");
+  ifr.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000;z-index:5;";
+  ifr.src=extUrl;
+  try{holder.appendChild(ifr);}catch(_){return false;}
+  videoEl._cvattvExtIframe=ifr;
+  try{videoEl.classList.remove("is-active");}catch(_){}
+  if(opts&&opts.onLoaded)opts.onLoaded(extUrl);
+  return true;
+}
 function xeDestroyShaka(videoEl){
+  xeRemoveCvattvExtIframe(videoEl);
   if(!videoEl)return;
   var sp=videoEl._shakaInstance;
   videoEl._shakaInstance=null;
@@ -1659,7 +1695,7 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
   opts=opts||{};
   if(!videoEl||!rawUrl)return false;
   if(!window.shaka||!window.shaka.Player){
-    var waitLeft=typeof opts._shakaWait==="number"?opts._shakaWait:12;
+    var waitLeft=typeof opts._shakaWait==="number"?opts._shakaWait:40;
     if(waitLeft>0){
       setTimeout(function(){
         if(opts.isCancelled&&opts.isCancelled())return;
@@ -1762,15 +1798,93 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
     var code=(errObj&&errObj.code)||0;
     var cat=(errObj&&errObj.category)||0;
     if(cat===1||code===1001||code===1002||code===1003||code===0){
+      if(isCvattvShaka&&/\/tok_/i.test(String(rawUrl||""))&&!opts._tokRefreshed&&typeof window.__xeRetokenizeFlowUrl==="function"){
+        var oTok={},kTok;
+        for(kTok in opts)oTok[kTok]=opts[kTok];
+        oTok.forceDirect=true;
+        oTok._tokRefreshed=true;
+        window.__xeRetokenizeFlowUrl(rawUrl,true).then(function(ft){
+          if(videoEl._shakaInstance!==sp||(opts.isCancelled&&opts.isCancelled()))return;
+          if(ft&&ft.flowTokenized&&ft.url&&ft.url!==rawUrl){
+            xeStartShakaStream(videoEl,ft.url,ch,oTok);
+          }else{
+            handleShakaFail(errObj);
+          }
+        }).catch(function(){
+          if(videoEl._shakaInstance===sp&&!(opts.isCancelled&&opts.isCancelled()))handleShakaFail(errObj);
+        });
+        return;
+      }
       if(isCvattvShaka&&ch&&ch.fallbackDashUrl&&!opts._dashAltRetried&&ch.fallbackDashUrl!==rawUrl){
         var oAlt={},kAlt;
         for(kAlt in opts)oAlt[kAlt]=opts[kAlt];
         oAlt.forceDirect=true;
         oAlt._dashAltRetried=true;
+        if(!/\/tok_/i.test(String(ch.fallbackDashUrl))&&typeof window.__xeRetokenizeFlowUrl==="function"){
+          window.__xeRetokenizeFlowUrl(ch.fallbackDashUrl,false).then(function(ftAlt){
+            if(videoEl._shakaInstance!==sp||(opts.isCancelled&&opts.isCancelled()))return;
+            xeStartShakaStream(videoEl,(ftAlt&&ftAlt.url)||ch.fallbackDashUrl,ch,oAlt);
+          }).catch(function(){
+            if(videoEl._shakaInstance===sp&&!(opts.isCancelled&&opts.isCancelled()))xeStartShakaStream(videoEl,ch.fallbackDashUrl,ch,oAlt);
+          });
+          return;
+        }
         xeStartShakaStream(videoEl,ch.fallbackDashUrl,ch,oAlt);
         return;
       }
-      if(!viaRelay&&!(isCvattvShaka&&typeof xeHasMoreLiveSources==="function"&&xeHasMoreLiveSources(ch))&&relayBase&&!opts._relayRetried){
+      /* v7.24.8: fallback DIRECTO sin /tok_ (sin relay; Shaka sigue siendo el reproductor
+         mientras se prueban estos candidatos): recorre ch.fallbackDashUrls (otros subdominios
+         del CDN de cvattv + variante SA_Live_dash_enc_C) antes de resignarse a usar el relay. */
+      if(isCvattvShaka&&ch&&Array.isArray(ch.fallbackDashUrls)&&ch.fallbackDashUrls.length){
+        var dIdx=(typeof ch._directNoTokIdx==="number")?ch._directNoTokIdx:0;
+        /* Primera pasada: probar todos los candidatos en paralelo (sin token, sin referrer) y
+           reordenar dejando primero los que respondieron, antes de gastar un Shaka.load() por
+           cada uno. Si algo falla en el probe, igual se sigue con el orden original. */
+        if(dIdx===0&&!ch._directNoTokProbed){
+          ch._directNoTokProbed=true;
+          if(typeof window.__xeProbeCvattvDirectUrl==="function"){
+            ch._directNoTokMeta=(typeof window.__xeApplyNoReferrer==="function")?window.__xeApplyNoReferrer():null;
+            var candidates=ch.fallbackDashUrls;
+            Promise.all(candidates.map(function(u){
+              return window.__xeProbeCvattvDirectUrl(u).then(function(ok){return{u:u,ok:ok};});
+            })).then(function(results){
+              if(videoEl._shakaInstance!==sp||(opts.isCancelled&&opts.isCancelled()))return;
+              var ok=[],fail=[];
+              for(var ri=0;ri<results.length;ri++){(results[ri].ok?ok:fail).push(results[ri].u);}
+              if(ok.length)ch.fallbackDashUrls=ok.concat(fail);
+              handleShakaFail(errObj);
+            }).catch(function(){
+              if(videoEl._shakaInstance===sp&&!(opts.isCancelled&&opts.isCancelled()))handleShakaFail(errObj);
+            });
+            return;
+          }
+        }
+        if(dIdx<ch.fallbackDashUrls.length){
+          var nextDirect=ch.fallbackDashUrls[dIdx];
+          ch._directNoTokIdx=dIdx+1;
+          var oDir={},kDir;
+          for(kDir in opts)oDir[kDir]=opts[kDir];
+          oDir.forceDirect=true;
+          if(!ch._directNoTokMeta&&typeof window.__xeApplyNoReferrer==="function")ch._directNoTokMeta=window.__xeApplyNoReferrer();
+          var origOnLoadedDir=oDir.onLoaded;
+          oDir.onLoaded=function(u){
+            if(ch._directNoTokMeta&&typeof window.__xeRemoveNoReferrer==="function"){window.__xeRemoveNoReferrer(ch._directNoTokMeta);ch._directNoTokMeta=null;}
+            if(origOnLoadedDir)origOnLoadedDir(u);
+          };
+          xeStartShakaStream(videoEl,nextDirect,ch,oDir);
+          return;
+        }
+        if(ch._directNoTokMeta&&typeof window.__xeRemoveNoReferrer==="function"){window.__xeRemoveNoReferrer(ch._directNoTokMeta);ch._directNoTokMeta=null;}
+        /* Se agotaron los candidatos directos. Si el borde realmente exige Origin/Referer de
+           portal.app.flow.com.ar y hay instalada la extension "VideoPlayer MPD/M3U8/M3U/EPG"
+           (sharkiller.dev), le pasamos la reproduccion a su propio reproductor embebido en un
+           iframe (unica forma de falsificar esos headers; una WebApp pura no puede). Si no esta
+           instalada, se sigue de largo hacia el relay como hasta ahora. */
+        if(!opts._cvattvExtTried&&xeTryCvattvExtensionFallback(videoEl,ch,rawUrl,opts)){
+          return;
+        }
+      }
+      if(!viaRelay&&!(isCvattvShaka&&(/\/tok_/i.test(String(rawUrl||""))||(typeof xeHasMoreLiveSources==="function"&&xeHasMoreLiveSources(ch))))&&relayBase&&!opts._relayRetried){
         if(window.XuperRelay&&window.XuperRelay.markStreamHostBlocked)window.XuperRelay.markStreamHostBlocked(rawUrl);
         var o2={},k2;
         for(k2 in opts)o2[k2]=opts[k2];
@@ -1798,7 +1912,9 @@ function xeStartShakaStream(videoEl,rawUrl,ch,opts){
     }else if(scheme==="widevine"&&(cat===6||(code>=6000&&code<7000))){
       msg="Este canal requiere DRM Widevine no compatible en este navegador";
     }else if(code===1001||code===1002||code===1003){
-      msg="La señal DASH no respondió (bloqueo de red/ISP o CORS)";
+      msg=isCvattvShaka
+        ?"La señal Flow (cvattv) no respondió desde el navegador (CORS, token o bloqueo geo/red)"
+        :"La señal DASH no respondió (bloqueo de red/ISP o CORS)";
     }else if(cat===6||(code>=6000&&code<7000)){
       msg="No se pudo validar la clave DRM del canal";
     }else if(code){
@@ -1838,6 +1954,8 @@ function ht(){
     try{if(window.CactusAVPlay&&typeof window.CactusAVPlay.stop==="function")window.CactusAVPlay.stop();}catch(_){}
   }
   try{if(window.XeYouTube)window.XeYouTube.hide($);}catch(_){}
+  try{if(typeof window.__xeRemoveNoReferrer==="function")window.__xeRemoveNoReferrer(document.querySelector('meta[name="referrer"][data-xe-flow-direct]'));}catch(_){}
+  try{if(dt)xeRemoveCvattvExtIframe(dt);}catch(_){}
   if($)$.classList.remove("is-preview-playing","is-preview-loading");
   if(ct)ct.textContent="";
   if(dt){
@@ -1899,6 +2017,13 @@ function xeTryNextLiveSource(ch,mode,failedUrl,errMsg){
   nextCh.agendaUrl=(nextSrc&&nextSrc.agendaUrl)?nextSrc.agendaUrl:"";
   nextCh.kind=(nextSrc&&nextSrc.kind)||"";
   nextCh.fallbackDashUrl="";
+  nextCh.fallbackDashUrls=[];
+  nextCh._directNoTokIdx=0;
+  nextCh._directNoTokProbed=false;
+  if(ch&&ch._directNoTokMeta&&typeof window.__xeRemoveNoReferrer==="function"){window.__xeRemoveNoReferrer(ch._directNoTokMeta);ch._directNoTokMeta=null;}
+  nextCh._directNoTokMeta=null;
+  try{if(pe)xeRemoveCvattvExtIframe(pe);}catch(_){}
+  try{if(dt)xeRemoveCvattvExtIframe(dt);}catch(_){}
   nextCh.drmScheme="";
   nextCh.drmLicenseUri="";
   nextCh.clearKeys=null;
@@ -5411,7 +5536,7 @@ function xeBindFullscreenLiveHandlers(v,curUrl){
     var c=v.error?v.error.code:0;
     if(v._hlsInstance&&!v._hlsFatal)return;
     if(v._shakaInstance&&!v._shakaFatal)return;
-    if(c===4&&"live"===ke.playerMode)return;
+    if(c===4&&"live"===ke.playerMode&&(v._hlsInstance||v._shakaInstance))return;
     var chObj=window.__xuperCurrentLiveChannel||z[ke.channel];
     if(chObj&&xeTryNextLiveSource(chObj,"player",curUrl||"",String(c)))return;
     ke.streamError="Error de video canal (código "+c+")";
