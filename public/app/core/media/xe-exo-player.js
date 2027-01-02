@@ -834,9 +834,39 @@
       } catch (_) {}
     }
 
-    // 2) Respaldo Live directo / inline -> XuperRelay (si el CDN bloquea IP directa)
+    // 2) Respaldo Live directo / inline -> XuperRelay (si el CDN bloquea IP directa) o rotación cvattv
     // Nunca enviar cvattv.com.ar (con o sin tok_) al Worker en EE. UU.: ExoPlayer ya corre en la IP del dispositivo.
     var xeIsCvattv = isCvattvUrl(state.rawUrl);
+    if (xeIsCvattv && (state.mode === 'live-direct' || state.mode === 'inline-live') && !state.hasPlayed &&
+        Array.isArray(state.cvattvFallbacks) && state.cvattvFallbacks.length && b) {
+      var nextCvIdx = Number(state.cvattvFallbackIdx || 0);
+      if (nextCvIdx < state.cvattvFallbacks.length) {
+        var nextCvUrl = String(state.cvattvFallbacks[nextCvIdx] || '');
+        state.cvattvFallbackIdx = nextCvIdx + 1;
+        if (nextCvUrl && nextCvUrl !== state.rawUrl) {
+          state.rawUrl = nextCvUrl;
+          var isEncC = /SA_Live_dash_enc_C/i.test(nextCvUrl) && !xeFlowHasTok(nextCvUrl);
+          var cvHdrs = {};
+          if (!isEncC) {
+            if (state.referer) cvHdrs.Referer = state.referer;
+            if (state.origin) cvHdrs.Origin = state.origin;
+          }
+          if (state.userAgent) cvHdrs['User-Agent'] = state.userAgent;
+          try {
+            b.openMedia(JSON.stringify({
+              mode: 'live',
+              url: nextCvUrl,
+              mimeType: state.mimeType || 'application/dash+xml',
+              drmScheme: state.drmScheme || '',
+              drmLicenseUri: state.drmLicenseUri || '',
+              clearKeys: state.clearKeys || null,
+              headers: attachRelayHeadersIfNeeded(nextCvUrl, cvHdrs)
+            }));
+            return;
+          } catch (_) {}
+        }
+      }
+    }
     if (!xeIsCvattv && (state.mode === 'live-direct' || state.mode === 'inline-live') && !state.usedFallback && b &&
         w.XuperRelay && typeof w.XuperRelay.streamUrl === 'function' &&
         typeof w.XuperRelay.relayBase === 'function' && w.XuperRelay.relayBase()) {
@@ -1019,6 +1049,8 @@
       referer: (extra && extra.referer) || '',
       origin: (extra && extra.origin) || '',
       userAgent: (extra && extra.userAgent) || '',
+      cvattvFallbacks: (extra && Array.isArray(extra.cvattvFallbacks)) ? extra.cvattvFallbacks.slice() : [],
+      cvattvFallbackIdx: 0,
       muted: !!(extra && extra.muted),
       _inlineOnPlaying: (extra && extra.onPlaying) || null,
       _inlineOnWaiting: (extra && extra.onWaiting) || null,
@@ -1267,13 +1299,35 @@
     return String(u || '').replace('SA_Live_dash_enc_C', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc_U', 'SA_Live_dash_cenc').replace('SA_Live_dash_enc', 'SA_Live_dash_cenc');
   }
   function xeFlowHasTok(u) { return /\/tok_/i.test(String(u || '')); }
+  function xeFlowIsDirectEncC(u) { return /SA_Live_dash_enc_C/i.test(String(u || '')); }
+  function xeBuildCvattvFallbackList(primaryUrl, opts) {
+    var list = [];
+    function add(u) {
+      var s = String(u || '');
+      if (s && s !== primaryUrl && list.indexOf(s) < 0) list.push(s);
+    }
+    var origUrl = String((opts && opts.url) || '');
+    if (origUrl && xeFlowIsDirectEncC(origUrl)) add(origUrl);
+    if (opts && Array.isArray(opts.fallbackUrls)) {
+      for (var i = 0; i < opts.fallbackUrls.length; i++) add(opts.fallbackUrls[i]);
+    }
+    var baseRaw = origUrl || primaryUrl;
+    if (isCvattvUrl(baseRaw)) {
+      var noTok = baseRaw.replace(/\/tok_[^/]+\//i, '/');
+      if (/SA_Live_dash_cenc/i.test(noTok)) add(noTok.replace(/SA_Live_dash_cenc/i, 'SA_Live_dash_enc_C'));
+      else if (/SA_Live_dash_enc_C/i.test(noTok)) add(noTok.replace(/SA_Live_dash_enc_C/i, 'SA_Live_dash_cenc'));
+    }
+    return list;
+  }
   function xeFlowTokenize(u) {
     var start = xeFlowNormalize(u);
     var hit = xeFlowTokCache[start];
-    if (hit && xeFlowHasTok(hit.url) && (Date.now() - hit.ts) < 4 * 60 * 1000) return Promise.resolve(hit.url);
+    if (hit && hit.url && (Date.now() - hit.ts) < 4 * 60 * 1000) return Promise.resolve(hit.url);
     function cacheAndReturn(nu) {
       nu = String(nu || '');
-      if (nu && xeFlowHasTok(nu)) xeFlowTokCache[start] = { url: nu, ts: Date.now() };
+      if (nu && (xeFlowHasTok(nu) || nu.indexOf('http') === 0)) {
+        if (xeFlowHasTok(nu)) xeFlowTokCache[start] = { url: nu, ts: Date.now() };
+      }
       return nu;
     }
     function nativeTry() {
@@ -1293,11 +1347,22 @@
     function jsTry() {
       return new Promise(function (resolve) {
         var done = false;
-        function fin(v) { if (!done) { done = true; resolve(v); } }
+        var ac = typeof AbortController === 'function' ? new AbortController() : null;
+        function fin(v) {
+          if (done) return;
+          done = true;
+          if (timer) clearTimeout(timer);
+          resolve(v);
+        }
         if (typeof fetch !== 'function') { fin(''); return; }
-        var timer = setTimeout(function () { fin(''); }, 5000);
-        fetch(start, { method: 'GET', credentials: 'omit', redirect: 'manual' }).then(function (r) {
-          clearTimeout(timer);
+        var timer = setTimeout(function () {
+          try { if (ac) ac.abort(); } catch (_) {}
+          fin('');
+        }, 2800);
+        var fOpts = { method: 'GET', credentials: 'omit', redirect: 'manual' };
+        if (ac) fOpts.signal = ac.signal;
+        fetch(start, fOpts).then(function (r) {
+          try { if (r && r.body && typeof r.body.cancel === 'function') r.body.cancel(); } catch (_) {}
           var loc = '';
           try { loc = r.headers.get('location') || ''; } catch (_) {}
           var rt = '';
@@ -1306,20 +1371,28 @@
             try { fin(cacheAndReturn(new URL(loc, start).toString())); return; } catch (_) {}
           }
           if (rt === 'opaqueredirect' || r.status === 0) {
-            fetch(start, { method: 'GET', credentials: 'omit', redirect: 'follow' }).then(function (r2) {
-              fin(cacheAndReturn(r2.url || ''));
+            var fOpts2 = { method: 'GET', credentials: 'omit', redirect: 'follow' };
+            if (ac) fOpts2.signal = ac.signal;
+            fetch(start, fOpts2).then(function (r2) {
+              try { if (r2 && r2.body && typeof r2.body.cancel === 'function') r2.body.cancel(); } catch (_) {}
+              fin(cacheAndReturn((r2 && r2.url) || ''));
             }).catch(function () { fin(''); });
             return;
           }
-          fin(cacheAndReturn(r.url || ''));
-        }).catch(function () { clearTimeout(timer); fin(''); });
+          fin(cacheAndReturn((r && r.url) || ''));
+        }).catch(function () { fin(''); });
       });
     }
     var np = nativeTry();
-    if (np) return np.then(function (nu) { return (nu && xeFlowHasTok(nu)) ? nu : jsTry(); }).catch(function () { return jsTry(); });
+    if (np) {
+      return np.then(function (nu) {
+        return nu ? String(nu) : '';
+      }).catch(function () { return jsTry(); });
+    }
     return jsTry();
   }
   function xeNeedsFlowToken(u, opts) {
+    if (opts && (opts._flowTokenTried || opts._directNoTok)) return false;
     if (!isCvattvUrl(u)) return false;
     if (xeFlowHasTok(u)) return false;
     if (opts && String(opts.drmScheme || '').toLowerCase() === 'clearkey') return true;
@@ -1338,9 +1411,16 @@
       return xeFlowTokenize(playTargetUrl).then(function (tokUrl) {
         var nextOpts = {};
         for (var k in tokOpts) if (Object.prototype.hasOwnProperty.call(tokOpts, k)) nextOpts[k] = tokOpts[k];
-        nextOpts.url = (tokUrl && xeFlowHasTok(tokUrl)) ? tokUrl : playTargetUrl;
-        if (!nextOpts.referer) nextOpts.referer = 'https://portal.app.flow.com.ar/';
-        if (!nextOpts.origin) nextOpts.origin = 'https://portal.app.flow.com.ar';
+        nextOpts._flowTokenTried = true;
+        if (tokUrl && xeFlowHasTok(tokUrl)) {
+          nextOpts.url = tokUrl;
+          if (!nextOpts.referer) nextOpts.referer = 'https://portal.app.flow.com.ar/';
+          if (!nextOpts.origin) nextOpts.origin = 'https://portal.app.flow.com.ar';
+        } else if (tokUrl && /^https?:\/\//i.test(tokUrl)) {
+          nextOpts.url = tokUrl;
+        } else {
+          nextOpts.url = playTargetUrl;
+        }
         return startLiveDirect(nextOpts);
       });
     }
@@ -1353,8 +1433,11 @@
 
     var normClearKeys = normalizeClearKeysMap(opts.clearKeys, opts.drmLicenseUri);
     var rawHdrs = {};
-    if (opts.referer) rawHdrs.Referer = opts.referer;
-    if (opts.origin) rawHdrs.Origin = opts.origin;
+    var directEncNoTok = xeFlowIsDirectEncC(playTargetUrl) && !xeFlowHasTok(playTargetUrl);
+    if (!directEncNoTok) {
+      if (opts.referer) rawHdrs.Referer = opts.referer;
+      if (opts.origin) rawHdrs.Origin = opts.origin;
+    }
     if (opts.userAgent) rawHdrs['User-Agent'] = opts.userAgent;
     var hdrs = attachRelayHeadersIfNeeded(playTargetUrl, rawHdrs);
 
@@ -1366,7 +1449,8 @@
       clearKeys: normClearKeys,
       referer: opts.referer || '',
       origin: opts.origin || '',
-      userAgent: opts.userAgent || ''
+      userAgent: opts.userAgent || '',
+      cvattvFallbacks: xeBuildCvattvFallbackList(playTargetUrl, opts)
     });
     if (!state) return Promise.reject(new Error('No se pudo crear sesión Live directa'));
     var liveLdr2 = d.getElementById('player-live-loader');
@@ -1407,9 +1491,16 @@
       return xeFlowTokenize(playTargetUrl).then(function (tokUrl) {
         var nextOptsI = {};
         for (var k2 in tokOptsI) if (Object.prototype.hasOwnProperty.call(tokOptsI, k2)) nextOptsI[k2] = tokOptsI[k2];
-        nextOptsI.url = (tokUrl && xeFlowHasTok(tokUrl)) ? tokUrl : playTargetUrl;
-        if (!nextOptsI.referer) nextOptsI.referer = 'https://portal.app.flow.com.ar/';
-        if (!nextOptsI.origin) nextOptsI.origin = 'https://portal.app.flow.com.ar';
+        nextOptsI._flowTokenTried = true;
+        if (tokUrl && xeFlowHasTok(tokUrl)) {
+          nextOptsI.url = tokUrl;
+          if (!nextOptsI.referer) nextOptsI.referer = 'https://portal.app.flow.com.ar/';
+          if (!nextOptsI.origin) nextOptsI.origin = 'https://portal.app.flow.com.ar';
+        } else if (tokUrl && /^https?:\/\//i.test(tokUrl)) {
+          nextOptsI.url = tokUrl;
+        } else {
+          nextOptsI.url = playTargetUrl;
+        }
         return startInlineLive(nextOptsI);
       });
     }
@@ -1422,8 +1513,11 @@
 
     var normClearKeys = normalizeClearKeysMap(opts.clearKeys, opts.drmLicenseUri);
     var rawHdrs = {};
-    if (opts.referer) rawHdrs.Referer = opts.referer;
-    if (opts.origin) rawHdrs.Origin = opts.origin;
+    var directEncNoTokI = xeFlowIsDirectEncC(playTargetUrl) && !xeFlowHasTok(playTargetUrl);
+    if (!directEncNoTokI) {
+      if (opts.referer) rawHdrs.Referer = opts.referer;
+      if (opts.origin) rawHdrs.Origin = opts.origin;
+    }
     if (opts.userAgent) rawHdrs['User-Agent'] = opts.userAgent;
     var hdrs = attachRelayHeadersIfNeeded(playTargetUrl, rawHdrs);
 
@@ -1436,6 +1530,7 @@
       referer: opts.referer || '',
       origin: opts.origin || '',
       userAgent: opts.userAgent || '',
+      cvattvFallbacks: xeBuildCvattvFallbackList(playTargetUrl, opts),
       muted: !!opts.muted,
       onPlaying: opts.onPlaying || null,
       onWaiting: opts.onWaiting || null,
