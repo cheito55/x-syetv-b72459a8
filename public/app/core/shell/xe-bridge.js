@@ -1250,7 +1250,7 @@
     var out = [];
     for (var hi = 0; hi < hosts.length; hi++) {
       for (var vi = 0; vi < 2; vi++) {
-        var variantUrl = flowSwapDashVariant('https://' + hosts[hi] + path, vi === 0);
+        var variantUrl = flowSwapDashVariant('https://' + hosts[hi] + path, vi === 1);
         if (flowHasTok(variantUrl) || seen[variantUrl] || variantUrl === baseNoTok) continue;
         seen[variantUrl] = true;
         out.push(variantUrl);
@@ -1289,28 +1289,48 @@
         flowExtCache.pending = null;
         resolve(ok);
       }
+      var fetchFn = (typeof fetch === 'function') ? fetch : null;
+      if (!fetchFn) { finish(false); return; }
+      var ctrl = null, timer = null;
       try {
-        var ifr = document.createElement('iframe');
-        ifr.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden;';
-        ifr.src = flowExtPlayerUrl('direct');
-        var timer = setTimeout(function () { try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (_) {} finish(false); }, 1500);
-        ifr.onload = function () { clearTimeout(timer); try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (_) {} finish(true); };
-        ifr.onerror = function () { clearTimeout(timer); try { ifr.parentNode && ifr.parentNode.removeChild(ifr); } catch (_) {} finish(false); };
-        document.documentElement.appendChild(ifr);
-      } catch (_) { finish(false); }
+        if (typeof AbortController !== 'undefined') ctrl = new AbortController();
+      } catch (_) {}
+      timer = setTimeout(function () {
+        try { if (ctrl) ctrl.abort(); } catch (_) {}
+        finish(false);
+      }, 1200);
+      var fOpts = { method: 'GET' };
+      if (ctrl) fOpts.signal = ctrl.signal;
+      fetchFn(flowExtPlayerUrl('direct'), fOpts).then(function (r) {
+        if (!r || !r.ok) {
+          if (timer) clearTimeout(timer);
+          try { if (r && r.body && r.body.cancel) r.body.cancel(); } catch (_) {}
+          finish(false);
+          return;
+        }
+        return r.text().then(function (txt) {
+          if (timer) clearTimeout(timer);
+          finish(Boolean(txt && /<html|<script|<title|player/i.test(txt)));
+        });
+      }).catch(function () {
+        if (timer) clearTimeout(timer);
+        finish(false);
+      });
     });
     return flowExtCache.pending;
   }
   function flowExtensionAvailable() { return !!flowExtCache.available; }
   // Dispara la deteccion apenas carga el bridge para que ya este resuelta cuando haga falta.
   try { flowDetectExtension(); } catch (_) {}
-  // Arma la URL de la extension (headers embebidos en Base64) para el MPD/URL dado.
-  function flowBuildExtensionPlayerUrl(mediaUrl, headers) {
+  // Arma la URL de la extension (headers y ClearKeys embebidos en Base64) para el MPD/URL dado.
+  function flowBuildExtensionPlayerUrl(mediaUrl, headers, clearKeys) {
     var s = String(mediaUrl || '');
+    if (!s) return '';
     var kind = (/\.m3u8?(?:$|[?#])/i.test(s) && !/\.mpd(?:$|[?#])/i.test(s)) ? 'iptv' : 'direct';
     var base = flowExtPlayerUrl(kind);
     var h = headers || {};
-    var qs = '';
+    var hdrJson = '';
+    var ckJson = '';
     try {
       var ua = h.userAgent || h['user-agent'];
       if (h.origin || h.referer || ua) {
@@ -1318,10 +1338,34 @@
         if (h.origin) hdrObj.origin = h.origin;
         if (h.referer) hdrObj.referer = h.referer;
         if (ua) hdrObj['user-agent'] = ua;
-        qs = '&headers=' + encodeURIComponent(btoa(JSON.stringify(hdrObj)));
+        hdrJson = btoa(JSON.stringify(hdrObj));
       }
     } catch (_) {}
-    return base + '#' + mediaUrl + qs;
+    try {
+      if (clearKeys && typeof clearKeys === 'object') {
+        var ckClean = {};
+        var ckCnt = 0;
+        for (var k in clearKeys) {
+          if (!Object.prototype.hasOwnProperty.call(clearKeys, k)) continue;
+          var kh = String(k || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
+          var vh = String(clearKeys[k] || '').replace(/[^0-9a-fA-F]/g, '').toLowerCase();
+          if (kh && vh) { ckClean[kh] = vh; ckCnt++; }
+        }
+        if (ckCnt > 0) ckJson = btoa(JSON.stringify(ckClean));
+      }
+    } catch (_) {}
+    var mediaHref = s;
+    try {
+      var mu = new URL(s);
+      if (hdrJson) mu.searchParams.set('headers', hdrJson);
+      if (ckJson) mu.searchParams.set('ck', ckJson);
+      mediaHref = mu.toString();
+    } catch (_) {
+      var sep = s.indexOf('?') !== -1 ? '&' : '?';
+      if (hdrJson) { mediaHref += sep + 'headers=' + encodeURIComponent(hdrJson); sep = '&'; }
+      if (ckJson) { mediaHref += sep + 'ck=' + encodeURIComponent(ckJson); }
+    }
+    return base + '#' + mediaHref;
   }
   w.__xeFlowBuildExtensionPlayerUrl = flowBuildExtensionPlayerUrl;
   w.__xeFlowExtensionAvailable = flowExtensionAvailable;
@@ -1364,14 +1408,14 @@
           timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 3000);
         }
       } catch (_) {}
-      var opts = { method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors', headers: { Range: 'bytes=0-0' } };
+      var opts = { method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer', mode: 'cors' };
       if (ctrl) opts.signal = ctrl.signal;
       var fetchFn = (typeof fetch === 'function') ? fetch : null;
       if (!fetchFn) { finish(true); return; }
       fetchFn(url, opts).then(function (r) {
         if (timer) clearTimeout(timer);
         try { if (r.body && r.body.cancel) r.body.cancel(); } catch (_) {}
-        finish(r.type === 'opaque' || (r.status > 0 && r.status < 400));
+        finish(Boolean(r && r.status > 0 && r.status < 400));
       }).catch(function () {
         if (timer) clearTimeout(timer);
         finish(false);
@@ -1883,6 +1927,7 @@
       fallbackDashUrl: (resolvedMeta && resolvedMeta.fallbackDashUrl) || '',
       fallbackDashUrls: (resolvedMeta && resolvedMeta.fallbackDashUrls) || [],
       flowTokenized: Boolean(resolvedMeta && resolvedMeta.flowTokenized),
+      pelisEgressConfigured: Boolean(resolvedMeta && resolvedMeta.pelisEgressConfigured),
       kind: resKind || (isYoutube ? 'youtube' : (isDash ? 'dash' : (isHls ? 'hls' : (isEmbedFrame ? 'embed' : '')))),
       frameBlocked: Boolean(resolvedMeta && resolvedMeta.frameBlocked),
       corsAllowed: Boolean(resolvedMeta && resolvedMeta.corsAllowed),
@@ -1906,10 +1951,19 @@
       ? unwrappedPlayUrl
       : ((directRes.directUrl && flowIsCvattvDash(directRes.directUrl)) ? directRes.directUrl : playUrl);
     var normClearKeys = directRes.clearKeys || pelisClearKeysFrom({ clearKeys: directRes.clearKeys, drmLicenseUri: directRes.drmLicenseUri });
+    var exoFallbacks = [];
+    if (directRes.fallbackDashUrl) exoFallbacks.push(directRes.fallbackDashUrl);
+    if (Array.isArray(directRes.fallbackDashUrls)) {
+      for (var efi = 0; efi < directRes.fallbackDashUrls.length; efi++) {
+        var efu = directRes.fallbackDashUrls[efi];
+        if (efu && exoFallbacks.indexOf(efu) < 0) exoFallbacks.push(efu);
+      }
+    }
     var isFrameResult = Boolean(directRes.isYoutube || directRes.kind === 'embed' || directRes.kind === 'page');
     if (!w.__xeWebOnlyLive && !isFrameResult && !(params && params.forInline) && w.XeExoPlayer && w.XeExoPlayer.available && w.XeExoPlayer.available() && exoTargetUrl) {
       w.XeExoPlayer.startLiveDirect({
         url: exoTargetUrl,
+        fallbackUrls: exoFallbacks,
         title: (params && params.name) || (meta && meta.name) || 'Canal en vivo',
         isHls: !!directRes.isHls,
         isDash: !!directRes.isDash,
@@ -1929,6 +1983,8 @@
         returnValue: true,
         url: '__cactus_exo__',
         proxyPath: '__cactus_exo__',
+        fallbackDashUrl: directRes.fallbackDashUrl || '',
+        fallbackDashUrls: exoFallbacks,
         isHls: directRes.isHls,
         isDash: directRes.isDash,
         drmScheme: directRes.drmScheme,
